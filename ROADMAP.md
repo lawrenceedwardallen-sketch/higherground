@@ -1,0 +1,121 @@
+# Roadmap
+
+Each milestone ends with Law playtesting the build on his phone (GitHub Pages link in `README.md`). A milestone counts as done only when every "done when" item is true **and** Law has played it. Agents do one milestone per session (see `AGENTS.md`).
+
+Status values: `not started`, `in progress`, `awaiting playtest`, `done`.
+
+---
+
+## M0: Repo setup (done)
+
+- Prototype in `index.html`: dig and pour dirt, bucket limit, cave-ins, stone layer, goal flag, sound.
+- `AGENTS.md`, `HANDOFF.md`, `ROADMAP.md`, design docs, decision log.
+
+## M1: World, camera and engine structure (not started)
+
+Goal: a world bigger than the screen that stays smooth, plus code that later milestones can build on.
+
+Done when:
+
+- [ ] Code split into ES modules under `src/` (for example: `sim.js`, `render.js`, `input.js`, `audio.js`, `ui.js`, `platform.js`, `main.js`), loaded from `index.html` with no build step.
+- [ ] The world is at least 3 screens wide and 2 screens tall at default zoom.
+- [ ] One finger always digs or pours. Two fingers pan; pinch zooms between about 0.5× and 3×. Lifting one of two fingers never triggers a dig.
+- [ ] Desktop: mouse wheel zooms, right-drag or space-drag pans.
+- [ ] The world is split into chunks (about 32×32 or 64×64 cells). Chunks with nothing moving sleep and are skipped by the simulation; touching or changing a chunk wakes it and its neighbours.
+- [ ] A dev overlay (toggle with `?debug` in the URL) shows fps and the number of awake chunks.
+- [ ] Holds about 60 fps on a mid-range phone with the camera anywhere in the world.
+- [ ] `node tests/sim.test.mjs` runs headless and checks that dirt is conserved (pour then settle loses no grains) and that sleeping chunks wake when disturbed.
+- [ ] Everything the prototype did still works: dig, pour, bucket limit, cave-ins, stone, goal flag, sound.
+
+## M2: Water and clay (not started)
+
+Goal: the first material reactions, the heart of the game.
+
+Done when:
+
+- [ ] Water: a new tool (bucket) pours water that flows, pools and spreads.
+- [ ] Reactions 1–3 from `docs/design-materials.md`: dirt + a little water becomes damp dirt (holds steeper slopes); more water makes clay (holds overhangs, doesn't slide); too much water makes mud (runny), which dries back to clay.
+- [ ] Each state is clearly different at a glance.
+- [ ] Water is gathered (dug from a pond or river) into its own carry limit, separate from dirt.
+- [ ] Tool switching stays one tap; the toolbar shows dig, pour and water.
+- [ ] Tests for each reaction.
+
+## M3: Villagers and the first real level (not started)
+
+Goal: give building a purpose.
+
+Done when:
+
+- [ ] Villagers: simple walkers that walk on any surface, climb one- or two-cell steps, turn at walls, and react (cheer, flee water).
+- [ ] Level flow: calm untimed build phase, then a "Bring the storm" button, then the event, then the score screen, then retry or continue.
+- [ ] A rainstorm event: rain falls as water, softens clay and erodes loose dirt.
+- [ ] When the storm starts, villagers head for the highest safe ground they can reach.
+- [ ] Stars: one for the minimum number sheltered, two for everyone, three for everyone plus the level's bonus condition.
+- [ ] Lost villagers puff away as small floating angels (quick, comic, no bodies).
+- [ ] A ghost villager can preview the escape route before the storm.
+- [ ] Three short era-1 levels built from simple level data files.
+
+## M4: Fire, adobe and brick (not started)
+
+Done when:
+
+- [ ] Torch tool. Reactions 4–6: clay dries to adobe over time; clay or adobe plus fire becomes fired brick; too much fire cracks brick.
+- [ ] Fire spreads through grass and wood, leaves ash; water puts fire out as steam (reactions 10 and 12).
+- [ ] Rain softens adobe but not fired brick.
+- [ ] Tests for each reaction.
+
+## M5: Progression and the free chapter (not started)
+
+Goal: a complete vertical slice of eras 1–2, the free version.
+
+Done when:
+
+- [ ] Save and load progress in the browser (localStorage, with try/catch).
+- [ ] Tool unlocks, tool levels and carrying capacity as in `docs/design-modes.md`.
+- [ ] Villagers carry over between levels; the village population is shown.
+- [ ] Eras 1–2 playable start to finish, ending with the era-1 and era-2 raid levels stubbed or built (see M10 for raid rules).
+- [ ] Simple title screen and level select.
+
+## M6: Visual pass (not started)
+
+Done when:
+
+- [ ] Materials drawn with textures, not flat colours.
+- [ ] Smooth edges on solid regions.
+- [ ] Simple lighting: shadow inside holes, rim light on edges, warm sky.
+- [ ] Parallax background layers.
+- [ ] Still 60 fps.
+
+## M7: Stone and structural stability (not started)
+
+Done when:
+
+- [ ] Pickaxe; stone and limestone can be cut.
+- [ ] Stability rule: each solid cell's support weakens with distance from the ground through its material; strength differs by material; unsupported or overloaded regions break off.
+- [ ] Pieces that break off fall as solid chunks, then crumble or settle.
+- [ ] Earthquake event.
+
+## M8: Sandbox mode (not started)
+
+- [ ] All unlocked materials unlimited, disasters on demand, optional villagers, no scoring.
+
+## M9: Mortar, glass and the kiln (not started)
+
+- [ ] Reactions 7–9 and 11: lime, mortar, charcoal, glass. The kiln is built from bricks and reaches high heat with charcoal.
+- [ ] Lightning turns sand to glass.
+
+## M10: Era raids (not started)
+
+- [ ] An attacker walker (reuses villager code) that walks and climbs toward the village.
+- [ ] One raid level at the end of each era; defence by construction only.
+
+## M11: Endless raid mode (not started)
+
+- [ ] Waves with build phases between; score is waves survived.
+- [ ] Attackers that dig through walls, last.
+
+## M12: App release (not started)
+
+- [ ] Wrap with Capacitor for iOS and Android.
+- [ ] Platform layer implements ads (free version) and the premium unlock.
+- [ ] Store builds and listings.
