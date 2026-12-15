@@ -6,24 +6,24 @@ Update this file at the end of every session. The next session may be a differen
 
 - **Date:** 2026-12-14
 - **Agent:** Codex
-- **Milestone:** M1, World, camera and engine structure — in progress
-- **Branch:** `codex/m1-world-camera`
+- **Milestone:** M2, Water and clay — in progress; touch aim offset restored
+- **Branch:** `codex/m1-world-camera` (M2 work not yet committed)
 
 ## State of the game
 
-The single-file prototype has been split into ES modules under `src/`. The world now scales to at least three screen widths and two screen heights at its default zoom. It uses 32×32 simulation chunks that sleep when quiet and wake with their neighbours when touched or changed. Touch controls latch into a camera gesture when a second finger lands; desktop controls include wheel zoom and right- or space-drag panning. Add `?debug` to show fps and awake chunk count.
+The single-file prototype has been split into ES modules under `src/`. The world now scales to at least three screen widths and two screen heights at its default zoom. It uses 32×32 simulation chunks that sleep when quiet and wake with their neighbours when touched. Touch actions have a 56 px upward aim offset with a tether to the finger. M2 adds a water tool, separate water carry limit, a pond, cellular water flow, and damp dirt/clay/mud reactions with mud drying back to clay. Add `?debug` to show fps and awake chunk count.
 
-The build has not been run or playtested on a phone. M1 is not complete: the headless simulation tests, phone performance check and regression check for the original prototype loop remain.
+The build has not been run or playtested on a phone. M1 remains incomplete: headless simulation tests, phone performance, and the original prototype regression check remain. M2 reaction tests are also outstanding.
 
 ## Next
 
-This work is on a draft pull request from `codex/m1-world-camera`. Finish the M1 checks in `ROADMAP.md` before merging it to `main`: add and run the headless simulation tests, verify grain conservation and chunk wake/sleep behavior, and have Law play the deployed build on his phone. Record any issues first.
+Review and playtest the touch offset and water/clay loop on the GitHub Pages preview. Add and run the M1 and M2 headless checks, verify grain conservation, chunk wake/sleep, water reactions and original prototype interactions, then complete the phone performance check before merging.
 
 ## Questions for Law
 
-None yet.
+Please confirm the 56 px touch aim offset feels right on your phone.
 
 ## Known bugs
 
-- The new camera and chunked simulation have not been playtested on a phone.
-- Performance at 60 fps and all original prototype interactions remain unverified.
+- Camera, touch aim offset, and water/clay reactions have not been playtested on a phone.
+- Performance at 60 fps and the original prototype interactions remain unverified.
