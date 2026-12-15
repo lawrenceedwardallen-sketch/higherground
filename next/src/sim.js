@@ -14,7 +14,6 @@ export const CHUNK_SIZE = 32;
 // How much of each material the player can carry.
 export const CAPACITY = 1200;
 
-const CAVE_IN_CHANCE = 0.0004;
 const SLEEP_AFTER_STEPS = 24;
 // Slow processes (drying) run on random cells across the whole world each
 // step, awake or asleep, so they never keep chunks awake.
@@ -26,6 +25,8 @@ const DAMP_SLIDE_CHANCE = 0.12;
 const MUD_FLOW_CHANCE = 0.12;
 const WATER_FLOW_CHANCE = 0.22;
 export const MAX_CLAY_SPAN = 8;
+// Natural ground (packed earth, grass) is weaker than clay.
+export const MAX_EARTH_SPAN = 5;
 
 export function isSolid(type) {
   return type !== EMPTY && type !== WATER;
@@ -250,6 +251,49 @@ function flowSideways(world, x, index, changedChunks) {
   return false;
 }
 
+// Solid materials that hold together: clay, and natural ground.
+function bonded(type) {
+  return type === CLAY || type === PACKED || type === GRASS || type === SEALED;
+}
+
+// Support is how far a bonded cell hangs from anything that holds it up,
+// counted in sideways steps. Resting on a bonded cell passes that cell's
+// support straight down (stacking costs nothing); hanging off a bonded cell
+// beside it costs one step; anything else solid below or beside (stone,
+// loose dirt resting on something) counts as ground. Each material has a
+// maximum reach. Returns true if the cell is held; false if it's past its
+// reach and must give way. Every diagonal step is a sideways step, so no
+// material can build endless diagonals.
+function updateSupport(world, x, y, index, chunkIndex, changedChunks, maxSpan) {
+  let support = 255;
+  if (y + 1 >= world.height) {
+    support = 0;
+  } else {
+    const below = world.cells[index + world.width];
+    if (bonded(below)) support = world.support[index + world.width];
+    else if (isSolid(below)) support = 0;
+  }
+  for (const side of [-1, 1]) {
+    if (support === 0) break;
+    const nx = x + side;
+    if (nx < 0 || nx >= world.width) continue;
+    const t = world.cells[index + side];
+    if (!isSolid(t)) continue;
+    const v = bonded(t) ? world.support[index + side] + 1 : 1;
+    if (v < support) support = v;
+  }
+  if (support > maxSpan) {
+    world.support[index] = maxSpan + 1;
+    changedChunks.add(chunkIndex);
+    return false;
+  }
+  if (world.support[index] !== support) {
+    world.support[index] = support;
+    changedChunks.add(chunkIndex);
+  }
+  return true;
+}
+
 function stepCell(world, x, y, index, chunkIndex, changedChunks) {
   const material = world.cells[index];
   switch (material) {
@@ -270,71 +314,39 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       if (random(world) < MUD_FLOW_CHANCE) flowSideways(world, x, index, changedChunks);
       return;
     case CLAY: {
-      // Clay holds by sticking, but only so far from the ground. Each clay
-      // cell's support is its distance, counted in sideways steps, from
-      // something solid that isn't clay. Resting on clay passes that clay's
-      // support straight down (no extra cost); hanging off clay beside it
-      // costs one step. Past MAX_CLAY_SPAN the cell drops. This lets a ledge
-      // reach 8 cells from a wall or pillar, and stops endless diagonals:
-      // every diagonal step is a sideways step.
       // Clay can't stick to anything underwater: with water under it, it sinks.
       if (y + 1 < world.height && world.cells[index + world.width] === WATER) {
         enter(world, index, index + world.width, changedChunks);
         return;
       }
-      // A pocket of air closed in on three sides (left, right, below) gets
-      // filled by the clay above it, so clay settles solid instead of holey.
+      // A pocket closed in on the left, right and below (by anything solid,
+      // or by water) gets filled by the clay above it, so clay settles solid
+      // and water trapped under clay works its way up instead of hiding in
+      // thin stripes.
       if (y + 2 < world.height && x > 0 && x + 1 < world.width) {
         const b = index + world.width;
+        const floor = world.cells[b + world.width];
         if (world.cells[b] === EMPTY && isSolid(world.cells[b - 1]) && isSolid(world.cells[b + 1])
-          && isSolid(world.cells[b + world.width])) {
+          && (isSolid(floor) || floor === WATER)) {
           moveCell(world, index, b, changedChunks);
           return;
         }
       }
-      let support = 255;
-      if (y + 1 >= world.height) {
-        support = 0;
-      } else {
-        const below = world.cells[index + world.width];
-        if (below === CLAY) support = world.support[index + world.width];
-        else if (isSolid(below)) support = 0;
-      }
-      for (const side of [-1, 1]) {
-        if (support === 0) break;
-        const nx = x + side;
-        if (nx < 0 || nx >= world.width) continue;
-        const t = world.cells[index + side];
-        if (!isSolid(t)) continue;
-        const v = t === CLAY ? world.support[index + side] + 1 : 1;
-        if (v < support) support = v;
-      }
-      if (support > MAX_CLAY_SPAN) {
-        world.support[index] = 0;
-        const under = y + 1 < world.height ? world.cells[index + world.width] : STONE;
-        if (under === EMPTY || under === WATER) {
-          enter(world, index, index + world.width, changedChunks);
-        } else {
-          // Resting on unsupported clay: let the whole piece come down by
-          // marking it as needing support again next step.
-          world.support[index] = MAX_CLAY_SPAN + 1;
-          changedChunks.add(chunkIndex);
-        }
-        return;
-      }
-      if (world.support[index] !== support) {
-        world.support[index] = support;
-        changedChunks.add(chunkIndex);
-      }
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, MAX_CLAY_SPAN)) return;
+      // Too far from support: clay drops as clay.
+      const under = y + 1 < world.height ? world.cells[index + world.width] : STONE;
+      if (under === EMPTY || under === WATER) enter(world, index, index + world.width, changedChunks);
       return;
     }
     case PACKED:
     case GRASS:
-      if (y + 1 < world.height && world.cells[index + world.width] === EMPTY && random(world) < CAVE_IN_CHANCE) {
-        world.cells[index] = LOOSE;
-        touchCell(world, x, y);
-        changedChunks.add(chunkIndex);
-      }
+    case SEALED:
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, MAX_EARTH_SPAN)) return;
+      // Too far from support: the ground caves in as loose dirt.
+      world.cells[index] = LOOSE;
+      world.support[index] = 0;
+      touchCell(world, x, y);
+      changedChunks.add(chunkIndex);
       return;
     default:
   }

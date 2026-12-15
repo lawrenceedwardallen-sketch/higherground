@@ -86,7 +86,7 @@ Disasters run on the same reactions the player uses, so learning to build also t
 | Wildfire | Grass and wood burn and spread | Destroys wood and plants | Bakes nearby clay into brick |
 | Lightning | Fire strikes sand and high points | Hits the tallest structure | Leaves glass in sand |
 | Drought | Clay dries fast | Clay cracks before you finish shaping | Adobe dries quickly |
-| Sinkhole | Water or digging undercuts the ground | Collapse from below | None |
+| Sinkhole | Water or digging undercuts the ground; natural ground holds about 5 cells out from support, clay 8 | Collapse from below | None |
 | Freeze-thaw (stretch) | Water in cracks freezes and expands | Splits brick that holds water | None |
 
 Earthquake and windstorm from the original design document remain. They test structure and need no reactions of their own.

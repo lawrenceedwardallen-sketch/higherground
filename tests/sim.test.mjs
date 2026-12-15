@@ -194,6 +194,20 @@ test('the pond lining digs up as dirt', () => {
   assert.ok(S.invCount(w, S.LOOSE) > before, 'lining became dirt in the inventory');
 });
 
+test('a narrow cave holds; a wide cave roof caves in', () => {
+  const w = emptyWorld();
+  for (let y = 60; y < 95; y += 1) for (let x = 0; x < w.width; x += 1) put(w, x, y, S.PACKED);
+  // Narrow cave: 2 * MAX_EARTH_SPAN wide, so every roof cell is within reach.
+  for (let y = 80; y < 85; y += 1) for (let x = 10; x < 10 + 2 * S.MAX_EARTH_SPAN; x += 1) put(w, x, y, S.EMPTY);
+  // Wide cave: 30 wide.
+  for (let y = 80; y < 85; y += 1) for (let x = 50; x < 80; x += 1) put(w, x, y, S.EMPTY);
+  steps(w, 600);
+  let narrowRoof = 0; for (let x = 10; x < 10 + 2 * S.MAX_EARTH_SPAN; x += 1) if (at(w, x, 79) === S.PACKED) narrowRoof += 1;
+  assert.equal(narrowRoof, 2 * S.MAX_EARTH_SPAN, 'narrow roof intact');
+  assert.notEqual(at(w, 65, 79), S.PACKED, 'middle of the wide roof gave way');
+  assert.ok(count(w, [S.LOOSE]) > 0, 'it came down as loose dirt');
+});
+
 test('the goal counts clay as well as dirt', () => {
   const w = emptyWorld();
   w.goalY = 50;
