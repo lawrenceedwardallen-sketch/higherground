@@ -4,6 +4,7 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | Look test (pulled from M6): the world is painted at 4 pixels per cell, smoothed with two passes of EPX, with fine grain, water darkening with depth, a bright water surface and a light rim on top edges. Simulation unchanged. | Law: dirt and water felt too pixelated. |
 | 2026-12-15 | Natural ground (packed earth, grass, pond lining) follows the same reach rule as clay, with a reach of 5. Past it, ground caves in as loose dirt. Replaces the old slow random cave-ins. | Law: dug-out roofs hung on too long; "dig under your own stuff and it collapses" should be a readable rule. |
 | 2026-12-15 | Dirt and clay sink through water. Dirt that touches water becomes clay 1:1 either way round. Clay underwater can't stick, so it sinks. Clay with no dirt to soak into holds water instead of turning to mud. | Law: dirt poured into water must feel like water poured on dirt. |
 | 2026-12-15 | Hold-to-scroll arrows on the left and right screen edges, in addition to two-finger pan. | Law: zooming to move sideways felt janky. |

@@ -81,12 +81,12 @@ Done when:
 - [ ] Eras 1–2 playable start to finish, ending with the era-1 and era-2 raid levels stubbed or built (see M10 for raid rules).
 - [ ] Simple title screen and level select.
 
-## M6: Visual pass (not started)
+## M6: Visual pass (partly done: smoothing, grain and water look pulled forward on 2026-12-15)
 
 Done when:
 
 - [ ] Materials drawn with textures, not flat colours.
-- [ ] Smooth edges on solid regions.
+- [x] Smooth edges on solid regions.
 - [ ] Simple lighting: shadow inside holes, rim light on edges, warm sky.
 - [ ] Parallax background layers.
 - [ ] Still 60 fps.

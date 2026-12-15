@@ -47,11 +47,24 @@ function random(world) {
   return world.randomState / 0x100000000;
 }
 
+// Mark a cell's chunk for repainting. The renderer smooths each cell using
+// its neighbours, so a cell on a chunk edge also dirties the chunk next door.
 function markCellDirty(world, x, y) {
   const chunkX = Math.floor(x / CHUNK_SIZE);
   const chunkY = Math.floor(y / CHUNK_SIZE);
-  const index = chunkY * world.chunkColumns + chunkX;
-  if (world.chunks[index]) world.chunks[index].dirty = true;
+  const lx = x - chunkX * CHUNK_SIZE;
+  const ly = y - chunkY * CHUNK_SIZE;
+  const x0 = lx === 0 ? chunkX - 1 : chunkX;
+  const x1 = lx === CHUNK_SIZE - 1 ? chunkX + 1 : chunkX;
+  const y0 = ly === 0 ? chunkY - 1 : chunkY;
+  const y1 = ly === CHUNK_SIZE - 1 ? chunkY + 1 : chunkY;
+  for (let cy = y0; cy <= y1; cy += 1) {
+    if (cy < 0 || cy >= world.chunkRows) continue;
+    for (let cx = x0; cx <= x1; cx += 1) {
+      if (cx < 0 || cx >= world.chunkColumns) continue;
+      world.chunks[cy * world.chunkColumns + cx].dirty = true;
+    }
+  }
 }
 
 export function wakeAround(world, x, y, radius = 1) {
@@ -299,6 +312,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
   switch (material) {
     case WATER:
       if (reactWater(world, x, y, index, changedChunks)) return;
+
       if (fall(world, x, y, index, changedChunks, 1)) return;
       if (random(world) < WATER_FLOW_CHANCE) flowSideways(world, x, index, changedChunks);
       return;

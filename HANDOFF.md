@@ -26,6 +26,7 @@ Two builds:
 - **Dirt into water:** dirt and clay sink through water; dirt touching water becomes clay 1:1, the same as pouring water on dirt. Clay underwater sinks instead of sticking. Clay with no dirt to soak into holds water, so mud isn't made at the moment (it returns with rain or floods). Enclosed air pockets in clay get filled by the clay above.
 - **Inventory** (Law's call): Dig scoops up dirt, clay (mud counts as clay) and water into separate counts, each capped at 1,200. An inventory row above the tools shows all three; tapping one selects it and switches to Pour. The Pour button names the material. The separate Water tool is gone.
 - **Scroll arrows:** hold the arrow on the left or right edge to scroll sideways; it speeds up after half a second (Law's request).
+- **Smoother look (look test, part of M6):** the renderer paints 4 pixels per cell, smooths each chunk with two passes of EPX (rounded corners, clean diagonals), and adds fine grain, depth-shaded water with a bright surface line, and a light rim on top edges. Repainting a chunk also repaints its neighbours' shared edge. Awaiting Law's verdict on whether to pull the rest of M6 forward.
 - **Ground reach:** natural ground (packed earth, grass, pond lining) shares clay's support rule with a reach of 5. A cave up to 10 wide holds; wider roofs cave in as loose dirt. Clay and ground support each other. This replaced the slow random cave-ins.
 - **Trapped water:** clay above an air pocket that sits on water fills the pocket, so trapped water works its way up instead of sitting in thin stripes.
 - **Clay support:** measured in sideways steps from non-clay ground. Clay resting on clay inherits its support; hanging off clay beside it costs one step; past 8 steps it drops. Pillars stand, ledges reach 8 cells, and diagonal staircases can no longer climb forever (Law flagged this).
@@ -49,6 +50,8 @@ Two builds:
 - Is an 8-cell clay reach right, now that diagonals are limited too?
 
 ## Known bugs
+
+- Water can still get trapped in thin slots inside clay (looks like stripes). A rule that soaked it into the clay broke the 1:1 clay ratio and was reverted.
 
 - The world doesn't resize on rotation; it keeps its first size.
 - Falling cells can occasionally move twice in one step at chunk edges (a common falling-sand artefact; not visible in play so far).

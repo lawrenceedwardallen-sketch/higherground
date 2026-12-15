@@ -46,50 +46,138 @@ function skyColor(worldY, surfaceY) {
   return [157 + 88 * t, 192 + 33 * t, 220 - 36 * t];
 }
 
-function paintDirtyChunks(renderer, world) {
-  if (renderer.worldCanvas.width !== world.width || renderer.worldCanvas.height !== world.height) {
-    renderer.worldCanvas.width = world.width;
-    renderer.worldCanvas.height = world.height;
-    renderer.worldContext.imageSmoothingEnabled = false;
-    for (const chunk of world.chunks) chunk.dirty = true;
+// The world is painted at SUB pixels per cell. Each chunk's grid of
+// materials is smoothed with two passes of EPX (a classic pixel-art
+// upscaler that rounds corners and turns stair-steps into clean diagonals),
+// then coloured with fine grain, water depth, a water surface line and a
+// light rim on top edges. The simulation itself is unchanged.
+export const SUB = 4;
+const MARGIN = 2;
+const WATER_SHALLOW = [70, 160, 210];
+const WATER_DEEP = [26, 88, 142];
+const WATER_SURFACE = [190, 230, 246];
+
+function epx(src, w, h) {
+  const w2 = w * 2;
+  const out = new Uint8Array(w2 * h * 2);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const p = src[y * w + x];
+      const a = y > 0 ? src[(y - 1) * w + x] : p;
+      const b = x + 1 < w ? src[y * w + x + 1] : p;
+      const c = x > 0 ? src[y * w + x - 1] : p;
+      const d = y + 1 < h ? src[(y + 1) * w + x] : p;
+      const o = (y * 2) * w2 + x * 2;
+      out[o] = (c === a && c !== d && a !== b) ? a : p;
+      out[o + 1] = (a === b && a !== c && b !== d) ? b : p;
+      out[o + w2] = (d === c && d !== b && c !== a) ? c : p;
+      out[o + w2 + 1] = (b === d && b !== a && d !== c) ? d : p;
+    }
+  }
+  return out;
+}
+
+// Cheap, stable noise for fine grain texture.
+function grain(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  return ((h ^ (h >>> 16)) & 255) / 127.5 - 1;
+}
+
+function waterDepth(world, x, y) {
+  let depth = 0;
+  for (let yy = y - 1; yy >= 0 && depth < 14 && world.cells[yy * world.width + x] === WATER; yy -= 1) depth += 1;
+  return depth;
+}
+
+function paintChunk(renderer, world, chunkX, chunkY) {
+  const startX = chunkX * CHUNK_SIZE;
+  const startY = chunkY * CHUNK_SIZE;
+  const cw = Math.min(CHUNK_SIZE, world.width - startX);
+  const ch = Math.min(CHUNK_SIZE, world.height - startY);
+  const gw = cw + MARGIN * 2;
+  const gh = ch + MARGIN * 2;
+  const grid = new Uint8Array(gw * gh);
+  for (let j = 0; j < gh; j += 1) {
+    const y = Math.max(0, Math.min(world.height - 1, startY - MARGIN + j));
+    for (let i = 0; i < gw; i += 1) {
+      const x = Math.max(0, Math.min(world.width - 1, startX - MARGIN + i));
+      grid[j * gw + i] = world.cells[y * world.width + x];
+    }
+  }
+  const fine = epx(epx(grid, gw, gh), gw * 2, gh * 2);
+  const fw = gw * SUB;
+  const off = MARGIN * SUB;
+
+  // Water depth per cell column, for shading.
+  const depth = new Uint8Array(cw * ch);
+  for (let x = 0; x < cw; x += 1) {
+    let d = waterDepth(world, startX + x, startY);
+    for (let y = 0; y < ch; y += 1) {
+      if (world.cells[(startY + y) * world.width + startX + x] === WATER) { depth[y * cw + x] = d; d += 1; }
+      else d = 0;
+    }
   }
 
+  const pw = cw * SUB;
+  const ph = ch * SUB;
+  const image = renderer.worldContext.createImageData(pw, ph);
+  const px = image.data;
+  for (let sy = 0; sy < ph; sy += 1) {
+    const worldY = startY + sy / SUB;
+    const cellY = startY + (sy >> 2);
+    const sky = skyColor(worldY, world.surfaceY);
+    const dark = 1.12 - 0.38 * (worldY / world.height);
+    const row = (sy + off) * fw + off;
+    for (let sx = 0; sx < pw; sx += 1) {
+      const m = fine[row + sx];
+      const o = (sy * pw + sx) * 4;
+      let r; let g; let b;
+      if (m === EMPTY) {
+        [r, g, b] = sky;
+      } else if (m === WATER) {
+        const cell = (sy >> 2) * cw + (sx >> 2);
+        const t = Math.min(1, depth[cell] / 20);
+        if (fine[row + sx - fw] === EMPTY || fine[row + sx - fw * 2] === EMPTY) {
+          [r, g, b] = WATER_SURFACE;
+        } else {
+          const n = grain(startX * SUB + sx, startY * SUB + sy) * 3;
+          r = WATER_SHALLOW[0] + (WATER_DEEP[0] - WATER_SHALLOW[0]) * t + n;
+          g = WATER_SHALLOW[1] + (WATER_DEEP[1] - WATER_SHALLOW[1]) * t + n;
+          b = WATER_SHALLOW[2] + (WATER_DEEP[2] - WATER_SHALLOW[2]) * t + n;
+        }
+      } else {
+        const color = PALETTE[m] || PALETTE[PACKED];
+        const cellX = startX + (sx >> 2);
+        const coarse = (world.shade[cellY * world.width + Math.min(world.width - 1, cellX)] / 255 - 0.5) * 0.6;
+        const v = (coarse + grain(startX * SUB + sx, startY * SUB + sy) * 0.9) * color[3];
+        // A soft light on top edges: brighter where open air is just above.
+        let lift = 1;
+        if (fine[row + sx - fw] === EMPTY) lift = 1.22;
+        else if (fine[row + sx - fw * 2] === EMPTY) lift = 1.1;
+        r = (color[0] + v) * dark * lift;
+        g = (color[1] + v) * dark * lift;
+        b = (color[2] + v) * dark * lift;
+      }
+      px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
+    }
+  }
+  renderer.worldContext.putImageData(image, startX * SUB, startY * SUB);
+}
+
+function paintDirtyChunks(renderer, world) {
+  const w = world.width * SUB;
+  const h = world.height * SUB;
+  if (renderer.worldCanvas.width !== w || renderer.worldCanvas.height !== h) {
+    renderer.worldCanvas.width = w;
+    renderer.worldCanvas.height = h;
+    for (const chunk of world.chunks) chunk.dirty = true;
+  }
   for (let chunkIndex = 0; chunkIndex < world.chunks.length; chunkIndex += 1) {
     const chunk = world.chunks[chunkIndex];
     if (!chunk.dirty) continue;
     chunk.dirty = false;
-    const chunkX = chunkIndex % world.chunkColumns;
-    const chunkY = Math.floor(chunkIndex / world.chunkColumns);
-    const startX = chunkX * CHUNK_SIZE;
-    const startY = chunkY * CHUNK_SIZE;
-    const width = Math.min(CHUNK_SIZE, world.width - startX);
-    const height = Math.min(CHUNK_SIZE, world.height - startY);
-    const image = renderer.worldContext.createImageData(width, height);
-    const pixels = image.data;
-    for (let y = 0; y < height; y += 1) {
-      const worldY = startY + y;
-      const sky = skyColor(worldY, world.surfaceY);
-      const depth = 1.12 - 0.38 * (worldY / world.height);
-      for (let x = 0; x < width; x += 1) {
-        const worldX = startX + x;
-        const cellIndex = worldY * world.width + worldX;
-        const pixelIndex = (y * width + x) * 4;
-        const material = world.cells[cellIndex];
-        if (material === EMPTY) {
-          pixels[pixelIndex] = sky[0];
-          pixels[pixelIndex + 1] = sky[1];
-          pixels[pixelIndex + 2] = sky[2];
-        } else {
-          const color = PALETTE[material] || PALETTE[PACKED];
-          const variation = material === WATER ? 0 : (world.shade[cellIndex] / 255 - 0.5) * 2 * color[3];
-          pixels[pixelIndex] = (color[0] + variation) * depth;
-          pixels[pixelIndex + 1] = (color[1] + variation) * depth;
-          pixels[pixelIndex + 2] = (color[2] + variation) * depth;
-        }
-        pixels[pixelIndex + 3] = 255;
-      }
-    }
-    renderer.worldContext.putImageData(image, startX, startY);
+    paintChunk(renderer, world, chunkIndex % world.chunkColumns, Math.floor(chunkIndex / world.chunkColumns));
   }
 }
 
@@ -133,13 +221,13 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
   sky.addColorStop(1, '#f5d7a0');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   ctx.drawImage(
     renderer.worldCanvas,
-    left,
-    top,
-    width / camera.scale,
-    height / camera.scale,
+    left * SUB,
+    top * SUB,
+    width / camera.scale * SUB,
+    height / camera.scale * SUB,
     0,
     0,
     width,
