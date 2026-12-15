@@ -128,6 +128,20 @@ test('dirt poured into water sinks and turns to clay, 1:1', () => {
   }
 });
 
+test('water levels out and comes to rest', () => {
+  const w = emptyWorld();
+  for (let y = 60; y < 95; y += 1) { put(w, 10, y, S.STONE); put(w, 85, y, S.STONE); }
+  w.inv[S.WATER] = 300;
+  for (let i = 0; i < 40; i += 1) { S.pour(w, 48, 40, S.WATER); S.stepWorld(w); }
+  steps(w, 1500);
+  let top = 95;
+  for (let y = 0; y < 95; y += 1) for (let x = 11; x < 85; x += 1) if (at(w, x, y) === S.WATER) top = Math.min(top, y);
+  const cells = count(w, [S.WATER]);
+  const level = 95 - Math.ceil(cells / 74);
+  assert.ok(top >= level - 2, 'surface flat: top ' + top + ', level ' + level);
+  assert.equal(S.countAwakeChunks(w), 0, 'still water sleeps');
+});
+
 test('mud dries back into clay', () => {
   const w = emptyWorld();
   for (let x = 0; x < w.width; x += 1) put(w, x, 94, S.MUD);

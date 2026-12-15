@@ -23,7 +23,6 @@ const DAMP_DRY_CHANCE = 0.04;
 const ABSORB_CHANCE = 0.3;
 const DAMP_SLIDE_CHANCE = 0.12;
 const MUD_FLOW_CHANCE = 0.12;
-const WATER_FLOW_CHANCE = 0.22;
 export const MAX_CLAY_SPAN = 8;
 // Natural ground (packed earth, grass) is weaker than clay.
 export const MAX_EARTH_SPAN = 5;
@@ -253,6 +252,27 @@ function fall(world, x, y, index, changedChunks, slideChance) {
   return false;
 }
 
+// Water levels out: it moves sideways only toward somewhere it can drop,
+// looking up to WATER_REACH cells along its row. Water with nowhere lower
+// to go stays still, so a resting pond is calm instead of jittering.
+const WATER_REACH = 8;
+function flowToLower(world, x, y, index, changedChunks) {
+  if (y + 1 >= world.height) return false;
+  const first = random(world) < 0.5 ? -1 : 1;
+  for (const side of [first, -first]) {
+    for (let step = 1; step <= WATER_REACH; step += 1) {
+      const nx = x + side * step;
+      if (nx < 0 || nx >= world.width) break;
+      if (world.cells[index + side * step] !== EMPTY) break;
+      if (world.cells[index + side * step + world.width] === EMPTY) {
+        moveCell(world, index, index + side, changedChunks);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Try to move a cell one step sideways.
 function flowSideways(world, x, index, changedChunks) {
   const side = random(world) < 0.5 ? -1 : 1;
@@ -314,7 +334,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       if (reactWater(world, x, y, index, changedChunks)) return;
 
       if (fall(world, x, y, index, changedChunks, 1)) return;
-      if (random(world) < WATER_FLOW_CHANCE) flowSideways(world, x, index, changedChunks);
+      flowToLower(world, x, y, index, changedChunks);
       return;
     case LOOSE:
       fall(world, x, y, index, changedChunks, 1);
