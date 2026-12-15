@@ -20,6 +20,8 @@ export function createUI({ onReset, onToolChange }) {
   const winText = element('wtxt');
   const debugElement = element('debug');
   const debugEnabled = new URLSearchParams(location.search).has('debug');
+  const popElement = element('pop');
+  let shownPop = -1;
   let tool = 'dig';
   let material = LOOSE;
   // Edge arrows: hold to scroll sideways.
@@ -83,6 +85,10 @@ export function createUI({ onReset, onToolChange }) {
       slot.count.textContent = n;
       slot.fill.style.width = (n / CAPACITY * 100) + '%';
       slot.button.classList.toggle('empty', n === 0);
+    }
+    if (world.villagers && world.villagers.length !== shownPop) {
+      shownPop = world.villagers.length;
+      popElement.textContent = shownPop;
     }
     if (debugEnabled) {
       debugElement.textContent = fps + ' fps · ' + awakeChunks + ' awake chunks';

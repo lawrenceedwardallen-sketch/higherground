@@ -211,6 +211,84 @@ function drawWaterLife(renderer, world, camera, left, top, t) {
   }
 }
 
+const TUNICS = ['#d9a441', '#3f8f86', '#b5533c', '#efe3c8', '#6c7fb8', '#8f5b9c'];
+const SKINS = ['#f1c9a5', '#d6a07a', '#a8714d', '#7a4d32', '#e8b48c', '#c08a62'];
+const HAIR = ['#2b1d14', '#5b3a22', '#c9a15a', '#1c1c1c', '#8a4a2a', '#e8e0d0'];
+
+// Villagers: little round-headed figures about BODY cells tall.
+function drawVillagers(renderer, world, camera, left, top, t) {
+  if (!world.villagers) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  for (const v of world.villagers) {
+    const fx = (v.fx + 0.5 - left) * s;
+    const fy = (v.y + 1 - top) * s;
+    if (fx < -20 || fx > renderer.width + 20 || fy < -40 || fy > renderer.height + 40) continue;
+    const look = v.look;
+    const walking = (v.state === 'walk' || (v.state === 'fall' && v.fallen <= 3)) && v.pause === 0;
+    const swing = walking ? Math.sin(v.phase * 0.35) : 0;
+    const bob = walking ? Math.abs(Math.sin(v.phase * 0.35)) * s * 0.12 : 0;
+    const legH = s * 1.1;
+    const bodyH = s * 1.5;
+    const headR = s * 0.72;
+    const hipY = fy - legH;
+    ctx.save();
+    ctx.translate(fx, -bob);
+    ctx.scale(v.dir, 1);
+    ctx.lineCap = 'round';
+    if (v.state !== 'swim') {
+      // Legs.
+      ctx.strokeStyle = '#3a2a1e';
+      ctx.lineWidth = Math.max(1.2, s * 0.32);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.2, hipY);
+      ctx.lineTo(-s * 0.2 + swing * s * 0.45, fy);
+      ctx.moveTo(s * 0.2, hipY);
+      ctx.lineTo(s * 0.2 - swing * s * 0.45, fy);
+      ctx.stroke();
+    }
+    // Tunic.
+    const bodyTop = hipY - bodyH;
+    ctx.fillStyle = TUNICS[look % TUNICS.length];
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.55, hipY + s * 0.1);
+    ctx.lineTo(-s * 0.4, bodyTop + s * 0.2);
+    ctx.quadraticCurveTo(0, bodyTop - s * 0.1, s * 0.4, bodyTop + s * 0.2);
+    ctx.lineTo(s * 0.55, hipY + s * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    // Arms: up when falling or swimming, swinging when walking.
+    ctx.strokeStyle = SKINS[look % SKINS.length];
+    ctx.lineWidth = Math.max(1, s * 0.26);
+    ctx.beginPath();
+    const shoulderY = bodyTop + s * 0.35;
+    if ((v.state === 'fall' && v.fallen > 3) || v.state === 'swim') {
+      const wave = Math.sin(t * 12 + v.phase) * s * 0.2;
+      ctx.moveTo(-s * 0.35, shoulderY); ctx.lineTo(-s * 0.75, shoulderY - s * 0.8 + wave);
+      ctx.moveTo(s * 0.35, shoulderY); ctx.lineTo(s * 0.75, shoulderY - s * 0.8 - wave);
+    } else {
+      ctx.moveTo(s * 0.3, shoulderY); ctx.lineTo(s * 0.45 - swing * s * 0.35, shoulderY + s * 0.9);
+    }
+    ctx.stroke();
+    // Head and hair.
+    const headY = bodyTop - headR * 0.85;
+    ctx.fillStyle = SKINS[look % SKINS.length];
+    ctx.beginPath();
+    ctx.arc(0, headY, headR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = HAIR[(look * 5 + 1) % HAIR.length];
+    ctx.beginPath();
+    ctx.arc(-s * 0.08, headY - headR * 0.2, headR * 0.95, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.fill();
+    // Eye.
+    ctx.fillStyle = '#1b130d';
+    ctx.beginPath();
+    ctx.arc(headR * 0.45, headY - headR * 0.05, Math.max(0.8, s * 0.12), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawGoal(renderer, world, camera, left, top) {
   const ctx = renderer.context;
   const y = (world.goalY - top) * camera.scale;
@@ -265,6 +343,7 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
   );
   drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
   drawGoal(renderer, world, camera, left, top);
+  drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);
 
   if (!pointer) return;
   if (pointer.down || (pointer.over && !pointer.touch)) {

@@ -4,11 +4,14 @@ import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, goalReached, invCount, pour, stepWorld, WATER } from './sim.js';
 import { createUI } from './ui.js';
+import { spawnVillagers, stepVillagers } from './villagers.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
 const size = defaultWorldSize(window.innerWidth, window.innerHeight);
 let world = createWorld(size);
+const VILLAGERS = 8;
+world.villagers = spawnVillagers(world, VILLAGERS);
 // The canvas's real on-screen size. Never use 100vh or innerHeight for this:
 // on phones the address bar makes them differ from what's shown, which
 // stretched the picture and put the cursor in the wrong place.
@@ -38,6 +41,7 @@ function resetWorld() {
     height: world.height,
     seed: (Math.random() * 0xffffffff) >>> 0,
   });
+  next.villagers = spawnVillagers(next, VILLAGERS);
   Object.assign(world, next);
   Object.assign(camera, createCamera(world, width, height));
 }
@@ -117,6 +121,7 @@ function frame(now) {
   lastFrame = now;
   applyTool();
   for (let i = 0; i < 3; i += 1) stepWorld(world);
+  stepVillagers(world);
   updateWinState();
   renderFrame(renderer, world, camera, input.getPointer(), ui.getTool());
   ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world));

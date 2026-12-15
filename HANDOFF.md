@@ -6,14 +6,16 @@ Update this file at the end of every session. The next session may be a differen
 
 - **Date:** 2026-12-15
 - **Agent:** Claude
-- **Work:** audit and repair of Codex's M1 and M2, repo cleanup
+- **Work:** approved M1 and M2 (promoted `next/` to the root), then **M3a: walking villagers**, awaiting Law's playtest.
 
 ## State of the game
 
-Two builds:
+- **Approved** (root): M1 and M2: big world, camera and arrows, inventory, 1:1 clay, cave-ins, smoothed look, living water.
+- **In progress** (`next/`): M3a. Eight villagers (`next/src/villagers.js`) wander the terrain: walk, pause, climb steps up to 2 cells, turn at taller walls, walk off drops and fall, avoid water (if they fall in, they float and paddle back), and climb out when buried. Body is 4 cells tall. Count shown under the title.
 
-- **Approved** (repo root `index.html`): the original one-screen prototype.
-- **In progress** (`next/`): M1 and M2, both **awaiting Law's playtest**. A large world (3×2 screens), two-finger pan and pinch zoom, sleeping chunks, a pond, a water tool, and the water reactions: damp dirt, clay, mud.
+## Next
+
+**M3b:** the storm and level flow. A "Bring the storm" button, rain as real water, villagers running for high ground, stars and angels, three short era-1 levels.
 
 ## What this session changed
 
