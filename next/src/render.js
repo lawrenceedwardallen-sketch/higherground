@@ -648,7 +648,9 @@ function drawHouses(renderer, world, camera, left, top) {
     ctx.beginPath();
     ctx.roundRect(x - wdt / 2, y - 11, wdt, 22, 11);
     ctx.fill();
-    ctx.fillStyle = '#f2c14e';
+    // The roof icon goes from amber to green as the house gets happier.
+    const happy = h.happiness === undefined ? 0.5 : h.happiness;
+    ctx.fillStyle = 'hsl(' + Math.round(40 + 80 * happy) + ', 75%, 58%)';
     ctx.beginPath();
     ctx.moveTo(x - wdt / 2 + 7, y + 1); ctx.lineTo(x - wdt / 2 + 13, y - 5); ctx.lineTo(x - wdt / 2 + 19, y + 1);
     ctx.lineTo(x - wdt / 2 + 17, y + 1); ctx.lineTo(x - wdt / 2 + 17, y + 6); ctx.lineTo(x - wdt / 2 + 9, y + 6); ctx.lineTo(x - wdt / 2 + 9, y + 1);

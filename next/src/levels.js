@@ -32,6 +32,12 @@ export const ERAS = {
 export const EVERYTHING = { name: 'Everything', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE, LIME, SAND], capacity: 1200 };
 export const eraOf = (level) => (level && ERAS[level.era]) || EVERYTHING;
 
+// Each era opens once this many villagers live in houses at home.
+export const ERA_HOUSED = { 1: 0, 2: 4, 3: 10, 4: 18, 5: 28, 6: 40, 7: 52 };
+export function housedNeeded(level) {
+  return (level && ERA_HOUSED[level.era || 1]) || 0;
+}
+
 export const LEVELS = [
   {
     type: 'height',

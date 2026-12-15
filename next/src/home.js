@@ -140,3 +140,59 @@ export function settleVillagers(world, houses, population, rng = Math.random) {
 export function housesKey(houses) {
   return houses.map((h) => h.x0 + ':' + h.y0 + ':' + h.area + ':' + h.tier).join('|');
 }
+
+// --- Happiness and deliveries ---------------------------------------------------
+// A house's happiness, 0 to 1: better walls, room to spare, furniture inside
+// and nature nearby. Happier villagers send more home after each level.
+export const HAPPY = {
+  perTier: 0.15,        // clay 0.15, brick 0.3, stone 0.45
+  roomy: 0.15,          // at least ROOMY cells of air per resident
+  roomyArea: 45,
+  perFurniture: 0.06,   // up to 4 pieces inside
+  perPlant: 0.04,       // up to 4 flowers, bushes or trees within 20 cells
+};
+const FURNITURE = new Set(['bed', 'table', 'lamp', 'shelf']);
+const PLANTS = new Set(['flower', 'bush', 'tree']);
+
+export function houseHappiness(house, props = []) {
+  let h = Math.min(3, house.tier) * HAPPY.perTier;
+  const residents = Math.max(1, house.residents || 1);
+  h += HAPPY.roomy * Math.min(1, house.area / residents / HAPPY.roomyArea);
+  let furniture = 0;
+  let plants = 0;
+  for (const p of props) {
+    const inside = p.x >= house.x0 && p.x <= house.x1 && p.y >= house.y0 && p.y <= house.y1 + 1;
+    if (inside && FURNITURE.has(p.kind)) furniture += 1;
+    else if (!inside && PLANTS.has(p.kind) && p.x >= house.x0 - 20 && p.x <= house.x1 + 20) plants += 1;
+  }
+  h += Math.min(4, furniture) * HAPPY.perFurniture + Math.min(4, plants) * HAPPY.perPlant;
+  return Math.min(1, h);
+}
+
+// The village's average happiness over everyone housed.
+export function villageHappiness(houses, props = []) {
+  let sum = 0;
+  let n = 0;
+  for (const h of houses) {
+    const r = h.residents || 0;
+    if (!r) continue;
+    h.happiness = houseHappiness(h, props);
+    sum += h.happiness * r;
+    n += r;
+  }
+  return n ? sum / n : 0;
+}
+
+// What the village sends home after a level is won: per housed villager,
+// 4 to 12 units (by happiness), split across materials.
+export const DELIVERY_SPLIT = [[11, 0.35], [16, 0.25], [7, 0.2], [WOOD, 0.15], [23, 0.05]];
+export function delivery(summary) {
+  if (!summary || !summary.housed) return null;
+  const total = Math.round(summary.housed * (4 + 8 * (summary.happiness || 0)));
+  const out = {};
+  for (const [key, share] of DELIVERY_SPLIT) {
+    const n = Math.round(total * share);
+    if (n > 0) out[key] = n;
+  }
+  return out;
+}

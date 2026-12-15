@@ -67,5 +67,24 @@ test('erasing ground refunds materials; building spends by stock key', () => {
   assert.equal(H.stockKey(S.BRICK), S.BRICK);
 });
 
+test('happier houses: better walls, room to spare, furniture and plants', () => {
+  const base = { x0: 40, x1: 60, y0: 60, y1: 78, area: 200, residents: 4, tier: 1 };
+  const clay = H.houseHappiness(base);
+  const stone = H.houseHappiness({ ...base, tier: 3 });
+  const crowded = H.houseHappiness({ ...base, area: 60 });
+  const furnished = H.houseHappiness(base, [{ kind: 'bed', x: 45, y: 78 }, { kind: 'table', x: 50, y: 78 }, { kind: 'flower', x: 66, y: 79 }]);
+  assert.ok(stone > clay && clay > crowded && furnished > clay, JSON.stringify({ clay, stone, crowded, furnished }));
+  assert.ok(H.houseHappiness({ ...base, tier: 3 }, Array.from({ length: 12 }, (_, i) => ({ kind: i % 2 ? 'bed' : 'tree', x: i % 2 ? 50 : 70, y: 78 }))) <= 1);
+});
+
+test('deliveries grow with housed villagers and happiness', () => {
+  assert.equal(H.delivery({ housed: 0 }), null);
+  const small = H.delivery({ housed: 5, happiness: 0.2 });
+  const big = H.delivery({ housed: 20, happiness: 0.8 });
+  const sum = (d) => Object.values(d).reduce((a, b) => a + b, 0);
+  assert.ok(sum(big) > sum(small) * 4, sum(small) + ' vs ' + sum(big));
+  assert.ok(big[S.BRICK] > 0 && big[H.WOOD] > 0);
+});
+
 console.log(failures ? failures + ' failed' : 'all passed');
 process.exitCode = failures ? 1 : 0;

@@ -179,6 +179,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   element('reset').addEventListener('click', onReset);
   element('again').addEventListener('click', () => { winElement.style.display = 'none'; onRetry(); });
   element('next').addEventListener('click', () => { winElement.style.display = 'none'; onNext(); });
+  element('wHome').addEventListener('click', () => { winElement.style.display = 'none'; onHome(); });
   element('keep').addEventListener('click', () => { winElement.style.display = 'none'; });
   stormButton.addEventListener('click', () => { hint.style.opacity = '0'; onStorm(); });
   // Dev tool for now: always available. Later: replay or skip beaten levels.
@@ -314,7 +315,8 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
         const nm = document.createElement('span');
         nm.textContent = lv.name;
         const st = document.createElement('i');
-        st.textContent = lv.locked ? '' : '★'.repeat(lv.stars) + '☆'.repeat(3 - lv.stars);
+        st.textContent = lv.need ? '🏠 ' + lv.need : lv.locked ? '' : '★'.repeat(lv.stars) + '☆'.repeat(3 - lv.stars);
+        if (lv.need) { b.disabled = false; b.setAttribute('aria-label', lv.name + ', needs ' + lv.need + ' villagers housed'); }
         b.append(num, nm, st);
         b.addEventListener('click', () => { hideScreens(); onPickLevel(lv.index); });
         grid.append(b);
@@ -371,7 +373,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       element('wstars').textContent = stars;
       const angels = r.lost ? ' · ' + r.lost + (r.lost === 1 ? ' angel' : ' angels') : '';
       if (r.height) {
-        element('wtitle').textContent = 'Mound complete';
+        element('wtitle').textContent = 'Built to the flag';
         winText.textContent = 'You built it up to the flag by hand.';
       } else if (r.raid) {
         element('wtitle').textContent = r.stars === 3 ? 'They never got close'
@@ -385,6 +387,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
         winText.textContent = r.saved + ' of ' + r.total + ' villagers sheltered' + angels
           + (r.stars === 2 ? '. Keep everyone dry for the third star.' : '.');
       }
+      if (r.note) winText.textContent += ' ' + r.note;
       winElement.style.display = 'flex';
     },
 

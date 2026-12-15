@@ -5,14 +5,14 @@ import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pick, pour, stepWorld, torch, BLOCK_H, BLOCK_W, STONE, WATER } from './sim.js';
 import { createQuake, startQuake, stepQuake } from './quake.js';
 import { findHouses } from './houses.js';
-import { FOUNDERS, HOME_KEY, START_STOCK, housesKey, refundKey, restoreHome, serializeHome, settleVillagers, stockKey } from './home.js';
+import { FOUNDERS, HOME_KEY, START_STOCK, delivery, housesKey, refundKey, restoreHome, serializeHome, settleVillagers, stockKey, villageHappiness } from './home.js';
 import { LAB, build as labBuild, erase as labErase, fireAll, shapeCells, snapPoint, undo as labUndo, weakCells } from './lab.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
-import { BUILD_LAB, ERAS, FREE_BUILD, HOME, LEVELS, SANDBOX, SANDBOX_DISASTERS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
+import { BUILD_LAB, ERAS, FREE_BUILD, HOME, LEVELS, SANDBOX, SANDBOX_DISASTERS, LIGHTNING_PRESETS, eraOf, groundProfile, housedNeeded, loadProgress, saveProgress, villagePopulation } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
@@ -164,10 +164,10 @@ function focusOnVillagers() {
 }
 
 function nextLevel() {
-  levelIndex = Math.min(levelIndex + 1, LEVELS.length);
-  progress.level = Math.max(progress.level, levelIndex);
+  const next = Math.min(levelIndex + 1, LEVELS.length);
+  progress.level = Math.max(progress.level, next);
   saveProgress(progress);
-  resetWorld(false);
+  playLevel(next);
 }
 
 // Height levels: built ground (dirt or clay) held at the flag line for a second.
@@ -192,6 +192,16 @@ function recordResult(result) {
     progress.stars[levelIndex] = Math.max(progress.stars[levelIndex] || 0, result.stars);
     if (typeof result.saved === 'number') progress.saved[levelIndex] = Math.max(progress.saved[levelIndex] || 0, result.saved);
     if (result.stars > 0) progress.level = Math.max(progress.level, levelIndex + 1);
+    // The village sends materials home for every level won.
+    if (result.stars > 0) {
+      const sent = delivery(progress.home);
+      if (sent) {
+        progress.delivery = progress.delivery || {};
+        for (const [key, n] of Object.entries(sent)) progress.delivery[key] = (progress.delivery[key] || 0) + n;
+        const names = { 7: 'clay', 11: 'brick', 16: 'stone', 23: 'glass', wood: 'wood' };
+        result.note = 'Your village sent home ' + Object.entries(sent).map(([k, n]) => '+' + n + ' ' + names[k]).join(', ') + '.';
+      } else result.note = 'Build homes at Home: housed villagers send materials after every level.';
+    }
     saveProgress(progress);
   }
   ui.showResult(result, result.stars > 0 && levelIndex < LEVELS.length ? (levelIndex + 1 < LEVELS.length ? 'Next level' : 'Free build') : null);
@@ -203,15 +213,25 @@ function showTitle() {
   LEVELS.forEach((level, index) => {
     const era = level.era || 1;
     if (!eras[era - 1]) eras[era - 1] = { name: (ERAS[era] || {}).name || 'Era ' + era, levels: [] };
-    eras[era - 1].levels.push({ index, name: level.name, stars: progress.stars[index] || 0, locked: index > progress.level, next: index === progress.level });
+    const need = housedNeeded(level);
+    eras[era - 1].levels.push({ index, name: level.name, stars: progress.stars[index] || 0, locked: !levelOpen(index), need: index <= progress.level && housedNow() < need ? need : 0, next: index === progress.level });
   });
   const next = Math.min(progress.level, FREE_INDEX);
   const fresh = progress.level === 0 && !progress.stars.length;
-  const label = fresh ? 'Play' : next < LEVELS.length ? 'Continue: ' + (next + 1) + '. ' + LEVELS[next].name : 'Free build';
+  const gated = next < LEVELS.length && !levelOpen(next);
+  const label = fresh ? 'Play' : gated ? 'Continue (needs ' + housedNeeded(LEVELS[next]) + ' housed)' : next < LEVELS.length ? 'Continue: ' + (next + 1) + '. ' + LEVELS[next].name : 'Free build';
   ui.showTitle(villageSize(), label, eras.filter(Boolean));
 }
 
 function playLevel(index) {
+  // A story level whose era needs more housed villagers sends you home.
+  if (index < LEVELS.length && index <= progress.level && !levelOpen(index)) {
+    const need = housedNeeded(LEVELS[index]);
+    levelIndex = HOME_INDEX;
+    resetWorld(false);
+    ui.showToast('The next era needs ' + need + ' villagers housed. You have ' + housedNow() + '. Build them homes!');
+    return;
+  }
   levelIndex = Math.max(0, Math.min(index, HOME_INDEX));
   resetWorld(false);
 }
@@ -253,8 +273,19 @@ function openHome() {
 function updateHomeStatus() {
   const total = Math.min(villageSize(), 60);
   const housed = world.villagers.filter((v) => v.house >= 0).length;
-  world.homeStatus = 'Village ' + villageSize() + ' · housed ' + housed + (total - housed > 0 ? ' · ' + (total - housed) + ' need a home' : '');
-  progress.home = { housed, total: villageSize() };
+  const happiness = villageHappiness(world.houses || [], home.props);
+  world.homeStatus = 'Village ' + villageSize() + ' · housed ' + housed
+    + (housed ? ' · happy ' + Math.round(happiness * 100) + '%' : '')
+    + (total - housed > 0 ? ' · ' + (total - housed) + ' need a home' : '');
+  progress.home = { housed, total: villageSize(), happiness };
+}
+
+const housedNow = () => (progress.home && progress.home.housed) || 0;
+
+// Is this story level open? It must be reached, and its era needs enough
+// villagers housed at home.
+function levelOpen(index) {
+  return index <= progress.level && housedNow() >= housedNeeded(LEVELS[index]);
 }
 
 function saveHome() {
