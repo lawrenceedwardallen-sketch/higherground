@@ -4,8 +4,9 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | Dirt and clay sink through water. Dirt that touches water becomes clay 1:1 either way round. Clay underwater can't stick, so it sinks. Clay with no dirt to soak into holds water instead of turning to mud. | Law: dirt poured into water must feel like water poured on dirt. |
 | 2026-12-15 | Hold-to-scroll arrows on the left and right screen edges, in addition to two-finger pan. | Law: zooming to move sideways felt janky. |
-| 2026-12-15 | Water makes clay 1:1: each water cell turns one cell of earth into clay, soaking through clay to reach earth. Water on clay with no earth in reach makes mud. Damp dirt is no longer made by water. | Law: needs much more clay per water. |
+| 2026-12-15 | Water makes clay 1:1: each water cell turns one cell of earth into clay, soaking through clay to reach earth. Damp dirt is no longer made by water. | Law: needs much more clay per water. |
 | 2026-12-15 | Inventory: Dig scoops dirt, clay (mud counts as clay) and water into separate counts, each with its own 1,200 limit. An inventory row shows all three; tapping one selects it and switches to Pour. The separate Water tool is gone. | Law: see everything carried and pick what to pour. |
 | 2026-12-15 | Clay support is measured in sideways steps from non-clay ground: resting on clay costs nothing, hanging off clay beside it costs one step. Past 8 steps, clay drops. | Stops endless diagonal staircases (Law); pillars stand, ledges reach 8 cells, arches can span about 16. |
 | 2026-12-15 | The pond is lined with sealed earth: looks and digs like packed dirt (dug up, it's ordinary dirt) but doesn't absorb water. | Law: the stone lining looked wrong and stayed behind floating. |

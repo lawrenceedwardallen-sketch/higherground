@@ -193,13 +193,37 @@ function moveCell(world, from, to, changedChunks) {
   changedChunks.add(Math.floor(y2 / CHUNK_SIZE) * world.chunkColumns + Math.floor(x2 / CHUNK_SIZE));
 }
 
+// Swap two cells. Used when something heavier sinks through water.
+function swapCell(world, a, b, changedChunks) {
+  const cells = world.cells; const shade = world.shade; const wet = world.wetness; const sup = world.support;
+  let t = cells[a]; cells[a] = cells[b]; cells[b] = t;
+  t = shade[a]; shade[a] = shade[b]; shade[b] = t;
+  t = wet[a]; wet[a] = wet[b]; wet[b] = t;
+  t = sup[a]; sup[a] = sup[b]; sup[b] = t;
+  for (const i of [a, b]) {
+    const x = i % world.width;
+    const y = Math.floor(i / world.width);
+    touchCell(world, x, y);
+    changedChunks.add(Math.floor(y / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE));
+  }
+}
+
+// Move a cell into a space that is empty, or sink it through water.
+function enter(world, from, to, changedChunks) {
+  if (world.cells[to] === EMPTY) moveCell(world, from, to, changedChunks);
+  else swapCell(world, from, to, changedChunks);
+}
+
 // Try to move a cell straight down, then (with the given chance) diagonally.
 // Returns true if it moved.
 function fall(world, x, y, index, changedChunks, slideChance) {
   if (y + 1 >= world.height) return false;
+  // Earth sinks through water; water only falls into empty space.
+  const sinks = world.cells[index] !== WATER;
+  const open = (t) => t === EMPTY || (sinks && t === WATER);
   const below = index + world.width;
-  if (world.cells[below] === EMPTY) {
-    moveCell(world, index, below, changedChunks);
+  if (open(world.cells[below])) {
+    enter(world, index, below, changedChunks);
     return true;
   }
   if (slideChance < 1 && random(world) >= slideChance) return false;
@@ -207,8 +231,8 @@ function fall(world, x, y, index, changedChunks, slideChance) {
   for (const side of [first, -first]) {
     const nextX = x + side;
     if (nextX < 0 || nextX >= world.width) continue;
-    if (world.cells[below + side] === EMPTY && world.cells[index + side] === EMPTY) {
-      moveCell(world, index, below + side, changedChunks);
+    if (open(world.cells[below + side]) && open(world.cells[index + side])) {
+      enter(world, index, below + side, changedChunks);
       return true;
     }
   }
@@ -253,6 +277,21 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       // costs one step. Past MAX_CLAY_SPAN the cell drops. This lets a ledge
       // reach 8 cells from a wall or pillar, and stops endless diagonals:
       // every diagonal step is a sideways step.
+      // Clay can't stick to anything underwater: with water under it, it sinks.
+      if (y + 1 < world.height && world.cells[index + world.width] === WATER) {
+        enter(world, index, index + world.width, changedChunks);
+        return;
+      }
+      // A pocket of air closed in on three sides (left, right, below) gets
+      // filled by the clay above it, so clay settles solid instead of holey.
+      if (y + 2 < world.height && x > 0 && x + 1 < world.width) {
+        const b = index + world.width;
+        if (world.cells[b] === EMPTY && isSolid(world.cells[b - 1]) && isSolid(world.cells[b + 1])
+          && isSolid(world.cells[b + world.width])) {
+          moveCell(world, index, b, changedChunks);
+          return;
+        }
+      }
       let support = 255;
       if (y + 1 >= world.height) {
         support = 0;
@@ -272,8 +311,9 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       }
       if (support > MAX_CLAY_SPAN) {
         world.support[index] = 0;
-        if (y + 1 < world.height && world.cells[index + world.width] === EMPTY) {
-          moveCell(world, index, index + world.width, changedChunks);
+        const under = y + 1 < world.height ? world.cells[index + world.width] : STONE;
+        if (under === EMPTY || under === WATER) {
+          enter(world, index, index + world.width, changedChunks);
         } else {
           // Resting on unsupported clay: let the whole piece come down by
           // marking it as needing support again next step.
@@ -447,8 +487,8 @@ function findEarth(world, start) {
 }
 
 // One water cell turns one cell of earth into clay (1:1), soaking through
-// clay to reach earth below or beside it. Water that touches clay with no
-// earth within reach turns that clay to mud instead.
+// clay to reach earth below or beside it. Water touching clay with no earth
+// within reach just sits there: clay holds water (that's why clay lines ponds).
 function reactWater(world, x, y, index, changedChunks) {
   if (random(world) >= ABSORB_CHANCE) return false;
   const neighbors = [
@@ -461,9 +501,9 @@ function reactWater(world, x, y, index, changedChunks) {
     if (near < 0) continue;
     const type = world.cells[near];
     if (!becomesClay(type) && type !== CLAY) continue;
-    let target = findEarth(world, near);
-    let result = CLAY;
-    if (target < 0) { target = near; result = MUD; }
+    const target = findEarth(world, near);
+    if (target < 0) continue;
+    const result = CLAY;
     world.cells[index] = EMPTY;
     world.wetness[index] = 0;
     world.cells[target] = result;

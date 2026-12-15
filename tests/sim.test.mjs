@@ -63,13 +63,14 @@ test('one water makes one clay, soaking through clay to the dirt below', () => {
   assert.equal(at(w, 48, 85), S.LOOSE);
 });
 
-test('water on clay with no dirt left makes mud', () => {
+test('water on clay with no dirt left just sits', () => {
   const w = emptyWorld();
   put(w, 48, 94, S.CLAY);
   for (const x of [47, 49]) { put(w, x, 94, S.STONE); put(w, x, 93, S.STONE); }
   put(w, 48, 93, S.WATER);
   steps(w, 200);
-  assert.equal(at(w, 48, 94), S.MUD);
+  assert.equal(at(w, 48, 94), S.CLAY);
+  assert.equal(at(w, 48, 93), S.WATER);
 });
 
 test('digging keeps dirt, clay and water apart, and you pour the one you pick', () => {
@@ -105,6 +106,26 @@ test('water soaks into natural ground', () => {
   steps(w, 300);
   const placed = 200 - w.inv[S.WATER];
   assert.ok(count(w, [S.CLAY]) >= placed * 0.9, 'clay ' + count(w, [S.CLAY]) + ' from ' + placed + ' water');
+});
+
+test('dirt poured into water sinks and turns to clay, 1:1', () => {
+  const w = emptyWorld();
+  // A tank of water 3 wide and 20 deep.
+  for (let y = 70; y < 95; y += 1) { put(w, 39, y, S.STONE); put(w, 43, y, S.STONE); }
+  for (let y = 75; y < 95; y += 1) for (let x = 40; x < 43; x += 1) put(w, x, y, S.WATER);
+  const water = count(w, [S.WATER]);
+  for (let i = 0; i < 6; i += 1) { put(w, 41, 72, S.LOOSE); steps(w, 30); }
+  steps(w, 600);
+  const clay = count(w, [S.CLAY]);
+  assert.equal(count(w, [S.LOOSE]), 0, 'no dry dirt left in the water');
+  assert.equal(water - count(w, [S.WATER]), clay, 'each clay used one water');
+  assert.ok(clay >= 6, 'all 6 dirt became clay: ' + clay);
+  for (let y = 75; y < 95; y += 1) for (let x = 40; x < 43; x += 1) {
+    if (at(w, x, y) === S.EMPTY) {
+      let above = false; for (let yy = 70; yy < y; yy += 1) if (at(w, x, yy) === S.WATER || at(w, x, yy) === S.CLAY) above = true;
+      assert.ok(!above, 'no air pocket under water or clay at ' + x + ',' + y);
+    }
+  }
 });
 
 test('mud dries back into clay', () => {
