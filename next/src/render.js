@@ -1,3 +1,4 @@
+import { toolRingRadius, touchAim } from './input.js';
 import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD } from './sim.js';
 
 const PALETTE = {
@@ -147,23 +148,26 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
 
   if (!pointer) return;
   if (pointer.down || (pointer.over && !pointer.touch)) {
-    // As in the first prototype: ring at the aim point; on touch, a thin line
-    // runs from the ring down toward the finger.
-    const radius = (tool === 'dig' ? 4.5 : 2.5) * camera.scale;
+    // Ring at the aim point. On touch the ring sits above the finger and a
+    // line runs from the ring's bottom edge to the fingertip.
     const touching = pointer.touch && pointer.down;
-    const aimX = touching ? pointer.aimX : pointer.x;
-    const aimY = touching ? pointer.aimY : pointer.y;
+    const ring = toolRingRadius(tool, camera);
+    const aim = touching ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
     ctx.lineWidth = 2;
     ctx.strokeStyle = ringColor(tool);
     ctx.beginPath();
-    ctx.arc(aimX, aimY, radius + 3, 0, Math.PI * 2);
+    ctx.arc(aim.x, aim.y, ring, 0, Math.PI * 2);
     ctx.stroke();
     if (touching) {
-      ctx.strokeStyle = 'rgba(255,246,228,.35)';
+      ctx.strokeStyle = 'rgba(255,246,228,.6)';
       ctx.beginPath();
-      ctx.moveTo(aimX, aimY + radius + 5);
-      ctx.lineTo(aimX, aimY + 56);
+      ctx.moveTo(aim.x, aim.y + ring);
+      ctx.lineTo(pointer.x, pointer.y);
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255,246,228,.8)';
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, 3, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 }

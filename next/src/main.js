@@ -1,6 +1,6 @@
 import { createCamera, defaultWorldSize, resizeCamera, screenToWorld } from './camera.js';
 import { createAudio } from './audio.js';
-import { createInput } from './input.js';
+import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, gatherWater, goalReached, pour, pourWater, stepWorld, BUCKET_CAPACITY, WATER, WATER_CAPACITY } from './sim.js';
 import { createUI } from './ui.js';
@@ -83,8 +83,9 @@ function applyTool() {
     audio.play(ui.getTool(), 0);
     return;
   }
-  const position = screenToWorld(camera, width, height, pointer.x, pointer.y);
   const tool = ui.getTool();
+  const aim = pointer.touch ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
+  const position = screenToWorld(camera, width, height, aim.x, aim.y);
   if (!strokeActive) {
     strokeActive = true;
     waterStroke = waterNear(position.x, position.y) ? 'gather' : 'pour';

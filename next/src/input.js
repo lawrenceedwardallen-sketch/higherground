@@ -8,10 +8,21 @@ function midpoint(a, b) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-// Touch only: the tool works this many CSS pixels above the finger, with a
-// ring there and a thin line down toward the thumb, exactly as in the first
-// prototype. Law's spec; required. Do not remove or change it.
-export const TOUCH_AIM_OFFSET = 60;
+// Touch only: the tool works above the finger. A ring marks the spot and a
+// line runs from the bottom of the ring down to the fingertip, so the finger
+// always sits at the tip of the line and never covers the ring, at any zoom.
+// Law's spec; required. Do not remove or change it.
+export const TOUCH_LINE_LENGTH = 48;
+
+// Screen radius of the tool ring, in CSS pixels.
+export function toolRingRadius(tool, camera) {
+  return (tool === 'dig' ? 4.5 : 2.5) * camera.scale + 3;
+}
+
+// Where a touch at (x, y) acts: straight up by the ring radius plus the line.
+export function touchAim(x, y, tool, camera) {
+  return { x, y: Math.max(0, y - toolRingRadius(tool, camera) - TOUCH_LINE_LENGTH) };
+}
 
 // Anything that isn't a mouse counts as touch (some phones and browsers
 // report fingers as 'pen' or leave the type empty).
@@ -19,10 +30,8 @@ function isTouch(event) {
   return event.pointerType !== 'mouse';
 }
 
-function actionPoint(position, touch) {
-  return touch
-    ? { x: position.x, y: Math.max(0, position.y - TOUCH_AIM_OFFSET) }
-    : position;
+function actionPoint(position) {
+  return { x: position.x, y: position.y, touch: true };
 }
 
 export function createInput({ canvas, camera, world, getViewport, onInteract }) {
@@ -91,9 +100,7 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
       if (multiTouchLatched) return;
       if (event.target === canvas) {
         actionPointer = event.pointerId;
-        actionPosition = actionPoint(position, true);
-        lastPointer.aimX = actionPosition.x;
-        lastPointer.aimY = actionPosition.y;
+        actionPosition = actionPoint(position);
         lastPointer.down = true;
         onInteract();
       }
@@ -130,9 +137,7 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
       touches.set(event.pointerId, { id: event.pointerId, ...position });
       if (touches.size >= 2) updateGesture();
       else if (!multiTouchLatched && actionPointer === event.pointerId) {
-        actionPosition = actionPoint(position, true);
-        lastPointer.aimX = actionPosition.x;
-        lastPointer.aimY = actionPosition.y;
+        actionPosition = actionPoint(position);
       }
       return;
     }
