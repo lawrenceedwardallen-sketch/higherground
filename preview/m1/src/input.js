@@ -8,6 +8,15 @@ function midpoint(a, b) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
+// Keep the active cell above the player's thumb so it remains visible.
+const TOUCH_AIM_OFFSET = 56;
+
+function actionPoint(position, touch) {
+  return touch
+    ? { x: position.x, y: Math.max(0, position.y - TOUCH_AIM_OFFSET) }
+    : position;
+}
+
 export function createInput({ canvas, camera, world, getViewport, onInteract }) {
   const touches = new Map();
   let actionPointer = null;
@@ -74,7 +83,9 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
       if (multiTouchLatched) return;
       if (event.target === canvas) {
         actionPointer = event.pointerId;
-        actionPosition = position;
+        actionPosition = actionPoint(position, true);
+        lastPointer.aimX = actionPosition.x;
+        lastPointer.aimY = actionPosition.y;
         lastPointer.down = true;
         onInteract();
       }
@@ -110,7 +121,11 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
     if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
       touches.set(event.pointerId, { id: event.pointerId, ...position });
       if (touches.size >= 2) updateGesture();
-      else if (!multiTouchLatched && actionPointer === event.pointerId) actionPosition = position;
+      else if (!multiTouchLatched && actionPointer === event.pointerId) {
+        actionPosition = actionPoint(position, true);
+        lastPointer.aimX = actionPosition.x;
+        lastPointer.aimY = actionPosition.y;
+      }
       return;
     }
     if (mousePan && mousePan.id === event.pointerId) {
