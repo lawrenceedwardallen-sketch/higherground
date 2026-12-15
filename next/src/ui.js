@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LIME, LOOSE, SAND, STONE, WATER, invCount } from './sim
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone', [LIME]: 'lime', [SAND]: 'sand' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [] }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [], onNewGame = () => {} }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -200,6 +200,24 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   element('tLevels').addEventListener('click', () => { titleScreen.classList.remove('on'); levelsScreen.classList.add('on'); });
   element('tFree').addEventListener('click', () => { hideScreens(); onFree(); });
   element('tSandbox').addEventListener('click', () => { hideScreens(); onSandbox(); });
+  // New game: a second tap within 3 s confirms, so progress isn't wiped by accident.
+  const newButton = element('tNew');
+  let newArmed = 0;
+  newButton.addEventListener('click', () => {
+    if (newArmed && performance.now() - newArmed < 3000) {
+      newArmed = 0;
+      newButton.classList.remove('confirm');
+      newButton.textContent = 'New game';
+      onNewGame();
+      return;
+    }
+    newArmed = performance.now();
+    newButton.classList.add('confirm');
+    newButton.textContent = 'Tap again to erase your progress';
+    setTimeout(() => {
+      if (performance.now() - newArmed >= 2900) { newButton.classList.remove('confirm'); newButton.textContent = 'New game'; }
+    }, 3000);
+  });
   element('lBack').addEventListener('click', () => { levelsScreen.classList.remove('on'); titleScreen.classList.add('on'); });
   element('menu').addEventListener('click', () => { winElement.style.display = 'none'; onMenu(); });
   function hideScreens() {

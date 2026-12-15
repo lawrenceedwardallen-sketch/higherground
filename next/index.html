@@ -170,6 +170,8 @@
     #title .sub { margin: 4px 0 18px; font-size: 15px; font-weight: 700; color: #fff6e4; opacity: .9; text-align: center; }
     #title button, #levels .back { width: min(300px, 80vw); height: 54px; border: 0; border-radius: 27px; background: var(--earth); color: var(--deep); font-size: 17px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
     #title button.alt, #levels .back { background: rgba(33,23,14,.75); color: var(--ink); border: 1.5px solid rgba(255,246,228,.5); }
+    #title #tNew { height: 40px; font-size: 14px; opacity: .85; }
+    #title #tNew.confirm { opacity: 1; background: #8a3a2a; border-color: #ffb8a8; color: #fff6e4; }
     #title .pop { margin-top: 14px; font-size: 14px; font-weight: 700; color: #fff6e4; text-align: center; }
     #title .pop b { font-size: 20px; }
     #levels { justify-content: flex-start; overflow-y: auto; background: rgba(33,23,14,.92); }
@@ -194,7 +196,7 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15zt</p></div>
+    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15zu</p></div>
     <div id="stormBox"><button id="storm">Bring the storm</button><br><button id="quake" hidden>Earthquake</button><br><button id="bolt" hidden>Lightning storm</button><button id="disasters" hidden>Disasters ▾</button><div id="dpanel" hidden></div><p id="stormTimer" hidden></p></div>
   </div>
   <div id="inv" role="group" aria-label="What you're carrying. Tap one to pour it.">
@@ -237,6 +239,7 @@
     <button class="alt" id="tLevels">Levels</button>
     <button class="alt" id="tFree">Free build</button>
     <button class="alt" id="tSandbox">Sandbox</button>
+    <button class="alt" id="tNew">New game</button>
     <p class="pop">Your village<br><b id="tPop">0</b> villagers</p>
   </div>
   <div id="levels" class="screen" role="dialog" aria-label="Levels">
@@ -245,7 +248,7 @@
     <button class="back" id="lBack">Back</button>
   </div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15zt", "./src/audio.js": "./src/audio.js?v=2026-12-15zt", "./src/camera.js": "./src/camera.js?v=2026-12-15zt", "./src/input.js": "./src/input.js?v=2026-12-15zt", "./src/platform.js": "./src/platform.js?v=2026-12-15zt", "./src/render.js": "./src/render.js?v=2026-12-15zt", "./src/sim.js": "./src/sim.js?v=2026-12-15zt", "./src/ui.js": "./src/ui.js?v=2026-12-15zt", "./src/villagers.js": "./src/villagers.js?v=2026-12-15zt", "./src/storm.js": "./src/storm.js?v=2026-12-15zt", "./src/levels.js": "./src/levels.js?v=2026-12-15zt", "./src/raid.js": "./src/raid.js?v=2026-12-15zt", "./src/quake.js": "./src/quake.js?v=2026-12-15zt"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-15zt"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15zu", "./src/audio.js": "./src/audio.js?v=2026-12-15zu", "./src/camera.js": "./src/camera.js?v=2026-12-15zu", "./src/input.js": "./src/input.js?v=2026-12-15zu", "./src/platform.js": "./src/platform.js?v=2026-12-15zu", "./src/render.js": "./src/render.js?v=2026-12-15zu", "./src/sim.js": "./src/sim.js?v=2026-12-15zu", "./src/ui.js": "./src/ui.js?v=2026-12-15zu", "./src/villagers.js": "./src/villagers.js?v=2026-12-15zu", "./src/storm.js": "./src/storm.js?v=2026-12-15zu", "./src/levels.js": "./src/levels.js?v=2026-12-15zu", "./src/raid.js": "./src/raid.js?v=2026-12-15zu", "./src/quake.js": "./src/quake.js?v=2026-12-15zu"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-15zu"></script>
 </body>
 </html>

@@ -221,6 +221,14 @@ const ui = createUI({
   onFree: () => { audio.unlock(); playLevel(FREE_INDEX); },
   onSandbox: () => { audio.unlock(); playLevel(SANDBOX_INDEX); },
   onDisaster: sandboxDisaster,
+  // New game: forget all progress and start again from the first level.
+  onNewGame: () => {
+    Object.assign(progress, { level: 0, stars: [], saved: [] });
+    saveProgress(progress);
+    levelIndex = 0;
+    resetWorld(true);
+    showTitle();
+  },
   disasterNames: Object.keys(SANDBOX_DISASTERS),
   onMenu: () => showTitle(),
   onReset: () => resetWorld(false),
