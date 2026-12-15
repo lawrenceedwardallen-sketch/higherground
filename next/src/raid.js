@@ -6,7 +6,7 @@
 // all stop them. A wolf that reaches a villager carries one off (an angel)
 // and runs home; a wolf that can't find a way in gives up after a while and
 // slinks off. The raid ends when every wolf has come and gone.
-import { EMPTY, WATER, fireAhead, isSolid, nearFire } from './sim.js';
+import { EMPTY, WATER, crushedAt, fireAhead, isSolid, nearFire } from './sim.js';
 
 export const WOLF_BODY = 3;
 export const WOLF_STEP = 2;
@@ -62,8 +62,8 @@ function stepWolf(world, raid, w) {
   const under = cell(world, w.x, w.y + 1);
   if (under === EMPTY) { w.y += 1; w.fallen += 1; return; }
   if (under === WATER || cell(world, w.x, w.y) === WATER) { w.gone = 'swept'; return; }
-  // Caught by fire: gone in a puff of smoke.
-  if (nearFire(world, w.x, w.y, WOLF_BODY)) {
+  // Caught by fire or crushed by falling stone: gone in a puff.
+  if (nearFire(world, w.x, w.y, WOLF_BODY) || crushedAt(world, w.x, w.y, WOLF_BODY)) {
     w.gone = 'burned';
     raid.turnedAway += 1;
     if (world.puffs) world.puffs.push({ x: w.fx, y: w.y, t: 0 });

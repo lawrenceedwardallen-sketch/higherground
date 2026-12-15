@@ -1,6 +1,8 @@
 // Stone era tests (M7). Run: node tests/stone.test.mjs
 import assert from 'node:assert/strict';
 import * as S from '../next/src/sim.js';
+import * as Q from '../next/src/quake.js';
+import * as V from '../next/src/villagers.js';
 
 let failures = 0;
 function test(name, fn) {
@@ -135,6 +137,47 @@ test('an earthquake breaks overhangs that hold in calm', () => {
 test('villagers cannot dig out through cut stone', () => {
   assert.ok(S.isHard(S.BLOCK) && S.isHard(S.STONE) && S.isHard(S.BRICK));
   assert.ok(!S.isHard(S.RUBBLE) && !S.isHard(S.CLAY));
+});
+
+function shake(w) {
+  const q = Q.createQuake();
+  Q.startQuake(w, q);
+  while (q.phase === 'shake') { Q.stepQuake(w, q); steps(w, 3); }
+  steps(w, 400);
+}
+
+test('a quake brings down a tall thin pier but not a wide one', () => {
+  const w = world(160, 120);
+  fill(w, 30, 79, 34, 119, S.BLOCK);   // 4 wide, 40 tall
+  fill(w, 100, 79, 116, 119, S.BLOCK); // 16 wide, 40 tall
+  steps(w, 200);
+  assert.equal(at(w, 32, 79), S.BLOCK, 'thin pier stands in calm');
+  shake(w);
+  let thinTop = 119; while (thinTop > 0 && at(w, 32, thinTop - 1) === S.BLOCK) thinTop -= 1;
+  assert.ok(thinTop > 95, 'thin pier came down; top now at ' + thinTop);
+  assert.equal(at(w, 108, 79), S.BLOCK, 'wide pier still stands');
+  assert.ok(count(w, [S.RUBBLE]) > 20, 'rubble: ' + count(w, [S.RUBBLE]));
+});
+
+test('a quake slumps a dirt pile flatter', () => {
+  const w = world(160, 120);
+  for (let y = 0; y < 30; y += 1) for (let x = 80 - y; x <= 80 + y; x += 1) put(w, x, 89 + y, S.LOOSE);
+  steps(w, 300);
+  let before = 119; while (at(w, 80, before - 1) === S.LOOSE) before -= 1;
+  shake(w);
+  let after = 119; while (at(w, 80, after - 1) === S.LOOSE) after -= 1;
+  assert.ok(after - before >= 5, 'peak dropped from ' + before + ' to ' + after);
+});
+
+test('falling stone crushes a villager', () => {
+  const w = world();
+  fill(w, 0, 94, 128, 95, S.PACKED);
+  const v = V.createVillager(w, 50, () => 0.5);
+  w.villagers = [v];
+  fill(w, 48, 70, 54, 74, S.BLOCK);
+  for (let i = 0; i < 40 && w.villagers.length; i += 1) { steps(w, 3); V.stepVillagers(w); }
+  assert.equal(w.villagers.length, 0, 'crushed');
+  assert.equal(w.angels[0].cause, 'crushed');
 });
 
 console.log(failures ? failures + ' failed' : 'all passed');

@@ -74,6 +74,12 @@ export function isRigid(type) {
   return type === STONE || type === BLOCK || type === BRICK || type === ADOBE || type === CRACKED;
 }
 
+// Loose debris can't hold up stone, brick or adobe: rigid pieces sink
+// through it (pushing it up and aside), so a quake-cracked column comes down.
+function debris(type) {
+  return type === RUBBLE || type === ASH;
+}
+
 // Too hard for the shovel (and for villagers digging out): needs the pickaxe.
 export function isHard(type) {
   return type === STONE || type === BLOCK || type === BRICK;
@@ -350,6 +356,16 @@ function fall(world, x, y, index, changedChunks, slideChance) {
   }
   if (slideChance < 1 && random(world) >= slideChance) return false;
   const first = random(world) < 0.5 ? -1 : 1;
+  // Shaking ground: grains on top of a pile also slide two cells out, so
+  // piles slump flatter than their usual slope.
+  if (world.shaking && sinks && y > 0 && world.cells[index - world.width] === EMPTY && random(world) < 0.25) {
+    const nextX = x + first * 2;
+    if (nextX >= 0 && nextX < world.width && world.cells[index + first] === EMPTY
+      && world.cells[below + first * 2] === EMPTY && world.cells[index + first * 2] === EMPTY) {
+      moveCell(world, index, index + first, changedChunks);
+      return true;
+    }
+  }
   for (const side of [first, -first]) {
     const nextX = x + side;
     if (nextX < 0 || nextX >= world.width) continue;
@@ -568,7 +584,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       if (world.stamp[index] === world.tick) return;
       // Nothing underneath: work out the whole piece (cheap, and immune to
       // stale support values).
-      if (y + 1 < world.height && !isSolid(world.cells[index + world.width])) {
+      if (y + 1 < world.height && (!isSolid(world.cells[index + world.width]) || debris(world.cells[index + world.width]))) {
         settleRigid(world, index, changedChunks);
         return;
       }
@@ -614,7 +630,7 @@ function anchoredRigid(world, i) {
     const below = i + w;
     if (below >= world.cells.length) return true;
     const b = world.cells[below];
-    if (!isSolid(b)) return false;
+    if (!isSolid(b) || debris(b)) return false;
     if (!isRigid(b)) return true;
     i = below;
   }
@@ -668,7 +684,7 @@ function settleRigid(world, start, changedChunks) {
     if (!pieceSeen.has(below)) {
       const b = cells[below];
       if (bonded(b)) push(k, world.support[below]);
-      else if (isSolid(b)) push(k, 0);
+      else if (isSolid(b) && !debris(b)) push(k, 0);
     }
     for (const side of [-1, 1]) {
       const nx = x + side;
@@ -676,7 +692,7 @@ function settleRigid(world, start, changedChunks) {
       const j = i + side;
       if (pieceSeen.has(j)) continue;
       const t = cells[j];
-      if (!isSolid(t)) continue;
+      if (!isSolid(t) || debris(t)) continue;
       push(k, bonded(t) ? world.support[j] + 1 : 1);
     }
   }
@@ -711,9 +727,10 @@ function settleRigid(world, start, changedChunks) {
     const below = i + w;
     if (below >= cells.length) continue;
     const b = cells[below];
-    if (b !== EMPTY && b !== WATER && b !== STEAM && b !== FIRE) continue;
+    if (b !== EMPTY && b !== WATER && b !== STEAM && b !== FIRE && !debris(b)) continue;
     const drop = Math.min(255, world.fallen[i] + 1);
     enter(world, i, below, changedChunks);
+    if (world.cells[i] !== EMPTY) world.fallen[i] = 0;
     world.fallen[below] = drop;
     world.stamp[below] = world.tick;
   }
@@ -741,16 +758,76 @@ function landCell(world, index, changedChunks) {
   changedChunks.add(Math.floor(y / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE));
 }
 
-// While the ground shakes, reaches are shorter. Wake every chunk holding a
-// bonded cell that is now past its shortened reach, so it breaks off.
-export function quakeScan(world) {
+// How tall a built column can stand, per cell of its width, before a quake
+// shakes it apart. A pier of cut stone 4 wide stands 20 tall in a quake; a
+// wall 8 wide, 40. Wide bases (pyramids, buttresses) survive; spires don't.
+const SLENDER = { [BLOCK]: 5, [BRICK]: 4, [ADOBE]: 3, [CLAY]: 3, [CRACKED]: 2 };
+const QUAKE_BREAK = 0.22;   // chance per scan that an over-tall cell breaks
+let aboveBuf = null;
+
+// Built materials that count towards a column's height in a quake.
+function built(type) {
+  return type === BLOCK || type === BRICK || type === ADOBE || type === CLAY || type === CRACKED;
+}
+
+// What a cell shaken apart becomes: stone to rubble, brick to cracked
+// brick (then dirt), adobe and clay to dirt.
+function shakenInto(type) {
+  if (type === BLOCK) return RUBBLE;
+  if (type === BRICK) return CRACKED;
+  return LOOSE;
+}
+
+// Run several times a second while the ground shakes:
+// 1. Wake every chunk holding a bonded cell now past its shortened reach,
+//    so it breaks off.
+// 2. Break built columns that are too tall for their width. A cell is too
+//    tall when the built column above it (itself included) is more than
+//    SLENDER times as tall as the built row it's part of is wide. Broken
+//    cells turn to rubble; what stood on them falls and shatters.
+// 3. Wake loose ground open to the air, so piles slump (see fall()).
+export function quakeScan(world, rng = () => random(world)) {
   const w = world.width;
-  for (let i = 0; i < world.cells.length; i += 1) {
-    const c = world.cells[i];
-    if (!bonded(c) || world.support[i] === 0) continue;
-    const x = i % w;
-    const y = (i - x) / w;
-    if (world.support[i] > spanOf(world, c, x, y)) wakeAround(world, x, y, 0);
+  const cells = world.cells;
+  const n = cells.length;
+  if (!aboveBuf || aboveBuf.length < n) aboveBuf = new Uint16Array(n);
+  const above = aboveBuf;
+  for (let i = 0; i < n; i += 1) {
+    const c = cells[i];
+    above[i] = built(c) ? (i >= w && built(cells[i - w]) ? above[i - w] + 1 : 1) : 0;
+    if (bonded(c) && world.support[i] !== 0) {
+      const x = i % w;
+      const y = (i - x) / w;
+      if (world.support[i] > spanOf(world, c, x, y)) wakeAround(world, x, y, 0);
+    }
+    if ((c === LOOSE || c === DAMP || c === RUBBLE || c === ASH) && i >= w && cells[i - w] === EMPTY) {
+      const x = i % w;
+      const chunk = world.chunks[Math.floor(i / w / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE)];
+      chunk.awake = true;
+      chunk.quietSteps = 0;
+    }
+  }
+  if (!world.shaking) return;
+  for (let y = 0; y < world.height; y += 1) {
+    const row = y * w;
+    let x = 0;
+    while (x < w) {
+      if (!built(cells[row + x])) { x += 1; continue; }
+      let end = x;
+      while (end < w && built(cells[row + end])) end += 1;
+      const width = end - x;
+      for (let k = x; k < end; k += 1) {
+        const i = row + k;
+        const c = cells[i];
+        if (above[i] <= SLENDER[c] * width) continue;
+        if (rng() >= QUAKE_BREAK) continue;
+        cells[i] = shakenInto(c);
+        world.support[i] = 0;
+        world.fallen[i] = 0;
+        touchCell(world, k, y);
+      }
+      x = end;
+    }
   }
 }
 
@@ -789,6 +866,20 @@ export function nearFire(world, x, y, height) {
       if (xx < 0 || xx >= world.width) continue;
       if (world.cells[yy * world.width + xx] === FIRE) return true;
     }
+  }
+  return false;
+}
+
+// Is a falling rigid piece (stone, brick, adobe) dropping through a
+// creature's body? Used to crush villagers and wolves under collapses.
+export const CRUSH_FALL = 3;
+export function crushedAt(world, x, y, height) {
+  if (x < 0 || x >= world.width) return false;
+  for (let dy = 0; dy < height; dy += 1) {
+    const yy = y - dy;
+    if (yy < 0 || yy >= world.height) continue;
+    const i = yy * world.width + x;
+    if (isRigid(world.cells[i]) && world.fallen[i] >= CRUSH_FALL) return true;
   }
   return false;
 }

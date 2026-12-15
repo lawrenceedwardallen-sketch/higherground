@@ -72,9 +72,16 @@ World state that levels set (villagers, wolves, flags, storm/raid flags) is rese
 - Grass only catches if it touches open air (`exposed`); fire itself doesn't count as air, so fire can't creep under a wall's edge. Any wall on the grass stops a wildfire.
 - Tests in `tests/fire.test.mjs`.
 
+## Also built this session: earthquakes with consequences
+
+- Law's video: tall 4-wide piers shrugged off a quake. Now `quakeScan` (every 15 ticks while shaking) also breaks over-tall built columns (`SLENDER` ratios per material, chance `QUAKE_BREAK` per scan), wakes open loose ground so it slumps (`fall()` slides grains two cells out while shaking), and `debris()` (rubble, ash) no longer holds up rigid pieces, which sink through it.
+- `crushedAt` in `sim.js`: a rigid cell that has fallen 3+ cells inside a villager's or wolf's body kills it (angel cause 'crushed'; wolves puff).
+- Measured in the browser with three 4-wide piers (24 to 40 tall) and a deck over 8 villagers: piers shook down to about 20, the deck fell, 4 villagers lost.
+- Tests in `tests/stone.test.mjs`.
+
 ## Next
 
-Law playtests M7 in Free build (and era 1 and M4). Open questions: should earthquakes also shake loose dirt piles flatter? Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
+Law playtests M7 in Free build (and era 1 and M4). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
 
 Older note: Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 

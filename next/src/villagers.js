@@ -6,7 +6,7 @@
 // Villagers can be lost three ways, each shown as a cute angel floating up:
 // a long fall, swimming until they tire out, or being trapped under
 // something they can't dig through (stone).
-import { EMPTY, LOOSE, STONE, WATER, fireAhead, isHard, isSolid, nearFire, setCell } from './sim.js';
+import { EMPTY, LOOSE, STONE, WATER, crushedAt, fireAhead, isHard, isSolid, nearFire, setCell } from './sim.js';
 
 export const BODY = 4;
 export const MAX_STEP = 2;
@@ -178,6 +178,7 @@ function stepVillager(world, v, rng) {
   v.phase += 1;
   if (v.caught) { lose(world, v, 'wolf'); return; }
   if (nearFire(world, v.x, v.y, BODY)) { lose(world, v, 'fire'); return; }
+  if (crushedAt(world, v.x, v.y, BODY)) { lose(world, v, 'crushed'); return; }
 
   // Buried by poured dirt or clay: dig out.
   if (bodyHasSolid(world, v.x, v.y)) {
