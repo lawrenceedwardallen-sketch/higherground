@@ -5,16 +5,19 @@ Update this file at the end of every session. The next session may be a differen
 ## Last session
 
 - **Date:** 2026-12-14
-- **Agent:** Claude (claude.ai chat)
-- **Milestone:** M0, repo setup: done
+- **Agent:** Codex
+- **Milestone:** M1, World, camera and engine structure — in progress
+- **Branch:** `codex/m1-world-camera`
 
 ## State of the game
 
-`index.html` is the single-file prototype: dig and pour dirt with one finger, a 1,200-grain bucket, slow cave-ins under unsupported ground, an undiggable stone layer, a goal flag and simple synthesized sound. One screen only, no camera, no chunks.
+The single-file prototype has been split into ES modules under `src/`. The world now scales to at least three screen widths and two screen heights at its default zoom. It uses 32×32 simulation chunks that sleep when quiet and wake with their neighbours when touched or changed. Touch controls latch into a camera gesture when a second finger lands; desktop controls include wheel zoom and right- or space-drag panning. Add `?debug` to show fps and awake chunk count.
+
+The build has not been run or playtested on a phone. M1 is not complete: the headless simulation tests, phone performance check and regression check for the original prototype loop remain.
 
 ## Next
 
-Start **M1: World, camera and engine structure** in `ROADMAP.md`. Split the prototype into modules first, then add the bigger world, chunks and camera.
+This work is on a draft pull request from `codex/m1-world-camera`. Finish the M1 checks in `ROADMAP.md` before merging it to `main`: add and run the headless simulation tests, verify grain conservation and chunk wake/sleep behavior, and have Law play the deployed build on his phone. Record any issues first.
 
 ## Questions for Law
 
@@ -22,4 +25,5 @@ None yet.
 
 ## Known bugs
 
-- None recorded. The prototype regenerates nothing on screen rotation; the world keeps its first size.
+- The new camera and chunked simulation have not been playtested on a phone.
+- Performance at 60 fps and all original prototype interactions remain unverified.
