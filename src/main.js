@@ -2,7 +2,7 @@ import { createCamera, defaultWorldSize, resizeCamera, screenToWorld } from './c
 import { createAudio } from './audio.js';
 import { createInput } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
-import { countAwakeChunks, createWorld, dig, goalReached, pour, stepWorld, BUCKET_CAPACITY } from './sim.js';
+import { countAwakeChunks, createWorld, dig, gatherWater, goalReached, pour, pourWater, stepWorld, BUCKET_CAPACITY, WATER_CAPACITY } from './sim.js';
 import { createUI } from './ui.js';
 import { vibrate } from './platform.js';
 
@@ -75,9 +75,13 @@ function applyTool() {
         lastVibration = now;
       }
     }
-  } else {
+  } else if (tool === 'pour') {
     count = pour(world, position.x, position.y);
     if (world.bucket <= 0 && !count) ui.showToast('Bucket empty. Tap Dig.');
+  } else {
+    if (world.waterBucket < WATER_CAPACITY) count = gatherWater(world, position.x, position.y);
+    if (!count) count = pourWater(world, position.x, position.y);
+    if (world.waterBucket <= 0 && !count) ui.showToast('Water bucket empty. Gather from the pond.');
   }
   if (count) ui.hideHint();
   audio.play(tool, count);
