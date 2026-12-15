@@ -117,9 +117,15 @@ Law: "we built a sand game with villagers"; building should be the core. Agreed 
 - **DOOR** material in `sim.js`: rigid, reach like brick, villagers pass (`solidAt` and `bodyClear` in `villagers.js` ignore it), wolves don't.
 - Tests: `tests/lab.test.mjs`.
 
+## Also built: Build Lab feel pass
+
+- `main.js`: `labPending` (the shape waiting to be built) and `labDrag` (modes new, a, b, move; relative movement; tap under `LAB.tap` px builds). ✓/✕ bar `#labPending`. Debug: `window.__hg.lab`.
+- `lab.js`: `house`, `stairs`, `bridge` shapes (take the material, for pier spacing), `weakCells` (red preview), `fireAll`, `snapPoint`.
+- Test harness lesson: read the camera back after setting it (the game clamps it), and keep touches on screen (about 150 cells fit across at default zoom on a Pixel 7); touches near the left and right edges hit the scroll arrows.
+
 ## Next
 
-Law tweaks the Build Lab. Then: the homeworld (saved map, houses detected as rooms with a door, villagers move in), then gate eras on housed villagers.
+Law tweaks the Build Lab. Then platforms and back walls (one-way stairs villagers can walk past), then the homeworld. Then: the homeworld (saved map, houses detected as rooms with a door, villagers move in), then gate eras on housed villagers.
 
 Older: Law playtests everything on `next/`: the title screen, eras 1 to 5, Sandbox, Free build (stone, mortar, glass, quakes, lightning). Check frame rate in storms on his phone after the visual pass. Then: eras 6 and 7 levels (mortar, glass), endless raid (M11), app wrap (M12). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
 

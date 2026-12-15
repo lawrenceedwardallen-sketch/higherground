@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LIME, LOOSE, SAND, STONE, WATER, invCount } from './sim
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone', [LIME]: 'lime', [SAND]: 'sand' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [], onNewGame = () => {}, onLab = () => {}, onUndo = () => {}, onClear = () => {} }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [], onNewGame = () => {}, onLab = () => {}, onUndo = () => {}, onClear = () => {}, onConfirm = () => {}, onCancel = () => {}, hasPending = () => false }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -107,6 +107,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
 
   let shownType = '';
   function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival', quakeReady = false, sandbox = false) {
+    updatePending();
     if (sandbox !== shownSandbox) {
       shownSandbox = sandbox;
       disastersButton.hidden = !sandbox;
@@ -132,7 +133,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       } else if (type === 'sandbox' || type === 'lab') {
         stormTimer.hidden = phase === 'build';
         stormTimer.textContent = phase === 'rain' ? (world.lightning ? 'Lightning · ' : 'Storm · ') + left + 's' : 'Settling…';
-        goal.textContent = type === 'lab' ? 'Drag to build. Lift to place.' : 'Sandbox: build anything, break anything';
+        goal.textContent = type === 'lab' ? 'Sketch it, adjust it, tap it to build' : 'Sandbox: build anything, break anything';
       } else if (type === 'height') {
         stormTimer.textContent = 'You reached the flag';
         goal.textContent = 'Build up to the flag';
@@ -219,6 +220,14 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   });
   element('tLab').addEventListener('click', () => { hideScreens(); onLab(); });
   element('undo').addEventListener('click', () => onUndo());
+  element('labOk').addEventListener('click', () => onConfirm());
+  element('labNo').addEventListener('click', () => onCancel());
+  const pendingBar = element('labPending');
+  let shownPending = null;
+  function updatePending() {
+    const on = labOn && hasPending();
+    if (on !== shownPending) { shownPending = on; pendingBar.hidden = !on; }
+  }
   element('clear').addEventListener('click', () => onClear());
   function setLab(on) {
     labOn = on;

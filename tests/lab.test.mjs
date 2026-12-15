@@ -88,5 +88,54 @@ test('builds never overwrite: only empty space or water is filled', () => {
   assert.equal(at(w, 25, 75), S.BRICK);
 });
 
+test('a house: walls, floor, door, a peaked roof, footings to the ground, and it stands', () => {
+  const w = flat();
+  // Drawn a little above the ground: footings fill the gap.
+  const cells = Lab.shapeCells('house', p(40, 74), p(64, 60), w, S.BRICK);
+  Lab.build(w, cells, S.BRICK);
+  steps(w, 400);
+  assert.equal(at(w, 41, 78), S.BRICK, 'footing under the wall');
+  assert.ok(count(w, [S.DOOR]) >= 8, 'door');
+  assert.equal(at(w, 52, 56), S.BRICK, 'roof peak above the ceiling');
+  assert.equal(at(w, 52, 68), S.EMPTY, 'hollow inside');
+  assert.ok(count(w, [S.BRICK]) > 150);
+});
+
+test('stairs climb from the low end to the high end, solid to the ground', () => {
+  const w = flat();
+  Lab.build(w, Lab.shapeCells('stairs', p(20, 78), p(40, 62), w, S.BRICK), S.BRICK);
+  steps(w, 200);
+  assert.equal(at(w, 20, 79), S.BRICK, 'first step');
+  assert.ok(at(w, 40, 62) === S.BRICK || at(w, 41, 62) === S.BRICK, 'top step');
+  assert.equal(at(w, 38, 79), S.BRICK, 'solid underneath');
+  // A villager can climb them: each step is one unit (2 cells) tall.
+  const v = V.createVillager(w, 14, () => 0.5);
+  v.dir = 1;
+  w.villagers = [v];
+  let top = v.y;
+  for (let i = 0; i < 2000; i += 1) { V.stepVillagers(w, () => 0.95); top = Math.min(top, v.y); }
+  assert.ok(top < 70, 'climbed to ' + top);
+});
+
+test('a bridge gets piers as often as its material needs', () => {
+  const w = flat();
+  const clay = Lab.shapeCells('bridge', p(20, 60), p(120, 60), w, S.CLAY);
+  const stone = Lab.shapeCells('bridge', p(20, 60), p(120, 60), w, S.BLOCK);
+  const piers = (cells) => new Set(cells.filter(([, y]) => y > 70).map(([x]) => x - (x % 2))).size;
+  assert.ok(piers(clay) > piers(stone), 'clay needs more piers: ' + piers(clay) + ' vs ' + piers(stone));
+  Lab.build(w, stone, S.BLOCK);
+  steps(w, 400);
+  assert.equal(at(w, 70, 60), S.BLOCK, 'stone bridge deck holds');
+});
+
+test('the torch fires a whole clay structure at once', () => {
+  const w = flat();
+  Lab.build(w, Lab.shapeCells('house', p(40, 78), p(64, 62), w, S.CLAY), S.CLAY);
+  const clay = count(w, [S.CLAY]);
+  const fired = Lab.fireAll(w, 41, 70);
+  assert.ok(fired >= clay - 5, 'fired ' + fired + ' of ' + clay);
+  assert.ok(count(w, [S.CLAY]) < 5);
+});
+
 console.log(failures ? failures + ' failed' : 'all passed');
 process.exitCode = failures ? 1 : 0;

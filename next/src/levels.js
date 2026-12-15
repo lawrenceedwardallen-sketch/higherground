@@ -344,7 +344,7 @@ export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Everyth
 // drag-to-build tools (see lab.js), unlimited, with the Test menu.
 export const BUILD_LAB = {
   type: 'lab', name: 'Build lab',
-  hint: 'Drag to build. Wall: drag a line (tap for one piece). Box: a filled block. Room: walls, roof, floor and a door. Torch fires clay into brick. Test ▾ brings villagers and weather.',
+  hint: 'Drag to sketch a shape, then adjust it: drag a handle to resize, drag inside to move. Tap it (or Build ✓) to build. Torch a clay build to fire it all to brick. Test ▾ brings villagers and weather.',
   ground: [[0, 6], [0.12, 6], [0.16, 2], [1, 2]],
   ponds: [{ at: 0.07, width: 40, depth: 10 }],
   rocks: null, villagers: [], rain: 6, seconds: 25,

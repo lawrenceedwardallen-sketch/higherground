@@ -4,7 +4,7 @@ import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pick, pour, stepWorld, torch, BLOCK_H, BLOCK_W, STONE, WATER } from './sim.js';
 import { createQuake, startQuake, stepQuake } from './quake.js';
-import { LAB, build as labBuild, erase as labErase, shapeCells, undo as labUndo } from './lab.js';
+import { LAB, build as labBuild, erase as labErase, fireAll, shapeCells, snapPoint, undo as labUndo, weakCells } from './lab.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
@@ -26,8 +26,11 @@ const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : i === FREE_INDEX ? FREE_
 // Sandbox and the Build Lab: unlimited, no scores, disasters on demand.
 const inSandbox = () => levelIndex === SANDBOX_INDEX || levelIndex === LAB_INDEX;
 const inLab = () => levelIndex === LAB_INDEX;
-// Build Lab state: the drag in progress and the undo stack.
+// Build Lab state: the touch in progress, the shape waiting to be built
+// (adjust it, then tap it or ✓), and the undo stack.
 let labDrag = null;
+let labPending = null;
+let labTorchStarted = false;
 const labUndoStack = [];
 let siteSeed = (Math.random() * 0xffffffff) >>> 0;
 
@@ -90,7 +93,7 @@ let simStep = 0;
 resizeRenderer(renderer, width, height);
 
 // With ?debug in the URL, expose state for browser tests and inspection.
-if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm, quake, get raid() { return raid; } };
+if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm, quake, get raid() { return raid; }, get lab() { return { pending: labPending, drag: labDrag, gestures: input.getGestureCount() }; } };
 
 // Start the current level: the same site again ('Try again'), or a fresh
 // one. Story levels always use the same seed, so a retry is identical.
@@ -117,6 +120,7 @@ function resetWorld(sameSite = false) {
   world.unlimited = inSandbox();
   ui.setLab(inLab());
   labDrag = null;
+  labPending = null;
   labUndoStack.length = 0;
   const era = eraOf(level);
   ui.setUnlocks(era.tools, era.carry, era.capacity);
@@ -232,7 +236,10 @@ const ui = createUI({
   onFree: () => { audio.unlock(); playLevel(FREE_INDEX); },
   onSandbox: () => { audio.unlock(); playLevel(SANDBOX_INDEX); },
   onLab: () => { audio.unlock(); playLevel(LAB_INDEX); },
-  onUndo: () => { labUndo(world, labUndoStack.pop()); },
+  onUndo: () => { if (labPending) { labPending = null; return; } labUndo(world, labUndoStack.pop()); },
+  onConfirm: () => commitPending(),
+  onCancel: () => { labPending = null; },
+  hasPending: () => !!labPending,
   onClear: () => { resetWorld(true); },
   onDisaster: sandboxDisaster,
   // New game: forget all progress and start again from the first level.
@@ -289,45 +296,107 @@ function resize() {
 window.addEventListener('resize', resize);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
-// Build Lab tools: drag a shape, lift to build it. A drag that turns into a
-// two-finger pan or pinch is cancelled. The torch works as usual.
+// Build Lab tools. Drag to sketch a shape; lifting leaves it pending (a
+// ghost with two handles). Then: drag a handle to resize, drag inside to
+// move, tap inside (or ✓) to build, ✕ to drop it. Starting a drag outside a
+// pending shape sketches a new one. A touch that turns into a two-finger pan
+// or pinch is cancelled. The torch fires a whole clay structure on touch.
+const worldToScreen = (p) => ({
+  x: (p.x - camera.x) * camera.scale + width / 2,
+  y: (p.y - camera.y) * camera.scale + height / 2,
+});
+
+function pendingBox() {
+  const cells = shapeCells(labPending.shape, labPending.a, labPending.b, world, ui.getLabMaterial());
+  let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+  for (const [x, y] of cells) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  return { x0, y0, x1, y1 };
+}
+
+function commitPending() {
+  if (!labPending) return;
+  const p = labPending;
+  labPending = null;
+  const cells = shapeCells(p.shape, p.a, p.b, world, ui.getLabMaterial());
+  const record = p.shape === 'erase' ? labErase(world, cells) : labBuild(world, cells, ui.getLabMaterial());
+  if (record) {
+    labUndoStack.push(record);
+    if (labUndoStack.length > LAB.maxUndo) labUndoStack.shift();
+    audio.play(p.shape === 'erase' ? 'dig' : 'pour', 8);
+    setTimeout(() => audio.play('pour', 0), 90);
+  }
+}
+
 function applyLabTool(pointer, tool) {
   if (tool === 'torch') {
     labDrag = null;
-    if (!pointer) { audio.play('torch', 0); return; }
+    if (!pointer) { audio.play('torch', 0); labTorchStarted = false; return; }
     const aim = pointer.touch ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
     const p = screenToWorld(camera, width, height, aim.x, aim.y);
+    // The first touch fires every connected clay cell; holding keeps heating.
+    if (!labTorchStarted) { labTorchStarted = true; if (fireAll(world, p.x, p.y)) audio.play('torch', 40); }
     audio.play('torch', torch(world, p.x, p.y));
     ui.hideHint();
     return;
   }
+  if (labPending) labPending.shape = tool;
   const gestures = input.getGestureCount();
   if (labDrag && labDrag.gestures !== gestures) { labDrag = null; return; }
   if (pointer) {
     const aim = pointer.touch ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
     const p = screenToWorld(camera, width, height, aim.x, aim.y);
-    if (!labDrag) labDrag = { start: p, end: p, gestures, shape: tool };
-    labDrag.end = p;
+    if (!labDrag) {
+      labDrag = { mode: 'new', start: p, last: p, moved: 0, gestures, screen: aim, a0: null, b0: null };
+      if (labPending) {
+        labDrag.a0 = labPending.a;
+        labDrag.b0 = labPending.b;
+        const dist = (q) => { const sp = worldToScreen(snapPoint(q)); return Math.hypot(sp.x - aim.x, sp.y - aim.y); };
+        const da = dist(labPending.a);
+        const db = dist(labPending.b);
+        const box = pendingBox();
+        const inside = p.x >= box.x0 - 1 && p.x <= box.x1 + 1 && p.y >= box.y0 - 1 && p.y <= box.y1 + 1;
+        if (Math.min(da, db) <= LAB.grab) labDrag.mode = db <= da ? 'b' : 'a';
+        else if (inside) labDrag.mode = 'move';
+      }
+      if (labDrag.mode === 'new') labPending = { shape: tool, a: p, b: p };
+      ui.hideHint();
+    }
+    labDrag.moved = Math.max(labDrag.moved, Math.hypot(aim.x - labDrag.screen.x, aim.y - labDrag.screen.y));
+    // Handles and moves follow the finger's movement (never jump to it), and
+    // only once it has moved more than a tap.
+    const dx = p.x - labDrag.start.x;
+    const dy = p.y - labDrag.start.y;
+    const moving = labDrag.moved >= LAB.tap;
+    if (labDrag.mode === 'new') labPending.b = p;
+    else if (labDrag.mode === 'a' && moving) labPending.a = { x: labDrag.a0.x + dx, y: labDrag.a0.y + dy };
+    else if (labDrag.mode === 'b' && moving) labPending.b = { x: labDrag.b0.x + dx, y: labDrag.b0.y + dy };
+    else if (labDrag.mode === 'move' && moving) {
+      labPending.a = { x: labDrag.a0.x + dx, y: labDrag.a0.y + dy };
+      labPending.b = { x: labDrag.b0.x + dx, y: labDrag.b0.y + dy };
+    }
+    labDrag.last = p;
     return;
   }
   if (!labDrag) return;
   const drag = labDrag;
   labDrag = null;
-  const cells = shapeCells(drag.shape, drag.start, drag.end, world);
-  const record = drag.shape === 'erase' ? labErase(world, cells) : labBuild(world, cells, ui.getLabMaterial());
-  if (record) {
-    labUndoStack.push(record);
-    if (labUndoStack.length > LAB.maxUndo) labUndoStack.shift();
-    ui.hideHint();
-    audio.play(drag.shape === 'erase' ? 'dig' : 'pour', 8);
-    setTimeout(() => audio.play('pour', 0), 90);
-  }
+  // A tap (no real movement) on a pending shape or its handles builds it.
+  if (drag.mode !== 'new' && drag.moved < LAB.tap) commitPending();
 }
 
-// The shape being dragged, for the preview.
+// The pending shape (or the one being sketched), for the preview.
 function labGhost() {
-  if (!labDrag) return null;
-  return { cells: shapeCells(labDrag.shape, labDrag.start, labDrag.end, world), erase: labDrag.shape === 'erase', material: ui.getLabMaterial() };
+  if (!labPending) return null;
+  const cells = shapeCells(labPending.shape, labPending.a, labPending.b, world, ui.getLabMaterial());
+  const erase = labPending.shape === 'erase';
+  return {
+    cells,
+    weak: erase ? null : weakCells(world, cells, ui.getLabMaterial()),
+    width: world.width,
+    erase,
+    material: ui.getLabMaterial(),
+    handles: labDrag && labDrag.mode === 'new' ? [] : [snapPoint(labPending.a), snapPoint(labPending.b)],
+  };
 }
 
 function applyTool() {

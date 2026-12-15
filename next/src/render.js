@@ -863,8 +863,18 @@ function drawGhost(ctx, ghost, camera, left, top) {
   const rgb = ghost.erase ? '230,70,60' : (GHOST_COLORS[ghost.material] || '240,230,210');
   ctx.fillStyle = 'rgba(' + rgb + ',.55)';
   ctx.beginPath();
-  for (const [x, y, special] of ghost.cells) if (!special) ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
+  const weak = ghost.weak;
+  const isWeak = (x, y) => weak && weak.has(y * ghost.width + x);
+  for (const [x, y, special] of ghost.cells) if (!special && !isWeak(x, y)) ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
   ctx.fill();
+  // Cells that won't hold (past the material's reach): red, so you can add
+  // a post or pick a stronger material before building.
+  if (weak && weak.size) {
+    ctx.fillStyle = 'rgba(230,50,40,.75)';
+    ctx.beginPath();
+    for (const [x, y] of ghost.cells) if (isWeak(x, y)) ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
+    ctx.fill();
+  }
   // Doors in a room preview show in wood.
   ctx.fillStyle = 'rgba(132,86,48,.7)';
   ctx.beginPath();
@@ -878,6 +888,18 @@ function drawGhost(ctx, ghost, camera, left, top) {
     ctx.setLineDash([4, 4]);
     ctx.strokeRect((x0 - left) * s, (y0 - top) * s, (x1 - x0 + 1) * s, (y1 - y0 + 1) * s);
     ctx.setLineDash([]);
+  }
+  // Handles at the two drag points: grab one to resize.
+  for (const h of ghost.handles || []) {
+    const hx = (h.x + 1 - left) * s;
+    const hy = (h.y + 1 - top) * s;
+    ctx.fillStyle = 'rgba(255,250,240,.95)';
+    ctx.strokeStyle = 'rgba(60,40,24,.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
 }
 

@@ -194,7 +194,12 @@
     body.lab #labTools { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 16px); display: flex; gap: 6px; }
     #labMats .slot { max-width: none; height: 44px; padding: 6px; grid-template-rows: auto; }
     #labMats .slot i { grid-row: auto; }
-    #labTools .tool { flex: 1 1 0; width: auto; min-width: 0; height: 78px; }
+    #labTools .tool { flex: 1 1 0; width: auto; min-width: 0; height: 70px; padding: 0; gap: 3px; font-size: 10.5px; border-radius: 16px; }
+    #labTools .tool svg { width: 24px; height: 24px; }
+    #labPending { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 160px); display: flex; gap: 8px; }
+    #labPending button { height: 48px; padding: 0 18px; border: 0; border-radius: 24px; font-size: 16px; font-weight: 900; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+    #labOk { background: #6aa84f; color: #fff; }
+    #labNo { background: rgba(33,23,14,.8); color: var(--ink); border: 1.5px solid rgba(255,246,228,.5) !important; }
     .labtop { margin-top: 8px; height: 40px; padding: 0 16px; border: 1.5px solid rgba(255,246,228,.6); border-radius: 20px; background: rgba(33,23,14,.6); color: var(--ink); font-size: 13px; font-weight: 800; }
     [hidden] { display: none !important; }
     @media (prefers-reduced-motion: reduce) {
@@ -205,7 +210,7 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15zw</p></div>
+    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15zy</p></div>
     <div id="stormBox"><button id="storm">Bring the storm</button><br><button id="quake" hidden>Earthquake</button><br><button id="bolt" hidden>Lightning storm</button><button id="disasters" hidden>Disasters ▾</button><button id="undo" class="labtop" hidden>Undo</button><button id="clear" class="labtop" hidden>Clear all</button><div id="dpanel" hidden></div><p id="stormTimer" hidden></p></div>
   </div>
   <div id="inv" role="group" aria-label="What you're carrying. Tap one to pour it.">
@@ -224,10 +229,13 @@
     <button class="slot lm" data-m="23"><i style="background:#c4e8f0"></i><b>Glass</b></button>
     <button class="slot lm" data-m="24"><i style="background:#845630"></i><b>Door</b></button>
   </div>
+  <div id="labPending" hidden><button id="labNo" aria-label="Drop this shape">✕</button><button id="labOk">Build ✓</button></div>
   <div id="labTools" role="group" aria-label="Build tools">
     <button class="tool on" data-shape="wall"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"><path d="M6 26L26 6"/></svg>Wall</button>
     <button class="tool" data-shape="box"><svg viewBox="0 0 32 32"><rect x="5" y="9" width="22" height="16" fill="currentColor"/></svg>Box</button>
-    <button class="tool" data-shape="room"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M5 27V7h22v20H5"/><path d="M5 27v-8" stroke="none"/></svg>Room</button>
+    <button class="tool" data-shape="house"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"><path d="M5 15L16 6l11 9"/><path d="M8 13v14h16V13"/><path d="M13 27v-7h6v7" fill="currentColor"/></svg>House</button>
+    <button class="tool" data-shape="stairs"><svg viewBox="0 0 32 32"><path d="M4 28V22h6v-6h6v-6h6V4h6v24z" fill="currentColor"/></svg>Stairs</button>
+    <button class="tool" data-shape="bridge"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 12h26"/><path d="M6 12v16M26 12v16M16 12v16" stroke-width="2.4"/></svg>Bridge</button>
     <button class="tool" data-shape="erase"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M13 27l-7-7 13-13 9 9-11 11z"/><path d="M10 17l8 8M13 27h14"/></svg>Erase</button>
     <button class="tool" data-shape="torch"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 30l2-14h2l2 14z" fill="currentColor"/><path d="M16 4c3 4 5 6 5 9a5 5 0 0 1-10 0c0-2 1-3 2-5 0 2 1 3 2 3 0-3 0-5 1-7z" fill="currentColor"/></svg>Torch</button>
   </div>
@@ -273,7 +281,7 @@
     <button class="back" id="lBack">Back</button>
   </div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15zw", "./src/audio.js": "./src/audio.js?v=2026-12-15zw", "./src/camera.js": "./src/camera.js?v=2026-12-15zw", "./src/input.js": "./src/input.js?v=2026-12-15zw", "./src/platform.js": "./src/platform.js?v=2026-12-15zw", "./src/render.js": "./src/render.js?v=2026-12-15zw", "./src/sim.js": "./src/sim.js?v=2026-12-15zw", "./src/ui.js": "./src/ui.js?v=2026-12-15zw", "./src/villagers.js": "./src/villagers.js?v=2026-12-15zw", "./src/storm.js": "./src/storm.js?v=2026-12-15zw", "./src/levels.js": "./src/levels.js?v=2026-12-15zw", "./src/raid.js": "./src/raid.js?v=2026-12-15zw", "./src/quake.js": "./src/quake.js?v=2026-12-15zw", "./src/lab.js": "./src/lab.js?v=2026-12-15zw"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-15zw"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15zy", "./src/audio.js": "./src/audio.js?v=2026-12-15zy", "./src/camera.js": "./src/camera.js?v=2026-12-15zy", "./src/input.js": "./src/input.js?v=2026-12-15zy", "./src/platform.js": "./src/platform.js?v=2026-12-15zy", "./src/render.js": "./src/render.js?v=2026-12-15zy", "./src/sim.js": "./src/sim.js?v=2026-12-15zy", "./src/ui.js": "./src/ui.js?v=2026-12-15zy", "./src/villagers.js": "./src/villagers.js?v=2026-12-15zy", "./src/storm.js": "./src/storm.js?v=2026-12-15zy", "./src/levels.js": "./src/levels.js?v=2026-12-15zy", "./src/raid.js": "./src/raid.js?v=2026-12-15zy", "./src/quake.js": "./src/quake.js?v=2026-12-15zy", "./src/lab.js": "./src/lab.js?v=2026-12-15zy"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-15zy"></script>
 </body>
 </html>
