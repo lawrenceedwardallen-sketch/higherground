@@ -4,12 +4,13 @@ import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pick, pour, stepWorld, torch, BLOCK_H, BLOCK_W, STONE, WATER } from './sim.js';
 import { createQuake, startQuake, stepQuake } from './quake.js';
+import { LAB, build as labBuild, erase as labErase, shapeCells, undo as labUndo } from './lab.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
-import { ERAS, FREE_BUILD, LEVELS, SANDBOX, SANDBOX_DISASTERS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
+import { BUILD_LAB, ERAS, FREE_BUILD, LEVELS, SANDBOX, SANDBOX_DISASTERS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
@@ -20,8 +21,14 @@ let levelIndex = Math.min(progress.level, LEVELS.length);
 // Level indexes: the story levels, then Free build, then Sandbox.
 const FREE_INDEX = LEVELS.length;
 const SANDBOX_INDEX = LEVELS.length + 1;
-const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : i === FREE_INDEX ? FREE_BUILD : SANDBOX);
-const inSandbox = () => levelIndex === SANDBOX_INDEX;
+const LAB_INDEX = LEVELS.length + 2;
+const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : i === FREE_INDEX ? FREE_BUILD : i === LAB_INDEX ? BUILD_LAB : SANDBOX);
+// Sandbox and the Build Lab: unlimited, no scores, disasters on demand.
+const inSandbox = () => levelIndex === SANDBOX_INDEX || levelIndex === LAB_INDEX;
+const inLab = () => levelIndex === LAB_INDEX;
+// Build Lab state: the drag in progress and the undo stack.
+let labDrag = null;
+const labUndoStack = [];
 let siteSeed = (Math.random() * 0xffffffff) >>> 0;
 
 function buildWorld(level, seed) {
@@ -108,12 +115,16 @@ function resetWorld(sameSite = false) {
   } else focusOnVillagers();
   ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint, level.type || 'survival');
   world.unlimited = inSandbox();
+  ui.setLab(inLab());
+  labDrag = null;
+  labUndoStack.length = 0;
   const era = eraOf(level);
   ui.setUnlocks(era.tools, era.carry, era.capacity);
 }
 
 // Dev tool (for now): jump to the next level, wrapping round to the start.
 function skipLevel() {
+  if (inLab()) return;
   levelIndex = levelIndex >= FREE_INDEX ? 0 : levelIndex + 1;
   resetWorld(false);
 }
@@ -122,7 +133,7 @@ function skipLevel() {
 function challengeStatus() {
   if (inSandbox()) {
     if (raid.phase === 'raid') return { type: 'raid', phase: 'raid', left: wolvesLeft(raid) + world.wolves.length };
-    return { type: 'sandbox', phase: storm.phase === 'done' ? 'build' : storm.phase, left: secondsLeft(storm) };
+    return { type: inLab() ? 'lab' : 'sandbox', phase: storm.phase === 'done' ? 'build' : storm.phase, left: secondsLeft(storm) };
   }
   const type = levelAt(levelIndex).type || 'survival';
   if (type === 'raid') return { type, phase: raid.phase, left: wolvesLeft(raid) + world.wolves.length };
@@ -187,7 +198,7 @@ function showTitle() {
 }
 
 function playLevel(index) {
-  levelIndex = Math.max(0, Math.min(index, SANDBOX_INDEX));
+  levelIndex = Math.max(0, Math.min(index, LAB_INDEX));
   resetWorld(false);
 }
 
@@ -220,6 +231,9 @@ const ui = createUI({
   onPickLevel: (index) => { audio.unlock(); playLevel(index); },
   onFree: () => { audio.unlock(); playLevel(FREE_INDEX); },
   onSandbox: () => { audio.unlock(); playLevel(SANDBOX_INDEX); },
+  onLab: () => { audio.unlock(); playLevel(LAB_INDEX); },
+  onUndo: () => { labUndo(world, labUndoStack.pop()); },
+  onClear: () => { resetWorld(true); },
   onDisaster: sandboxDisaster,
   // New game: forget all progress and start again from the first level.
   onNewGame: () => {
@@ -275,9 +289,51 @@ function resize() {
 window.addEventListener('resize', resize);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
+// Build Lab tools: drag a shape, lift to build it. A drag that turns into a
+// two-finger pan or pinch is cancelled. The torch works as usual.
+function applyLabTool(pointer, tool) {
+  if (tool === 'torch') {
+    labDrag = null;
+    if (!pointer) { audio.play('torch', 0); return; }
+    const aim = pointer.touch ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
+    const p = screenToWorld(camera, width, height, aim.x, aim.y);
+    audio.play('torch', torch(world, p.x, p.y));
+    ui.hideHint();
+    return;
+  }
+  const gestures = input.getGestureCount();
+  if (labDrag && labDrag.gestures !== gestures) { labDrag = null; return; }
+  if (pointer) {
+    const aim = pointer.touch ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
+    const p = screenToWorld(camera, width, height, aim.x, aim.y);
+    if (!labDrag) labDrag = { start: p, end: p, gestures, shape: tool };
+    labDrag.end = p;
+    return;
+  }
+  if (!labDrag) return;
+  const drag = labDrag;
+  labDrag = null;
+  const cells = shapeCells(drag.shape, drag.start, drag.end, world);
+  const record = drag.shape === 'erase' ? labErase(world, cells) : labBuild(world, cells, ui.getLabMaterial());
+  if (record) {
+    labUndoStack.push(record);
+    if (labUndoStack.length > LAB.maxUndo) labUndoStack.shift();
+    ui.hideHint();
+    audio.play(drag.shape === 'erase' ? 'dig' : 'pour', 8);
+    setTimeout(() => audio.play('pour', 0), 90);
+  }
+}
+
+// The shape being dragged, for the preview.
+function labGhost() {
+  if (!labDrag) return null;
+  return { cells: shapeCells(labDrag.shape, labDrag.start, labDrag.end, world), erase: labDrag.shape === 'erase', material: ui.getLabMaterial() };
+}
+
 function applyTool() {
   const pointer = input.getAction();
   const tool = ui.getTool();
+  if (inLab()) { applyLabTool(pointer, tool); return; }
   if (!pointer) {
     audio.play(tool, 0);
     return;
@@ -357,7 +413,7 @@ function frame(now) {
     if (latest.t < 6) { audio.thunder(); vibrate(40); }
     flashesSeen = latest;
   }
-  renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm, ui.getMaterial());
+  renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm, ui.getMaterial(), inLab() ? labGhost() : null);
   const status = challengeStatus();
   // Earthquakes are on demand in Free build for now; stone-era levels will
   // bring their own.

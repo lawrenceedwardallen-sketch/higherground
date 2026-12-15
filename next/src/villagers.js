@@ -6,7 +6,7 @@
 // Villagers can be lost three ways, each shown as a cute angel floating up:
 // a long fall, swimming until they tire out, or being trapped under
 // something they can't dig through (stone).
-import { EMPTY, LOOSE, STONE, WATER, crushedAt, fireAhead, isHard, isSolid, nearFire, setCell } from './sim.js';
+import { DOOR, EMPTY, LOOSE, STONE, WATER, crushedAt, fireAhead, isHard, isSolid, nearFire, setCell } from './sim.js';
 
 export const BODY = 4;
 export const MAX_STEP = 2;
@@ -26,16 +26,18 @@ function cell(world, x, y) {
   return world.cells[y * world.width + x];
 }
 
+// Doors are open to villagers (and only to them).
 const solidAt = (world, x, y) => {
   const c = cell(world, x, y);
-  return c === 255 || isSolid(c);
+  return c === 255 || (isSolid(c) && c !== DOOR);
 };
 
 // Is the villager's whole body clear of ground and water at feet (x, y)?
 function bodyClear(world, x, y) {
   if (x < 0 || x >= world.width) return false;
   for (let i = 0; i < BODY; i += 1) {
-    if (cell(world, x, y - i) !== EMPTY) return false;
+    const c = cell(world, x, y - i);
+    if (c !== EMPTY && c !== DOOR) return false;
   }
   return true;
 }
@@ -151,7 +153,7 @@ function digOut(world, v, rng) {
   v.dug += 1;
   if (v.dug % DIG_EVERY !== 0) return;
   const above = cell(world, v.x, v.y - BODY);
-  if (isSolid(above) || above === 255) {
+  if ((isSolid(above) && above !== DOOR) || above === 255) {
     if (isHard(above) || above === 255 || v.y - BODY < 0) { v.stuck += DIG_EVERY; return; }
     setCell(world, v.x, v.y - BODY, EMPTY);
     tossAside(world, v, rng);
@@ -160,7 +162,7 @@ function digOut(world, v, rng) {
   }
   for (let i = BODY - 1; i >= 0; i -= 1) {
     const c = cell(world, v.x, v.y - i);
-    if (!isSolid(c)) continue;
+    if (!isSolid(c) || c === DOOR) continue;
     if (isHard(c)) { v.stuck += DIG_EVERY; return; }
     setCell(world, v.x, v.y - i, EMPTY);
     tossAside(world, v, rng);

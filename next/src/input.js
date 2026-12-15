@@ -41,6 +41,9 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
   let mousePan = null;
   let spaceHeld = false;
   let multiTouchLatched = false;
+  // Counts two-finger gestures, so a drag that turned into a pan or pinch
+  // can be cancelled instead of acted on.
+  let gestureCount = 0;
   let gesture = null;
   let lastPointer = { x: 0, y: 0, over: false, down: false, touch: false };
 
@@ -88,6 +91,7 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
     if (isTouch(event)) {
       touches.set(event.pointerId, { id: event.pointerId, ...position });
       if (touches.size >= 2) {
+        if (!multiTouchLatched) gestureCount += 1;
         multiTouchLatched = true;
         actionPointer = null;
         actionPosition = null;
@@ -206,6 +210,9 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
     },
     getPointer() {
       return lastPointer;
+    },
+    getGestureCount() {
+      return gestureCount;
     },
     destroy() {
       window.removeEventListener('pointerdown', onPointerDown, true);

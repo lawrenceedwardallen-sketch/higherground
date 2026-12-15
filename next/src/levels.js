@@ -340,6 +340,16 @@ export const LEVELS = [
 // Free build after the story: a random site, heavy rain.
 export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Everything unlocked. Grey rock picks into stone blocks; burn the pale rock to lime, wet it into mortar to bind stone; melt sand in a brick kiln for glass.', ground: null, ponds: null, rocks: [{ at: 0.2, width: 30, height: 14 }, { at: 0.8, width: 22, height: 10, kind: 'limestone' }], sands: [{ at: 0.92, width: 44, depth: 6 }], villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
 
+// The Build Lab: flat ground, a pond, nothing to protect. Only the
+// drag-to-build tools (see lab.js), unlimited, with the Test menu.
+export const BUILD_LAB = {
+  type: 'lab', name: 'Build lab',
+  hint: 'Drag to build. Wall: drag a line (tap for one piece). Box: a filled block. Room: walls, roof, floor and a door. Torch fires clay into brick. Test ▾ brings villagers and weather.',
+  ground: [[0, 6], [0.12, 6], [0.16, 2], [1, 2]],
+  ponds: [{ at: 0.07, width: 40, depth: 10 }],
+  rocks: null, villagers: [], rain: 6, seconds: 25,
+};
+
 // Sandbox: a random site with every material nearby, everything unlimited,
 // disasters on demand from the Disasters menu, villagers optional, no score.
 export const SANDBOX = {

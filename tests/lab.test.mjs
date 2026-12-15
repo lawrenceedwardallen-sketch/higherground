@@ -1,0 +1,92 @@
+// Build Lab tests. Run: node tests/lab.test.mjs
+import assert from 'node:assert/strict';
+import * as S from '../next/src/sim.js';
+import * as Lab from '../next/src/lab.js';
+import * as V from '../next/src/villagers.js';
+import * as R from '../next/src/raid.js';
+
+let failures = 0;
+function test(name, fn) {
+  try { fn(); console.log('ok   ' + name); }
+  catch (e) { failures += 1; console.log('FAIL ' + name + '\n     ' + e.message); }
+}
+const at = (w, x, y) => w.cells[y * w.width + x];
+const count = (w, types) => { let n = 0; for (const c of w.cells) if (types.includes(c)) n += 1; return n; };
+const steps = (w, n) => { for (let i = 0; i < n; i += 1) S.stepWorld(w); };
+function flat() {
+  const w = S.createWorld({ width: 160, height: 100, pond: false });
+  w.cells.fill(S.EMPTY);
+  for (let y = 80; y < 100; y += 1) for (let x = 0; x < 160; x += 1) S.setCell(w, x, y, S.PACKED);
+  return w;
+}
+const p = (x, y) => ({ x, y });
+
+test('a wall drag builds a line one unit thick; a tap builds one unit', () => {
+  const w = flat();
+  Lab.build(w, Lab.shapeCells('wall', p(20, 79), p(40, 79), w), S.BRICK);
+  assert.equal(count(w, [S.BRICK]), 22 * 2);
+  const v = flat();
+  Lab.build(v, Lab.shapeCells('wall', p(20.4, 78.6), p(20.4, 78.6), v), S.BRICK);
+  assert.equal(count(v, [S.BRICK]), 4);
+});
+
+test('a diagonal wall is a connected staircase: short in clay, tall in stone', () => {
+  const w = flat();
+  Lab.build(w, Lab.shapeCells('wall', p(20, 78), p(26, 72), w), S.CLAY);
+  Lab.build(w, Lab.shapeCells('wall', p(60, 78), p(80, 58), w), S.BLOCK);
+  steps(w, 300);
+  assert.equal(at(w, 26, 72), S.CLAY, 'clay stair top still there');
+  assert.equal(at(w, 80, 58), S.BLOCK, 'stone stair top still there');
+});
+
+test('a room has walls, roof, floor and a door, and it stands', () => {
+  const w = flat();
+  const cells = Lab.shapeCells('room', p(40, 79), p(60, 60), w);
+  Lab.build(w, cells, S.BRICK);
+  steps(w, 300);
+  assert.equal(at(w, 50, 60), S.BRICK, 'roof');
+  assert.equal(at(w, 61, 70), S.BRICK, 'far wall');
+  assert.ok(count(w, [S.DOOR]) > 0, 'door');
+  assert.equal(at(w, 40, 76), S.DOOR, 'door at the start side, at floor level');
+  assert.equal(at(w, 50, 70), S.EMPTY, 'hollow inside');
+});
+
+test('villagers walk through doors; wolves do not', () => {
+  const w = flat();
+  for (let y = 70; y < 80; y += 1) { S.setCell(w, 80, y, S.DOOR); S.setCell(w, 81, y, S.DOOR); }
+  const v = V.createVillager(w, 70, () => 0.5);
+  v.dir = 1; v.fx = v.x;
+  w.villagers = [v];
+  let crossed = false;
+  for (let i = 0; i < 1200 && !crossed; i += 1) { V.stepVillagers(w, () => 0.9); if (v.x > 82) crossed = true; }
+  assert.ok(crossed, 'villager passed the door');
+  const raid = R.createRaid(1, 4, 0.1);
+  raid.phase = 'raid'; raid.spawned = 1;
+  const wolf = { x: 70, y: 79, fx: 70, dir: 1, home: 2, state: 'hunt', t: 0, phase: 0, fallen: 0 };
+  w.wolves = [wolf];
+  w.villagers = [V.createVillager(w, 100, () => 0.5)];
+  for (let i = 0; i < 600; i += 1) R.stepRaid(w, raid);
+  assert.ok(wolf.x < 80, 'wolf stopped at the door: ' + wolf.x);
+});
+
+test('undo takes a build back; erase clears; undo restores the erase', () => {
+  const w = flat();
+  const rec = Lab.build(w, Lab.shapeCells('box', p(20, 70), p(30, 79), w), S.BLOCK);
+  assert.ok(count(w, [S.BLOCK]) > 50);
+  Lab.undo(w, rec);
+  assert.equal(count(w, [S.BLOCK]), 0);
+  const er = Lab.erase(w, Lab.shapeCells('box', p(20, 80), p(30, 85), w));
+  assert.equal(at(w, 25, 82), S.EMPTY);
+  Lab.undo(w, er);
+  assert.equal(at(w, 25, 82), S.PACKED);
+});
+
+test('builds never overwrite: only empty space or water is filled', () => {
+  const w = flat();
+  Lab.build(w, Lab.shapeCells('box', p(20, 70), p(30, 85), w), S.BRICK);
+  assert.equal(at(w, 25, 82), S.PACKED, 'ground untouched');
+  assert.equal(at(w, 25, 75), S.BRICK);
+});
+
+console.log(failures ? failures + ' failed' : 'all passed');
+process.exitCode = failures ? 1 : 0;

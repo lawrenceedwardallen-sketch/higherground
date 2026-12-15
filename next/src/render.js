@@ -1,5 +1,5 @@
 import { toolRingRadius, touchAim } from './input.js';
-import { BLOCK_H, BLOCK_W, EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, BLOCK, RUBBLE, LIMESTONE, LIME, PASTE, MORTAR, SAND, GLASS } from './sim.js';
+import { BLOCK_H, BLOCK_W, EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, BLOCK, RUBBLE, LIMESTONE, LIME, PASTE, MORTAR, SAND, GLASS, DOOR } from './sim.js';
 
 const PALETTE = {
   [LOOSE]: [156, 108, 64, 20],
@@ -29,6 +29,7 @@ const PALETTE = {
   [MORTAR]: [212, 208, 196, 8],
   [SAND]: [226, 196, 136, 18],
   [GLASS]: [196, 232, 240, 4],
+  [DOOR]: [132, 86, 48, 10],
   [FIRE]: [255, 150, 40, 30],
   [STEAM]: [226, 232, 238, 6],
 };
@@ -236,6 +237,9 @@ function paintChunk(renderer, world, chunkX, chunkY) {
           const gx = startX * SUB + sx;
           const gy = startY * SUB + sy;
           if (gy % 8 === 0 || (gx + (Math.floor(gy / 8) % 2) * 8) % 16 === 0) { r = 214; g = 208; b = 194; }
+        } else if (m === DOOR) {
+          // Wooden planks: vertical boards with dark seams.
+          if (((startX * SUB + sx) % 6) === 0) { r *= 0.6; g *= 0.6; b *= 0.6; }
         } else if (m === RUBBLE && grain(startX * SUB + sx >> 1, startY * SUB + sy >> 1) > 0.55) {
           r *= 0.72; g *= 0.72; b *= 0.72;
         }
@@ -763,7 +767,7 @@ function drawHills(ctx, world, camera, width, height, top) {
   }
 }
 
-export function renderFrame(renderer, world, camera, pointer, tool, storm, material = 0) {
+export function renderFrame(renderer, world, camera, pointer, tool, storm, material = 0, ghost = null) {
   const viewW = renderer.width / camera.scale;
   const viewH = renderer.height / camera.scale;
   paintDirtyChunks(renderer, world, {
@@ -810,6 +814,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
   drawWolves(renderer, world, camera, left, top);
   drawPuffs(renderer, world, camera, left, top);
 
+  if (ghost) drawGhost(ctx, ghost, camera, left, top);
   if (!pointer) return;
   if (pointer.down || (pointer.over && !pointer.touch)) {
     // Ring at the aim point. On touch the ring sits above the finger and a
@@ -847,6 +852,32 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
       ctx.arc(pointer.x, pointer.y, 3, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+}
+
+// Build Lab preview: the cells a drag will fill (or clear), drawn as a
+// translucent tint of the material with a bright outline per cell group.
+const GHOST_COLORS = { 1: '156,108,64', 7: '196,104,60', 11: '168,64,44', 16: '200,192,176', 23: '196,232,240', 24: '132,86,48' };
+function drawGhost(ctx, ghost, camera, left, top) {
+  const s = camera.scale;
+  const rgb = ghost.erase ? '230,70,60' : (GHOST_COLORS[ghost.material] || '240,230,210');
+  ctx.fillStyle = 'rgba(' + rgb + ',.55)';
+  ctx.beginPath();
+  for (const [x, y, special] of ghost.cells) if (!special) ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
+  ctx.fill();
+  // Doors in a room preview show in wood.
+  ctx.fillStyle = 'rgba(132,86,48,.7)';
+  ctx.beginPath();
+  for (const [x, y, special] of ghost.cells) if (special) ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
+  ctx.fill();
+  ctx.strokeStyle = ghost.erase ? 'rgba(255,200,190,.9)' : 'rgba(255,250,240,.85)';
+  ctx.lineWidth = 1;
+  let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+  for (const [x, y] of ghost.cells) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  if (x0 !== Infinity) {
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect((x0 - left) * s, (y0 - top) * s, (x1 - x0 + 1) * s, (y1 - y0 + 1) * s);
+    ctx.setLineDash([]);
   }
 }
 

@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LIME, LOOSE, SAND, STONE, WATER, invCount } from './sim
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone', [LIME]: 'lime', [SAND]: 'sand' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [], onNewGame = () => {} }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [], onNewGame = () => {}, onLab = () => {}, onUndo = () => {}, onClear = () => {} }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -123,16 +123,16 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       shownPhase = phase;
       shownLeft = left;
       shownType = type;
-      stormButton.hidden = phase !== 'build' || type === 'height' || type === 'sandbox';
+      stormButton.hidden = phase !== 'build' || type === 'height' || type === 'sandbox' || type === 'lab';
       stormButton.textContent = type === 'raid' ? 'Let them come' : 'Bring the storm';
       stormTimer.hidden = phase === 'build';
       if (type === 'raid') {
         stormTimer.textContent = phase === 'done' ? 'The wolves are gone' : 'Wolves · ' + left + ' to go';
         goal.textContent = phase === 'build' ? 'Keep the wolves away from the village' : 'Hold them off!';
-      } else if (type === 'sandbox') {
+      } else if (type === 'sandbox' || type === 'lab') {
         stormTimer.hidden = phase === 'build';
         stormTimer.textContent = phase === 'rain' ? (world.lightning ? 'Lightning · ' : 'Storm · ') + left + 's' : 'Settling…';
-        goal.textContent = 'Sandbox: build anything, break anything';
+        goal.textContent = type === 'lab' ? 'Drag to build. Lift to place.' : 'Sandbox: build anything, break anything';
       } else if (type === 'height') {
         stormTimer.textContent = 'You reached the flag';
         goal.textContent = 'Build up to the flag';
@@ -200,6 +200,34 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   element('tLevels').addEventListener('click', () => { titleScreen.classList.remove('on'); levelsScreen.classList.add('on'); });
   element('tFree').addEventListener('click', () => { hideScreens(); onFree(); });
   element('tSandbox').addEventListener('click', () => { hideScreens(); onSandbox(); });
+  // --- Build Lab ------------------------------------------------------------
+  let labOn = false;
+  let labShape = 'wall';
+  let labMaterial = Number(document.querySelector('#labMats .slot').dataset.m);
+  const labShapeButtons = Array.from(document.querySelectorAll('#labTools .tool'));
+  const labMatButtons = Array.from(document.querySelectorAll('#labMats .slot'));
+  for (const b of labShapeButtons) b.addEventListener('click', () => {
+    labShape = b.dataset.shape;
+    for (const o of labShapeButtons) o.classList.toggle('on', o === b);
+    onToolChange();
+  });
+  for (const b of labMatButtons) b.addEventListener('click', () => {
+    labMaterial = Number(b.dataset.m);
+    for (const o of labMatButtons) o.classList.toggle('on', o === b);
+    // Picking a material while erasing or torching goes back to building.
+    if (labShape === 'erase' || labShape === 'torch') labShapeButtons[0].click();
+  });
+  element('tLab').addEventListener('click', () => { hideScreens(); onLab(); });
+  element('undo').addEventListener('click', () => onUndo());
+  element('clear').addEventListener('click', () => onClear());
+  function setLab(on) {
+    labOn = on;
+    document.body.classList.toggle('lab', on);
+    element('undo').hidden = !on;
+    element('clear').hidden = !on;
+    element('disasters').textContent = on ? 'Test ▾' : 'Disasters ▾';
+  }
+
   // New game: a second tap within 3 s confirms, so progress isn't wiped by accident.
   const newButton = element('tNew');
   let newArmed = 0;
@@ -270,10 +298,14 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   }
 
   return {
+    setLab,
+    isLab: () => labOn,
+    getLabShape: () => labShape,
+    getLabMaterial: () => labMaterial,
     showTitle,
     hideScreens,
     setUnlocks,
-    getTool: () => tool,
+    getTool: () => (labOn ? labShape : tool),
     // Sideways scroll speed in screen pixels per second: starts gentle,
     // speeds up the longer an arrow is held.
     getScroll(now) {
@@ -281,7 +313,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       const held = (now - scrollSince) / 1000;
       return scrollDir * (held < 0.5 ? 420 : 900);
     },
-    getMaterial: () => material,
+    getMaterial: () => (labOn ? labMaterial : material),
     name: (m) => NAMES[m],
     update,
     showToast,

@@ -109,9 +109,19 @@ Law asked for everything at once, so this session broke the one-milestone rule a
 - **Test runner:** run every suite and stop on failure (a plain `for` loop piped to `grep` hid a failing test once this session):
   `for t in tests/*.test.mjs; do node $t || exit 1; done`
 
+## Also built this session: direction change and the Build Lab
+
+Law: "we built a sand game with villagers"; building should be the core. Agreed plan (not built yet beyond the lab): rescued villagers go to a homeworld where you build them houses; housed villagers gate level unlocks. Open calls for Law: where homeworld materials come from, weather at home, whether levels keep stars.
+
+- **Build Lab** (`next/src/lab.js`, title screen button): `shapeCells(shape, a, b)` for wall, box, room and erase on a `LAB.unit` grid; `build`, `erase`, `undo`. Main tracks the drag (`labDrag`), cancels it if `input.getGestureCount()` changes (a pinch or pan), and draws a preview (`drawGhost` in `render.js`). Lab UI is `#labMats` and `#labTools`, shown with `body.lab`; Undo, Clear all and Test ▾ (the sandbox disasters) at top right.
+- **DOOR** material in `sim.js`: rigid, reach like brick, villagers pass (`solidAt` and `bodyClear` in `villagers.js` ignore it), wolves don't.
+- Tests: `tests/lab.test.mjs`.
+
 ## Next
 
-Law playtests everything on `next/`: the title screen, eras 1 to 5, Sandbox, Free build (stone, mortar, glass, quakes, lightning). Check frame rate in storms on his phone after the visual pass. Then: eras 6 and 7 levels (mortar, glass), endless raid (M11), app wrap (M12). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
+Law tweaks the Build Lab. Then: the homeworld (saved map, houses detected as rooms with a door, villagers move in), then gate eras on housed villagers.
+
+Older: Law playtests everything on `next/`: the title screen, eras 1 to 5, Sandbox, Free build (stone, mortar, glass, quakes, lightning). Check frame rate in storms on his phone after the visual pass. Then: eras 6 and 7 levels (mortar, glass), endless raid (M11), app wrap (M12). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
 
 Older note: Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 
