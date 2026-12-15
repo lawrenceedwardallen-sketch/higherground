@@ -660,6 +660,68 @@ function drawHouses(renderer, world, camera, left, top) {
   }
 }
 
+// Furniture and plants (home): small drawn sprites, sized in cells.
+const FLOWER_COLORS = ['#e85d75', '#f2c14e', '#ffffff', '#9b6ef3', '#f28a3c', '#5aa9e6'];
+function drawProps(renderer, world, camera, left, top) {
+  const props = world.props;
+  if (!props || !props.length) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  const X = (x) => (x - left) * s;
+  const Y = (y) => (y - top) * s;
+  for (const p of props) {
+    const x = X(p.x);
+    const yb = Y(p.y + 1); // the ground line under the prop
+    if (x < -20 * s || x > renderer.width + 20 * s || yb < -20 * s || yb > renderer.height + 20 * s) continue;
+    switch (p.kind) {
+      case 'bed':
+        ctx.fillStyle = '#7a4e2c'; ctx.fillRect(x, yb - s * 1.4, s * 4, s * 1.4);
+        ctx.fillStyle = '#c84f4f'; ctx.fillRect(x + s * 0.2, yb - s * 1.8, s * 3.6, s * 0.8);
+        ctx.fillStyle = '#f4ead8'; ctx.fillRect(x + s * 0.2, yb - s * 1.9, s * 1, s * 0.7);
+        ctx.fillStyle = '#5a3820'; ctx.fillRect(x, yb - s * 2.2, s * 0.35, s * 2.2);
+        break;
+      case 'table':
+        ctx.fillStyle = '#8a5a32'; ctx.fillRect(x, yb - s * 1.6, s * 4, s * 0.45);
+        ctx.fillRect(x + s * 0.3, yb - s * 1.6, s * 0.35, s * 1.6); ctx.fillRect(x + s * 3.35, yb - s * 1.6, s * 0.35, s * 1.6);
+        ctx.fillStyle = '#e8d6b0'; ctx.fillRect(x + s * 1.5, yb - s * 2.1, s * 0.6, s * 0.5);
+        break;
+      case 'lamp': {
+        const glow = ctx.createRadialGradient(x + s * 0.5, yb - s * 3.4, 0, x + s * 0.5, yb - s * 3.4, s * 4);
+        glow.addColorStop(0, 'rgba(255,210,120,.45)'); glow.addColorStop(1, 'rgba(255,210,120,0)');
+        ctx.fillStyle = glow; ctx.fillRect(x - s * 4, yb - s * 7.5, s * 9, s * 8);
+        ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x + s * 0.35, yb - s * 3, s * 0.3, s * 3);
+        ctx.fillStyle = '#ffd98a'; ctx.fillRect(x, yb - s * 3.8, s, s * 0.9);
+        break;
+      }
+      case 'shelf':
+        ctx.fillStyle = '#6e4628'; ctx.fillRect(x, yb - s * 4, s * 2, s * 4);
+        ctx.fillStyle = '#2e1e12'; ctx.fillRect(x + s * 0.2, yb - s * 3.7, s * 1.6, s * 1.5); ctx.fillRect(x + s * 0.2, yb - s * 1.9, s * 1.6, s * 1.5);
+        ctx.fillStyle = '#c84f4f'; ctx.fillRect(x + s * 0.3, yb - s * 3.5, s * 0.35, s * 1.2);
+        ctx.fillStyle = '#5aa9e6'; ctx.fillRect(x + s * 0.75, yb - s * 3.4, s * 0.35, s * 1.1);
+        ctx.fillStyle = '#e8d6b0'; ctx.fillRect(x + s * 0.4, yb - s * 1.4, s * 1.1, s * 0.9);
+        break;
+      case 'flower':
+        ctx.fillStyle = '#4f8a3a'; ctx.fillRect(x + s * 0.4, yb - s * 1.6, s * 0.2, s * 1.6);
+        ctx.fillStyle = FLOWER_COLORS[(p.hue || 0) % FLOWER_COLORS.length];
+        ctx.beginPath(); ctx.arc(x + s * 0.5, yb - s * 1.8, s * 0.5, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'bush':
+        ctx.fillStyle = '#4f8a3a';
+        ctx.beginPath(); ctx.arc(x + s * 1, yb - s * 0.9, s * 1, 0, Math.PI * 2); ctx.arc(x + s * 2.1, yb - s * 1.1, s * 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6aa84f'; ctx.beginPath(); ctx.arc(x + s * 1.6, yb - s * 1.5, s * 0.7, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'tree':
+        ctx.fillStyle = '#6a4428'; ctx.fillRect(x + s * 1, yb - s * 7, s * 1, s * 7);
+        ctx.fillStyle = '#3f7a34';
+        ctx.beginPath(); ctx.arc(x + s * 1.5, yb - s * 9, s * 3, 0, Math.PI * 2); ctx.arc(x + s * 0.2, yb - s * 7.5, s * 2, 0, Math.PI * 2); ctx.arc(x + s * 2.8, yb - s * 7.6, s * 2.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#5a9a45'; ctx.beginPath(); ctx.arc(x + s * 1.1, yb - s * 9.8, s * 1.4, 0, Math.PI * 2); ctx.fill();
+        break;
+      default:
+        break;
+    }
+  }
+}
+
 // Grey smoke rising where a wolf burned.
 function drawPuffs(renderer, world, camera, left, top) {
   if (!world.puffs || !world.puffs.length) return;
@@ -860,6 +922,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
   drawRain(renderer, world, camera, left, top, storm);
   drawLightning(renderer, world, camera, left, top, storm);
   if (world.showGoal) drawGoal(renderer, world, camera, left, top);
+  drawProps(renderer, world, camera, left, top);
   drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);
   drawAngels(renderer, world, camera, left, top);
   drawWolves(renderer, world, camera, left, top);

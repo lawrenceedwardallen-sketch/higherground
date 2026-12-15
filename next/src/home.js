@@ -4,6 +4,7 @@
 import { ADOBE, BLOCK, BRICK, CLAY, CRACKED, DAMP, DOOR, GLASS, GRASS, LIMESTONE, LOOSE, MORTAR, MUD,
   PACKED, PLATFORM, RUBBLE, SAND, SEALED, STONE, setCell } from './sim.js';
 import { createVillager } from './villagers.js';
+import { EMPTY, isSolid } from './sim.js';
 
 export const HOME_KEY = 'higherground.home';
 export const FOUNDERS = 4;          // villagers you start with, before any rescues
@@ -195,4 +196,83 @@ export function delivery(summary) {
     if (n > 0) out[key] = n;
   }
   return out;
+}
+
+// --- Furnishing and planting -------------------------------------------------------
+// While you're home, residents slowly furnish their houses (a bed each, then
+// a table, a lamp, a shelf; four pieces at most) and plant flowers, bushes
+// and the odd tree on open grass nearby. Each adds to the house's happiness.
+// Props stand on the ground at (x, y): y is the air cell they sit in.
+export const PROP_SIZE = { bed: [4, 2], table: [4, 2], lamp: [1, 4], shelf: [2, 4], flower: [1, 2], bush: [3, 2], tree: [3, 12] };
+const MAX_FURNITURE = 4;
+const MAX_PLANTS = 4;
+
+function standsOn(world, x, y, width) {
+  for (let k = 0; k < width; k += 1) {
+    const below = world.cells[(y + 1) * world.width + x + k];
+    if (!isSolid(below) || below === 5) return false;
+  }
+  return true;
+}
+function airFor(world, x, y, w, h) {
+  for (let dy = 0; dy < h; dy += 1) for (let dx = 0; dx < w; dx += 1) {
+    const yy = y - dy; const xx = x + dx;
+    if (yy < 0 || xx < 0 || xx >= world.width) return false;
+    if (world.cells[yy * world.width + xx] !== EMPTY) return false;
+  }
+  return true;
+}
+const clashes = (props, x, w, y) => props.some((p) => Math.abs(p.y - y) < 3 && x < p.x + (PROP_SIZE[p.kind] || [1])[0] + 1 && p.x < x + w + 1);
+
+// Drop props whose ground or space is gone (a wall knocked down, a floor dug out).
+export function pruneProps(world, props) {
+  return props.filter((p) => {
+    const [w, h] = PROP_SIZE[p.kind] || [1, 1];
+    return standsOn(world, p.x, p.y, w) && airFor(world, p.x, p.y, w, Math.min(h, 2));
+  });
+}
+
+// One round of furnishing and planting. Returns how many props were added.
+export function tendVillage(world, houses, props, rng = Math.random) {
+  let added = 0;
+  for (const h of houses) {
+    const residents = h.residents || 0;
+    if (!residents) continue;
+    const inside = props.filter((p) => p.x >= h.x0 && p.x <= h.x1 && p.y >= h.y0 && p.y <= h.y1 + 1);
+    if (inside.length < Math.min(MAX_FURNITURE, residents + 2) && rng() < 0.35) {
+      const beds = inside.filter((p) => p.kind === 'bed').length;
+      const order = ['table', 'lamp', 'shelf'];
+      const kind = beds < Math.min(residents, 2) ? 'bed' : order.find((k) => !inside.some((p) => p.kind === k)) || 'lamp';
+      const [w, ht] = PROP_SIZE[kind];
+      for (let tries = 0; tries < 8; tries += 1) {
+        const x = h.x0 + Math.floor(rng() * Math.max(1, h.x1 - h.x0 - w + 1));
+        const y = h.floor;
+        if (x + w - 1 > h.x1 || !standsOn(world, x, y, w) || !airFor(world, x, y, w, Math.min(ht, h.floor - h.y0 + 1)) || clashes(props, x, w, y)) continue;
+        props.push({ kind, x, y });
+        added += 1;
+        break;
+      }
+    }
+    const nearby = props.filter((p) => (p.kind === 'flower' || p.kind === 'bush' || p.kind === 'tree') && p.x >= h.x0 - 20 && p.x <= h.x1 + 20);
+    if (nearby.length < MAX_PLANTS && rng() < 0.25) {
+      const r = rng();
+      const kind = r < 0.6 ? 'flower' : r < 0.85 ? 'bush' : 'tree';
+      const [w, ht] = PROP_SIZE[kind];
+      for (let tries = 0; tries < 10; tries += 1) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const x = side < 0 ? h.x0 - 3 - Math.floor(rng() * 16) : h.x1 + 2 + Math.floor(rng() * 16);
+        if (x < 1 || x + w >= world.width) continue;
+        let y = 0;
+        while (y < world.height - 1 && world.cells[(y + 1) * world.width + x] === EMPTY) y += 1;
+        const ground = world.cells[(y + 1) * world.width + x];
+        if (ground !== 3 && ground !== 2) continue; // grass or packed earth only
+        if (!standsOn(world, x, y, w) || !airFor(world, x, y, w, ht) || clashes(props, x, w, y)) continue;
+        if (kind === 'tree' && props.some((p) => p.kind === 'tree' && Math.abs(p.x - x) < 10)) continue;
+        props.push({ kind, x, y, hue: Math.floor(rng() * 6) });
+        added += 1;
+        break;
+      }
+    }
+  }
+  return added;
 }

@@ -241,6 +241,10 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     raid: false,
     showGoal: false,
     unlimited: false,
+    // Home and Build Lab: houses found, furnishings, the village status line.
+    houses: [],
+    props: [],
+    homeStatus: '',
     // Height levels can require a material at the flag (null: any built ground).
     goalMaterials: null,
     won: false,

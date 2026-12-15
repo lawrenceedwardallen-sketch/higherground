@@ -5,7 +5,7 @@ import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pick, pour, stepWorld, torch, BLOCK_H, BLOCK_W, STONE, WATER } from './sim.js';
 import { createQuake, startQuake, stepQuake } from './quake.js';
 import { findHouses } from './houses.js';
-import { FOUNDERS, HOME_KEY, START_STOCK, delivery, housesKey, refundKey, restoreHome, serializeHome, settleVillagers, stockKey, villageHappiness } from './home.js';
+import { FOUNDERS, HOME_KEY, START_STOCK, delivery, housesKey, pruneProps, refundKey, restoreHome, serializeHome, settleVillagers, stockKey, tendVillage, villageHappiness } from './home.js';
 import { LAB, build as labBuild, erase as labErase, fireAll, shapeCells, snapPoint, undo as labUndo, weakCells } from './lab.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
@@ -299,6 +299,9 @@ function saveHome() {
 // in; save now and then if something changed.
 function tendHome() {
   world.houses = findHouses(world);
+  // Fresh house objects: count who lives where (villagers keep their house index).
+  for (const h of world.houses) h.residents = 0;
+  for (const v of world.villagers) if (v.house >= 0 && world.houses[v.house]) world.houses[v.house].residents += 1;
   const key = housesKey(world.houses);
   if (key !== home.key) {
     const before = world.villagers.filter((v) => v.house >= 0).length;
@@ -310,6 +313,11 @@ function tendHome() {
     home.dirty = true;
   }
   home.saveTick += 1;
+  // Villagers furnish and plant now and then; props lose their footing if
+  // what they stood on is gone.
+  const kept = pruneProps(world, home.props);
+  if (kept.length !== home.props.length) { home.props.length = 0; home.props.push(...kept); home.dirty = true; }
+  if (home.saveTick % 4 === 0 && tendVillage(world, world.houses, home.props)) { home.dirty = true; updateHomeStatus(); }
   if (home.dirty && home.saveTick % 6 === 0) saveHome();
 }
 

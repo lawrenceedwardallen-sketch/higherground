@@ -86,5 +86,28 @@ test('deliveries grow with housed villagers and happiness', () => {
   assert.ok(big[S.BRICK] > 0 && big[H.WOOD] > 0);
 });
 
+test('residents furnish their house and plant outside over time; props fall with their ground', () => {
+  const w = flat();
+  for (let x = 0; x < w.width; x += 1) S.setCell(w, x, 80, S.GRASS);
+  Lab.build(w, Lab.shapeCells('house', p(80, 79), p(104, 64), w, S.BRICK), S.BRICK);
+  const houses = findHouses(w);
+  w.villagers = H.settleVillagers(w, houses, 4);
+  const props = [];
+  let r = 7;
+  const rng = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  for (let i = 0; i < 200; i += 1) H.tendVillage(w, houses, props, rng);
+  const inside = props.filter((q) => q.x >= houses[0].x0 && q.x <= houses[0].x1 && q.y >= houses[0].y0 && q.y <= houses[0].y1 + 1);
+  const outside = props.filter((q) => !inside.includes(q));
+  assert.ok(inside.some((q) => q.kind === 'bed'), 'a bed');
+  assert.ok(inside.length >= 3 && inside.length <= 4, 'furniture ' + inside.length);
+  assert.ok(outside.length >= 2 && outside.length <= 4, 'plants ' + outside.length);
+  const before = H.houseHappiness(houses[0]);
+  assert.ok(H.houseHappiness(houses[0], props) > before + 0.2, 'happier for it');
+  // Dig out the ground under the plants: they go.
+  for (const q of outside) for (let x = q.x - 1; x < q.x + 4; x += 1) S.setCell(w, x, q.y + 1, S.EMPTY);
+  const kept = H.pruneProps(w, props);
+  assert.equal(kept.length, inside.length);
+});
+
 console.log(failures ? failures + ' failed' : 'all passed');
 process.exitCode = failures ? 1 : 0;

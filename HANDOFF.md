@@ -123,9 +123,18 @@ Law: "we built a sand game with villagers"; building should be the core. Agreed 
 - `lab.js`: `house`, `stairs`, `bridge` shapes (take the material, for pier spacing), `weakCells` (red preview), `fireAll`, `snapPoint`.
 - Test harness lesson: read the camera back after setting it (the game clamps it), and keep touches on screen (about 150 cells fit across at default zoom on a Pixel 7); touches near the left and right edges hit the scroll arrows.
 
+## Also built: platforms, back walls, the homeworld and its payoff
+
+- **Platforms** (`PLATFORM` in `sim.js`): villagers (`villagers.js`: `passable`, `groundAt`, `v.dropping`, `v.climb`, `v.flight`) stand on them from above, walk through, climb a flight or pass it, drop through short drops. Lab material "Plank"; platform stairs are open flights with posts.
+- **Back walls** (`world.back`, `setBack`): drawn behind empty cells; Lab material "Back" (wood look); the House tool paints its own inside.
+- **Houses** (`houses.js`, `findHouses`): air rooms with back wall throughout, a door, 24+ cells; capacity 1 per 30 cells; tier by wall material. Badges drawn by `drawHouses`.
+- **Home** (`home.js`; `HOME` level in `levels.js`; `HOME_INDEX` in `main.js`): saved to localStorage `higherground.home` (run-length encoded cells and back walls, stock, props). Stockpile spending and erase refunds (`stockKey`, `refundKey`), undo reverses them. `settleVillagers` fills houses (residents leashed inside: `v.leash`) and camps the rest on open ground. `tendHome` (every half second): recounts residents, re-settles when houses change, furnishes and plants (`tendVillage`, `pruneProps`), saves every 3 s when dirty.
+- **Payoff**: `houseHappiness`, `villageHappiness`, `delivery` in `home.js`; `progress.home` ({ housed, total, happiness }) and `progress.delivery` (waiting to be collected at home) in the progress save; `ERA_HOUSED` and `housedNeeded` in `levels.js`; `levelOpen` in `main.js` gates story levels; results show what was sent and offer Go home.
+- Tests: `tests/houses.test.mjs`, `tests/home.test.mjs`, more in `tests/lab.test.mjs`.
+
 ## Next
 
-Law tweaks the Build Lab. Then platforms and back walls (one-way stairs villagers can walk past), then the homeworld. Then: the homeworld (saved map, houses detected as rooms with a door, villagers move in), then gate eras on housed villagers.
+Law plays the loop: Home → build houses → story levels → deliveries → better homes. Open: balance of start stock, delivery size and era gates; whether residents should walk out and about (they stay in their house now); weather at home (peaceful for now); moving villagers in by walking rather than appearing; furniture you place yourself. Then: the homeworld (saved map, houses detected as rooms with a door, villagers move in), then gate eras on housed villagers.
 
 Older: Law playtests everything on `next/`: the title screen, eras 1 to 5, Sandbox, Free build (stone, mortar, glass, quakes, lightning). Check frame rate in storms on his phone after the visual pass. Then: eras 6 and 7 levels (mortar, glass), endless raid (M11), app wrap (M12). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
 
