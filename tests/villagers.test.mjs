@@ -37,12 +37,12 @@ test('climbs a two-cell step but turns at a three-cell wall', () => {
   assert.ok(v.x < 60, 'never passed the wall');
 });
 
-test('falls into a hole', () => {
+test('steps down into a shallow hole', () => {
   const w = flat();
-  for (let y = 50; y < 56; y += 1) for (let x = 30; x < 34; x += 1) set(w, x, y, S.EMPTY);
+  for (let y = 50; y < 50 + V.CAUTION - 1; y += 1) for (let x = 30; x < 34; x += 1) set(w, x, y, S.EMPTY);
   const v = V.createVillager(w, 25, rng); v.dir = 1;
   walk(w, v, 120);
-  assert.equal(v.y, 55, 'at the bottom of the hole');
+  assert.equal(v.y, 50 + V.CAUTION - 2, 'at the bottom of the hole');
 });
 
 test('turns back at water', () => {
@@ -59,11 +59,38 @@ test('climbs out when buried', () => {
   for (let y = 40; y < 50; y += 1) for (let x = 15; x < 26; x += 1) set(w, x, y, S.LOOSE);
   const dirt = () => w.cells.reduce((n, c) => n + (c === S.LOOSE), 0);
   const before = dirt();
-  walk(w, v, 600);
+  walk(w, v, 1500);
   assert.equal(w.villagers.length, 1, 'survived');
   for (let i = 0; i < V.BODY; i += 1) assert.equal(w.cells[(v.y - i) * w.width + v.x], S.EMPTY);
   assert.notEqual(v.state, 'dig', 'finished digging');
   assert.equal(dirt(), before, 'no dirt created or destroyed');
+});
+
+test('digs out from under a big sliding heap (no quicksand)', () => {
+  const w = flat();
+  const v = V.createVillager(w, 60, rng);
+  for (let y = 25; y < 50; y += 1) for (let x = 60 - (y - 25); x <= 60 + (y - 25); x += 1) set(w, x, y, S.LOOSE);
+  S.wakeAround(w, 60, 40, 3);
+  w.villagers = [v];
+  let t = 0;
+  for (; t < 4000 && (v.state === 'dig' || t < 10); t += 1) { S.stepWorld(w); V.stepVillagers(w, rng); }
+  assert.equal(w.villagers.length, 1, 'survived');
+  assert.notEqual(v.state, 'dig', 'still digging after ' + t + ' ticks');
+});
+
+test('turns back at a cliff edge and at water below', () => {
+  const w = flat();
+  for (let y = 10; y < 50; y += 1) for (let x = 0; x < 20; x += 1) set(w, x, y, S.STONE);
+  const v = V.createVillager(w, 10, rng); v.dir = 1;
+  walk(w, v, 600);
+  assert.equal(w.villagers.length, 1, 'did not walk off the cliff');
+  assert.ok(v.x < 20);
+  const w2 = flat();
+  for (let y = 40; y < 50; y += 1) for (let x = 0; x < 20; x += 1) set(w2, x, y, S.STONE);
+  for (let x = 20; x < 40; x += 1) set(w2, x, 49, S.WATER);
+  const v2 = V.createVillager(w2, 10, rng); v2.dir = 1;
+  walk(w2, v2, 600);
+  assert.ok(v2.x < 20, 'did not step down into water');
 });
 
 test('a long fall makes an angel', () => {
@@ -71,6 +98,10 @@ test('a long fall makes an angel', () => {
   for (let y = 10; y < 50; y += 1) for (let x = 0; x < 20; x += 1) set(w, x, y, S.STONE);
   const v = V.createVillager(w, 10, rng); v.dir = 1;
   assert.equal(v.y, 9);
+  // The ground gives way under them.
+  w.villagers = [v];
+  for (let y = 0; y < 50; y += 1) set(w, 10, y, S.EMPTY);
+  v.pause = 999;
   walk(w, v, 200);
   assert.equal(w.villagers.length, 0);
   assert.equal(w.lost, 1);

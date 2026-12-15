@@ -15,7 +15,8 @@ export const SWIM_LIMIT = 600;      // ticks (10 s) before a swimmer tires out
 export const TRAPPED_LIMIT = 300;   // ticks (5 s) stuck under stone
 export const ANGEL_LIFE = 210;      // ticks an angel takes to float away
 const WALK_SPEED = 0.16;
-const DIG_EVERY = 4;                // ticks per cell dug when buried
+const DIG_EVERY = 12;               // ticks per cell dug when buried (5 a second)
+export const CAUTION = 6;          // biggest drop a villager will step down on purpose
 const LOOKS = 6;
 
 function cell(world, x, y) {
@@ -78,21 +79,32 @@ export function spawnVillagers(world, count, rng = Math.random) {
   return list;
 }
 
-// Put a dug-out cell somewhere nearby: the first open spot on top of the
-// ground a couple of cells to one side, so nothing is created or destroyed.
+// Height of the ground surface in column x, searching down from row y0.
+function surfaceY(world, x, y0) {
+  let y = Math.max(0, y0);
+  while (y < world.height && !solidAt(world, x, y)) y += 1;
+  while (y > 0 && solidAt(world, x, y - 1)) y -= 1;
+  return y;
+}
+
+// Throw a dug-out cell well clear, down the lower side of the pile, so it
+// doesn't slide straight back in. Nothing is created or destroyed.
 function tossAside(world, v, rng) {
-  const side = rng() < 0.5 ? -1 : 1;
-  for (const dx of [side * 2, -side * 2, side * 3, -side * 3, side * 4, -side * 4]) {
-    const x = v.x + dx;
-    if (x < 0 || x >= world.width) continue;
-    for (let y = Math.max(0, v.y - BODY - 12); y <= v.y + 2; y += 1) {
-      if (cell(world, x, y) === EMPTY && solidAt(world, x, y + 1)) {
+  const top = v.y - BODY - 14;
+  const left = surfaceY(world, Math.max(0, v.x - 7), top);
+  const right = surfaceY(world, Math.min(world.width - 1, v.x + 7), top);
+  const side = left === right ? (rng() < 0.5 ? -1 : 1) : (left > right ? -1 : 1);
+  for (const dist of [7, 8, 9, 10, 6, 5, 11, 12]) {
+    for (const d of [side, -side]) {
+      const x = v.x + d * dist;
+      if (x < 0 || x >= world.width) continue;
+      const y = surfaceY(world, x, top) - 1;
+      if (y >= 0 && y < world.height && world.cells[y * world.width + x] === EMPTY) {
         setCell(world, x, y, LOOSE);
         return;
       }
     }
   }
-  // Nowhere to put it: drop it on top of the villager's own column.
   for (let y = v.y - BODY; y >= 0; y -= 1) {
     if (cell(world, v.x, y) === EMPTY) { setCell(world, v.x, y, LOOSE); return; }
   }
@@ -183,6 +195,14 @@ function stepVillager(world, v, rng) {
     return;
   }
   if (bodyClear(world, nx, v.y)) {
+    // Look before stepping off an edge: never into water, never down more
+    // than CAUTION cells. (Falls still happen when the ground gives way.)
+    if (v.state === 'walk' && !solidAt(world, nx, v.y + 1)) {
+      let drop = 1;
+      let c = cell(world, nx, v.y + 1);
+      while (c === EMPTY && drop <= CAUTION + 1) { drop += 1; c = cell(world, nx, v.y + drop); }
+      if (c === WATER || drop > CAUTION) { turn(v); return; }
+    }
     v.x = nx;
     return;
   }

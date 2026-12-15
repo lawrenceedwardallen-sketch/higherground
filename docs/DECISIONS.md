@@ -4,6 +4,7 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | Villagers look before stepping: they won't step down more than 6 cells or into water (falls still happen when ground gives way). Digging out is slower (5 cells a second) and dug dirt is thrown 5 to 12 cells away down the lower side, so heaps don't refill the hole. | Law: villagers were reckless and dug out too fast; one got stuck as if in quicksand. |
 | 2026-12-15 | Buried villagers dig upward through dirt and clay, tossing each cell aside (nothing created or destroyed); stone traps them. Villagers are lost by a fall over 24 cells, swimming over 10 s with no shore, or 5 s trapped under stone. Each loss is a puff of cloud, a soft harp chime, and a little angel (white robe, gold halo, flapping wings, closed happy eyes) that drifts up, swaying, and fades over 3.5 s. | Law: villagers floated up through dirt; losses need the cute angels. |
 | 2026-12-15 | Water moves sideways only toward a place it can drop (looking up to 48 cells along its row, enough to level a pond); otherwise it rests. Life on still water is drawn, not simulated: a gently bobbing surface line and drifting glints. | Law: random wandering jittered; fully still water looked dead. |
 | 2026-12-15 | Look test (pulled from M6): the world is painted at 4 pixels per cell, smoothed with two passes of EPX, with fine grain, water darkening with depth, a bright water surface and a light rim on top edges. Simulation unchanged. | Law: dirt and water felt too pixelated. |
