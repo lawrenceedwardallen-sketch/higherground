@@ -21,7 +21,8 @@ export const STEAM = 15;    // water boiled by fire or the torch; rises and fade
 export const BLOCK = 16;    // cut stone laid as blocks: the strongest reach
 export const RUBBLE = 17;   // broken stone; falls like loose dirt, shovels up as stone
 export const CHUNK_SIZE = 32;
-// How much of each material the player can carry.
+// How much of each material the player can carry, at most. Each era sets
+// its own limit (world.capacity), growing as the story goes on.
 export const CAPACITY = 1200;
 
 const SLEEP_AFTER_STEPS = 24;
@@ -165,6 +166,11 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     randomState: (seed >>> 0) || 1,
     // What the player is carrying: material -> count.
     inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0, [STONE]: 0 },
+    // What the player can carry in this level (unlocked materials) and how
+    // much of each. Clay dug before clay is unlocked comes up as dirt;
+    // locked materials (water, stone) are left where they are.
+    carry: { [LOOSE]: true, [CLAY]: true, [WATER]: true, [STONE]: true },
+    capacity: CAPACITY,
     wetness: new Uint8Array(width * height),
     support: new Uint8Array(width * height),
     // Heat from the torch or fire, per cell. Cells with heat are tracked in
@@ -1243,9 +1249,10 @@ export function dig(world, x, y) {
         stone = true;
         continue;
       }
-      const kind = carriedAs(material);
-      if (kind === EMPTY) continue;
-      if (world.inv[kind] >= CAPACITY) {
+      let kind = carriedAs(material);
+      if (kind === CLAY && !world.carry[CLAY]) kind = LOOSE;
+      if (kind === EMPTY || !world.carry[kind]) continue;
+      if (world.inv[kind] >= world.capacity) {
         full = true;
         continue;
       }
@@ -1286,7 +1293,7 @@ export function pick(world, x, y) {
   if (best < 0) return { count: 0, full: false, soft: true };
   const m = world.cells[best];
   const kind = m === STONE || m === BLOCK ? STONE : LOOSE;
-  if (world.inv[kind] >= CAPACITY) return { count: 0, full: true, soft: false };
+  if (world.inv[kind] >= world.capacity) return { count: 0, full: true, soft: false };
   world.cells[best] = EMPTY;
   world.support[best] = 0;
   world.heat[best] = 0;

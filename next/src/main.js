@@ -9,7 +9,7 @@ import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
-import { FREE_BUILD, LEVELS, LIGHTNING_PRESETS, groundProfile, loadProgress, saveProgress } from './levels.js';
+import { ERAS, FREE_BUILD, LEVELS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
@@ -29,6 +29,11 @@ function buildWorld(level, seed) {
     rocks: level.rocks,
   });
   w.villagers = spawnGroups(w, level.villagers, seededRandom(seed));
+  // The era's unlocks: what can be carried, and how much.
+  const era = eraOf(level);
+  w.carry = {};
+  for (const material of era.carry) w.carry[material] = true;
+  w.capacity = era.capacity;
   w.wolves = [];
   if (level.type === 'height') {
     const gx = Math.round(level.goal.at * (w.width - 1));
@@ -95,6 +100,8 @@ function resetWorld(sameSite = false) {
     resizeCamera(camera, world, width, height);
   } else focusOnVillagers();
   ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint, level.type || 'survival');
+  const era = eraOf(level);
+  ui.setUnlocks(era.tools, era.carry, era.capacity);
 }
 
 // Dev tool (for now): jump to the next level, wrapping round to the start.
@@ -138,13 +145,37 @@ function checkHeight() {
 function recordResult(result) {
   if (levelIndex < LEVELS.length) {
     progress.stars[levelIndex] = Math.max(progress.stars[levelIndex] || 0, result.stars);
+    if (typeof result.saved === 'number') progress.saved[levelIndex] = Math.max(progress.saved[levelIndex] || 0, result.saved);
     if (result.stars > 0) progress.level = Math.max(progress.level, levelIndex + 1);
     saveProgress(progress);
   }
   ui.showResult(result, result.stars > 0 && levelIndex < LEVELS.length ? (levelIndex + 1 < LEVELS.length ? 'Next level' : 'Free build') : null);
 }
 
+// The title screen: the village, a Play/Continue button and the level list.
+function showTitle() {
+  const eras = [];
+  LEVELS.forEach((level, index) => {
+    const era = level.era || 1;
+    if (!eras[era - 1]) eras[era - 1] = { name: (ERAS[era] || {}).name || 'Era ' + era, levels: [] };
+    eras[era - 1].levels.push({ index, name: level.name, stars: progress.stars[index] || 0, locked: index > progress.level, next: index === progress.level });
+  });
+  const next = Math.min(progress.level, LEVELS.length);
+  const fresh = progress.level === 0 && !progress.stars.length;
+  const label = fresh ? 'Play' : next < LEVELS.length ? 'Continue: ' + (next + 1) + '. ' + LEVELS[next].name : 'Free build';
+  ui.showTitle(villagePopulation(progress), label, eras.filter(Boolean));
+}
+
+function playLevel(index) {
+  levelIndex = Math.max(0, Math.min(index, LEVELS.length));
+  resetWorld(false);
+}
+
 const ui = createUI({
+  onPlay: () => { audio.unlock(); playLevel(Math.min(progress.level, LEVELS.length)); },
+  onPickLevel: (index) => { audio.unlock(); playLevel(index); },
+  onFree: () => { audio.unlock(); playLevel(LEVELS.length); },
+  onMenu: () => showTitle(),
   onReset: () => resetWorld(false),
   onRetry: () => resetWorld(true),
   onNext: nextLevel,
@@ -281,4 +312,5 @@ function frame(now) {
 }
 
 resetWorld(true);
+showTitle();
 requestAnimationFrame(frame);

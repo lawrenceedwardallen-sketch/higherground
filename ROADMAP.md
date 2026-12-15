@@ -73,17 +73,15 @@ Done when:
 - [x] Rain softens adobe but not fired brick.
 - [x] Tests for each reaction.
 
-## M5: Progression and the free chapter (not started)
-
-Goal: a complete vertical slice of eras 1–2, the free version.
+## M5: Progression and the free chapter (awaiting playtest)
 
 Done when:
 
-- [ ] Save and load progress in the browser (localStorage, with try/catch).
-- [ ] Tool unlocks, tool levels and carrying capacity as in `docs/design-modes.md`.
-- [ ] Villagers carry over between levels; the village population is shown.
-- [ ] Eras 1–2 playable start to finish, ending with the era-1 and era-2 raid levels stubbed or built (see M10 for raid rules).
-- [ ] Simple title screen and level select.
+- [x] Save and load progress in the browser (localStorage, with try/catch).
+- [x] Tool unlocks and carrying capacity per era (`ERAS` in `levels.js`). Tool levels (bigger shovel and so on) not yet.
+- [x] The village population is shown (title screen): the sum of each level's best number saved.
+- [x] Eras 1–2 playable start to finish, each ending with a raid (The Wolves, The Pack).
+- [x] Simple title screen and level select.
 
 ## M6: Visual pass (partly done: smoothing, grain and water look pulled forward on 2026-12-15)
 

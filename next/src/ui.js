@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LOOSE, STONE, WATER, invCount } from './sim.js';
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {} }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -25,6 +25,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   const popElement = element('pop');
   let shownPop = '';
   let tool = 'dig';
+  let shownCapacity = CAPACITY;
   let material = LOOSE;
   // Edge arrows: hold to scroll sideways.
   let scrollDir = 0;
@@ -54,6 +55,8 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   debugElement.hidden = !debugEnabled;
 
   function setTool(nextTool) {
+    const button = { dig: digButton, pour: pourButton, torch: torchButton, pick: pickButton }[nextTool];
+    if (button && button.hidden) return;
     tool = nextTool;
     digButton.classList.toggle('on', tool === 'dig');
     pourButton.classList.toggle('on', tool === 'pour');
@@ -64,6 +67,8 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
 
   // Picking a material selects it for pouring and switches to Pour.
   function setMaterial(next) {
+    const slot = slots.find((s) => s.material === next);
+    if (slot && slot.button.hidden) return;
     material = next;
     for (const slot of slots) slot.button.classList.toggle('on', slot.material === material);
     pourLabel.textContent = 'Pour ' + NAMES[material];
@@ -123,7 +128,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       if (n === slot.shown) continue;
       slot.shown = n;
       slot.count.textContent = n;
-      slot.fill.style.width = (n / CAPACITY * 100) + '%';
+      slot.fill.style.width = Math.min(100, n / shownCapacity * 100) + '%';
       slot.button.classList.toggle('empty', n === 0);
     }
     const popText = world.villagers ? world.villagers.length + (world.lost ? ' · lost ' + world.lost : '') : '';
@@ -165,7 +170,69 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   setMaterial(LOOSE);
   setTool('dig');
 
+  // --- Title screen and level select -------------------------------------
+  const titleScreen = element('title');
+  const levelsScreen = element('levels');
+  const toolButtons = { dig: digButton, pour: pourButton, torch: torchButton, pick: pickButton };
+  element('tPlay').addEventListener('click', () => { hideScreens(); onPlay(); });
+  element('tLevels').addEventListener('click', () => { titleScreen.classList.remove('on'); levelsScreen.classList.add('on'); });
+  element('tFree').addEventListener('click', () => { hideScreens(); onFree(); });
+  element('tSandbox').addEventListener('click', () => { hideScreens(); onSandbox(); });
+  element('lBack').addEventListener('click', () => { levelsScreen.classList.remove('on'); titleScreen.classList.add('on'); });
+  element('menu').addEventListener('click', () => { winElement.style.display = 'none'; onMenu(); });
+  function hideScreens() {
+    document.body.classList.remove('menu');
+    titleScreen.classList.remove('on');
+    levelsScreen.classList.remove('on');
+  }
+  // eras: [{ name, levels: [{ index, name, stars, locked, next }] }]
+  function showTitle(population, playLabel, eras) {
+    element('tPop').textContent = population;
+    element('tPlay').textContent = playLabel;
+    const list = element('eraList');
+    list.textContent = '';
+    eras.forEach((era, n) => {
+      const box = document.createElement('section');
+      box.className = 'era';
+      const h = document.createElement('h3');
+      h.textContent = 'Era ' + (n + 1) + ' · ' + era.name;
+      const grid = document.createElement('div');
+      for (const lv of era.levels) {
+        const b = document.createElement('button');
+        b.className = 'lv' + (lv.locked ? ' locked' : '') + (lv.next ? ' next' : '');
+        b.disabled = lv.locked;
+        b.setAttribute('aria-label', lv.name + (lv.locked ? ', locked' : ', ' + lv.stars + ' stars'));
+        const num = document.createElement('b');
+        num.textContent = lv.index + 1;
+        const nm = document.createElement('span');
+        nm.textContent = lv.name;
+        const st = document.createElement('i');
+        st.textContent = lv.locked ? '' : '★'.repeat(lv.stars) + '☆'.repeat(3 - lv.stars);
+        b.append(num, nm, st);
+        b.addEventListener('click', () => { hideScreens(); onPickLevel(lv.index); });
+        grid.append(b);
+      }
+      box.append(h, grid);
+      list.append(box);
+    });
+    levelsScreen.classList.remove('on');
+    titleScreen.classList.add('on');
+    document.body.classList.add('menu');
+  }
+  // Show only the tools and materials this level has unlocked.
+  function setUnlocks(tools, carry, capacity) {
+    for (const [name, button] of Object.entries(toolButtons)) button.hidden = !tools.includes(name);
+    for (const slot of slots) slot.button.hidden = !carry.includes(slot.material);
+    shownCapacity = capacity;
+    for (const slot of slots) slot.shown = -1;
+    if (!tools.includes(tool)) setTool('dig');
+    if (!carry.includes(material)) { material = LOOSE; for (const slot of slots) slot.button.classList.toggle('on', slot.material === material); pourLabel.textContent = 'Pour ' + NAMES[material]; }
+  }
+
   return {
+    showTitle,
+    hideScreens,
+    setUnlocks,
     getTool: () => tool,
     // Sideways scroll speed in screen pixels per second: starts gentle,
     // speeds up the longer an arrow is held.

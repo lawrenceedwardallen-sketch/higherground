@@ -16,6 +16,20 @@
 // plateau stays dry). The whole valley drains into the low ground, so small
 // rate changes make big flood changes.
 
+import { CLAY, LOOSE, STONE, WATER } from './sim.js';
+
+// What each era gives the player: tools, materials they can carry, and how
+// much of each. A level uses its era's set; Free build and Sandbox get all.
+export const ERAS = {
+  1: { name: 'Dirt', tools: ['dig', 'pour'], carry: [LOOSE], capacity: 600 },
+  2: { name: 'Clay', tools: ['dig', 'pour'], carry: [LOOSE, CLAY, WATER], capacity: 800 },
+  3: { name: 'Adobe', tools: ['dig', 'pour'], carry: [LOOSE, CLAY, WATER], capacity: 1000 },
+  4: { name: 'Brick', tools: ['dig', 'pour', 'torch'], carry: [LOOSE, CLAY, WATER], capacity: 1200 },
+  5: { name: 'Stone', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE], capacity: 1200 },
+};
+export const EVERYTHING = { name: 'Everything', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE], capacity: 1200 };
+export const eraOf = (level) => (level && ERAS[level.era]) || EVERYTHING;
+
 export const LEVELS = [
   {
     type: 'height',
@@ -169,9 +183,15 @@ const KEY = 'higherground.progress';
 export function loadProgress() {
   try {
     const p = JSON.parse(localStorage.getItem(KEY));
-    if (p && Array.isArray(p.stars)) return p;
+    if (p && Array.isArray(p.stars)) { if (!Array.isArray(p.saved)) p.saved = []; return p; }
   } catch { /* no storage, or nothing saved */ }
-  return { level: 0, stars: [] };
+  return { level: 0, stars: [], saved: [] };
+}
+
+// The village: everyone you've ever brought through a level (best result
+// per level), shown on the title screen.
+export function villagePopulation(p) {
+  return (p.saved || []).reduce((a, n) => a + (n || 0), 0);
 }
 export function saveProgress(p) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage may be unavailable */ }
