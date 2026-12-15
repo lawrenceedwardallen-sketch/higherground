@@ -86,7 +86,7 @@ function grain(x, y) {
 
 function waterDepth(world, x, y) {
   let depth = 0;
-  for (let yy = y - 1; yy >= 0 && depth < 14 && world.cells[yy * world.width + x] === WATER; yy -= 1) depth += 1;
+  for (let yy = y - 1; yy >= 0 && depth < 20 && world.cells[yy * world.width + x] === WATER; yy -= 1) depth += 1;
   return depth;
 }
 
