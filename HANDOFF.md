@@ -21,6 +21,8 @@ Update this file at the end of every session. The next session may be a differen
 - Try again replays the same site (seeded world and villagers). The goal flag is gone.
 - Untouched site at 4x rain: 0 of 8 sheltered. 60 fps throughout.
 - Parked for later: lightning striking water and frying swimmers.
+- **Leaky clay:** water pressing on clay seeps through into air on the other side (`leakThroughClay`, sampled 2,000 random cells a step so sleeping water still leaks); thicker clay leaks slower. Sealed domes now buy time, not immunity.
+- **Real-time clock:** the sim steps on elapsed time (180/s, villagers and storm 60/s, max 6 catch-up steps a frame). Performance work: supported-ground fast path, chunk repaints limited to the visible area and 10 a frame, reused paint buffers, rain wakes only its own chunk.
 
 ## Next
 

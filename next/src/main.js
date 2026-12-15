@@ -32,6 +32,9 @@ let frameCount = 0;
 let fpsStartedAt = performance.now();
 let lastVibration = 0;
 let lastFrame = performance.now();
+let prevFrame = performance.now();
+let simClock = 0;
+let simStep = 0;
 
 resizeRenderer(renderer, width, height);
 
@@ -115,10 +118,22 @@ function frame(now) {
   if (scroll) panBy(camera, world, width, height, -scroll * Math.min(0.05, (now - lastFrame) / 1000), 0);
   lastFrame = now;
   applyTool();
-  for (let i = 0; i < 3; i += 1) stepWorld(world);
-  if (stepVillagers(world)) audio.chime();
-  const result = stepStorm(world, storm);
-  if (result) ui.showResult(result);
+  // Run the simulation on real time: 180 steps a second (villagers and the
+  // storm 60 a second), whatever the frame rate, so a 30-second storm takes
+  // 30 seconds on a slower phone too. Capped so a very slow frame can't
+  // snowball.
+  simClock = Math.min(simClock + Math.min(0.1, (now - prevFrame) / 1000) * 180, 6);
+  prevFrame = now;
+  while (simClock >= 1) {
+    simClock -= 1;
+    stepWorld(world);
+    simStep += 1;
+    if (simStep % 3 === 0) {
+      if (stepVillagers(world)) audio.chime();
+      const result = stepStorm(world, storm);
+      if (result) ui.showResult(result);
+    }
+  }
   renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm);
   ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), storm.phase, secondsLeft(storm));
   requestAnimationFrame(frame);

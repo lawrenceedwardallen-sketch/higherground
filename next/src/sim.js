@@ -342,6 +342,45 @@ function updateSupport(world, x, y, index, chunkIndex, changedChunks, maxSpan) {
   return true;
 }
 
+// Water pressing on clay slowly seeps through it into air on the other side,
+// so a sealed clay dome under a flood fills up over time. Thicker clay leaks
+// slower (chance divided by thickness squared). Clay is the weakest building
+// material; stronger ones (brick, stone) won't leak.
+export const CLAY_LEAK = 0.005;
+const MAX_LEAK_THICKNESS = 6;
+// Leaks are rare, and still water sleeps, so instead of checking every
+// water cell every step, LEAK_SAMPLES random cells are checked per step
+// across the whole world, with the chance scaled up to match.
+const LEAK_SAMPLES = 2000;
+function sampleLeaks(world) {
+  const total = world.width * world.height;
+  const scale = total / LEAK_SAMPLES;
+  const changed = new Set();
+  for (let n = 0; n < LEAK_SAMPLES; n += 1) {
+    const index = Math.floor(random(world) * total);
+    if (world.cells[index] !== WATER) continue;
+    leakThroughClay(world, index % world.width, Math.floor(index / world.width), index, changed, scale);
+  }
+}
+
+function leakThroughClay(world, x, y, index, changedChunks, scale = 1) {
+  const dirs = [world.width];
+  if (x > 0) dirs.push(-1);
+  if (x + 1 < world.width) dirs.push(1);
+  const step = dirs[Math.floor(random(world) * dirs.length)];
+  let i = index + step;
+  let k = 0;
+  while (k < MAX_LEAK_THICKNESS && i >= 0 && i < world.cells.length && world.cells[i] === CLAY) {
+    i += step;
+    k += 1;
+  }
+  if (k === 0 || i < 0 || i >= world.cells.length || world.cells[i] !== EMPTY) return false;
+  if (step !== world.width && Math.abs((i % world.width) - x) !== k + 1) return false;
+  if (random(world) >= CLAY_LEAK * scale / (k * k)) return false;
+  moveCell(world, index, i, changedChunks);
+  return true;
+}
+
 function stepCell(world, x, y, index, chunkIndex, changedChunks) {
   const material = world.cells[index];
   switch (material) {
@@ -363,8 +402,10 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       if (random(world) < MUD_FLOW_CHANCE) flowSideways(world, x, index, changedChunks);
       return;
     case CLAY: {
-      // Clay can't stick to anything underwater: with water under it, it sinks.
-      if (y + 1 < world.height && world.cells[index + world.width] === WATER) {
+      // Clay can't stick to anything underwater: with water under it and
+      // beside it, it sinks. (A clay ceiling with a drip under it still holds.)
+      if (y + 1 < world.height && world.cells[index + world.width] === WATER
+        && ((x > 0 && world.cells[index - 1] === WATER) || (x + 1 < world.width && world.cells[index + 1] === WATER))) {
         enter(world, index, index + world.width, changedChunks);
         return;
       }
@@ -389,7 +430,16 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
     }
     case PACKED:
     case GRASS:
-    case SEALED:
+    case SEALED: {
+      // Fast path for the common case: resting on solid ground that's itself
+      // fully supported. Most of the world is this, so skip the full check.
+      if (y + 1 < world.height) {
+        const b = world.cells[index + world.width];
+        if (b !== EMPTY && b !== WATER && (!bonded(b) || world.support[index + world.width] === 0)) {
+          if (world.support[index] !== 0) { world.support[index] = 0; changedChunks.add(chunkIndex); }
+          return;
+        }
+      }
       if (updateSupport(world, x, y, index, chunkIndex, changedChunks, earthSpan(world, x, y))) return;
       // Too far from support: the ground caves in as loose dirt.
       world.cells[index] = LOOSE;
@@ -397,6 +447,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       touchCell(world, x, y);
       changedChunks.add(chunkIndex);
       return;
+    }
     default:
   }
 }
@@ -433,6 +484,7 @@ function randomTicks(world) {
 export function stepWorld(world) {
   world.tick += 1;
   randomTicks(world);
+  sampleLeaks(world);
   const active = [];
   for (let i = 0; i < world.chunks.length; i += 1) {
     if (world.chunks[i].awake) active.push(i);
@@ -587,14 +639,20 @@ function reactWater(world, x, y, index, changedChunks) {
 }
 
 // Set a cell from outside the simulation (villagers digging) and wake it.
-export function setCell(world, x, y, type) {
+// With quiet set (rain landing), only the cell's own chunk is woken; the
+// water wakes its neighbours itself as soon as it moves.
+export function setCell(world, x, y, type, quiet = false) {
   if (x < 0 || x >= world.width || y < 0 || y >= world.height) return;
   const index = y * world.width + x;
   world.cells[index] = type;
   world.wetness[index] = 0;
   world.support[index] = 0;
   world.shade[index] = Math.floor(random(world) * 256);
-  touchCell(world, x, y);
+  if (!quiet) { touchCell(world, x, y); return; }
+  markCellDirty(world, x, y);
+  const chunk = world.chunks[Math.floor(y / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE)];
+  chunk.awake = true;
+  chunk.quietSteps = 0;
 }
 
 export function invCount(world, material) {

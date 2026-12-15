@@ -36,7 +36,7 @@ function landDrop(world, d) {
   if (c === EMPTY) return false;
   // Hit something: become water in the open cell just above.
   while (y > 0 && world.cells[(y - 1) * world.width + x] !== EMPTY) y -= 1;
-  if (y > 0) setCell(world, x, y - 1, WATER);
+  if (y > 0) setCell(world, x, y - 1, WATER, true);
   return true;
 }
 

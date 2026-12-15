@@ -154,6 +154,26 @@ test('water levels out and comes to rest', () => {
   assert.equal(S.countAwakeChunks(w), 0, 'still water sleeps');
 });
 
+test('a sealed clay dome under water slowly leaks; thicker leaks slower', () => {
+  const run = (thick) => {
+    const w = emptyWorld();
+    // Dome walls and roof of clay over an air pocket, all under water.
+    for (let y = 70; y < 95; y += 1) for (let x = 20; x < 60; x += 1) put(w, x, y, S.WATER);
+    for (let y = 80; y < 95; y += 1) for (let x = 30; x < 50; x += 1) put(w, x, y, S.CLAY);
+    for (let y = 80 + thick; y < 95; y += 1) for (let x = 30 + thick; x < 50 - thick; x += 1) put(w, x, y, S.EMPTY);
+    for (let x = 10; x < 70; x += 1) put(w, x, 95, S.STONE);
+    for (let y = 60; y < 96; y += 1) { put(w, 19, y, S.STONE); put(w, 60, y, S.STONE); }
+    steps(w, 3000);
+    let inside = 0;
+    for (let y = 80 + thick; y < 95; y += 1) for (let x = 30 + thick; x < 50 - thick; x += 1) if (at(w, x, y) === S.WATER) inside += 1;
+    return inside;
+  };
+  const thin = run(1);
+  const thick = run(3);
+  assert.ok(thin > 20, 'a thin dome leaked: ' + thin);
+  assert.ok(thick < thin / 3, 'a thick dome leaked less: ' + thick + ' vs ' + thin);
+});
+
 test('mud dries back into clay', () => {
   const w = emptyWorld();
   for (let x = 0; x < w.width; x += 1) put(w, x, 94, S.MUD);

@@ -57,9 +57,18 @@ const WATER_SHALLOW = [70, 160, 210];
 const WATER_DEEP = [26, 88, 142];
 const WATER_SURFACE = [190, 230, 246];
 
-function epx(src, w, h) {
+// Scratch buffers reused between chunk paints (no garbage per paint).
+const scratch = new Map();
+function buffer(name, size) {
+  let b = scratch.get(name);
+  if (!b || b.length < size) { b = new Uint8Array(size); scratch.set(name, b); }
+  return b;
+}
+const images = new Map();
+
+function epx(src, w, h, name) {
   const w2 = w * 2;
-  const out = new Uint8Array(w2 * h * 2);
+  const out = buffer(name, w2 * h * 2);
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
       const p = src[y * w + x];
@@ -97,7 +106,7 @@ function paintChunk(renderer, world, chunkX, chunkY) {
   const ch = Math.min(CHUNK_SIZE, world.height - startY);
   const gw = cw + MARGIN * 2;
   const gh = ch + MARGIN * 2;
-  const grid = new Uint8Array(gw * gh);
+  const grid = buffer('grid', gw * gh);
   for (let j = 0; j < gh; j += 1) {
     const y = Math.max(0, Math.min(world.height - 1, startY - MARGIN + j));
     for (let i = 0; i < gw; i += 1) {
@@ -105,12 +114,13 @@ function paintChunk(renderer, world, chunkX, chunkY) {
       grid[j * gw + i] = world.cells[y * world.width + x];
     }
   }
-  const fine = epx(epx(grid, gw, gh), gw * 2, gh * 2);
+  const fine = epx(epx(grid, gw, gh, 'x2'), gw * 2, gh * 2, 'x4');
   const fw = gw * SUB;
   const off = MARGIN * SUB;
 
   // Water depth per cell column, for shading.
-  const depth = new Uint8Array(cw * ch);
+  const depth = buffer('depth', cw * ch);
+  depth.fill(0, 0, cw * ch);
   for (let x = 0; x < cw; x += 1) {
     let d = waterDepth(world, startX + x, startY);
     for (let y = 0; y < ch; y += 1) {
@@ -121,7 +131,9 @@ function paintChunk(renderer, world, chunkX, chunkY) {
 
   const pw = cw * SUB;
   const ph = ch * SUB;
-  const image = renderer.worldContext.createImageData(pw, ph);
+  const key = pw + 'x' + ph;
+  let image = images.get(key);
+  if (!image) { image = renderer.worldContext.createImageData(pw, ph); images.set(key, image); }
   const px = image.data;
   for (let sy = 0; sy < ph; sy += 1) {
     const worldY = startY + sy / SUB;
@@ -165,19 +177,45 @@ function paintChunk(renderer, world, chunkX, chunkY) {
   renderer.worldContext.putImageData(image, startX * SUB, startY * SUB);
 }
 
-function paintDirtyChunks(renderer, world) {
+// Repaint dirty chunks: only those on screen (others wait until scrolled
+// to), and at most PAINT_BUDGET a frame, so a storm that dirties dozens of
+// chunks spreads the work over a few frames instead of stalling one.
+const PAINT_BUDGET = 10;
+let paintCursor = 0;
+function paintDirtyChunks(renderer, world, view) {
   const w = world.width * SUB;
   const h = world.height * SUB;
+  let all = false;
   if (renderer.worldCanvas.width !== w || renderer.worldCanvas.height !== h) {
     renderer.worldCanvas.width = w;
     renderer.worldCanvas.height = h;
     for (const chunk of world.chunks) chunk.dirty = true;
+    all = true;
   }
-  for (let chunkIndex = 0; chunkIndex < world.chunks.length; chunkIndex += 1) {
-    const chunk = world.chunks[chunkIndex];
+  const cx0 = Math.max(0, Math.floor(view.x0 / CHUNK_SIZE) - 1);
+  const cx1 = Math.min(world.chunkColumns - 1, Math.floor(view.x1 / CHUNK_SIZE) + 1);
+  const cy0 = Math.max(0, Math.floor(view.y0 / CHUNK_SIZE) - 1);
+  const cy1 = Math.min(world.chunkRows - 1, Math.floor(view.y1 / CHUNK_SIZE) + 1);
+  const cols = cx1 - cx0 + 1;
+  const total = cols * (cy1 - cy0 + 1);
+  let painted = 0;
+  for (let k = 0; k < total && (all || painted < PAINT_BUDGET); k += 1) {
+    const n = (paintCursor + k) % total;
+    const chunkX = cx0 + (n % cols);
+    const chunkY = cy0 + Math.floor(n / cols);
+    const chunk = world.chunks[chunkY * world.chunkColumns + chunkX];
     if (!chunk.dirty) continue;
     chunk.dirty = false;
-    paintChunk(renderer, world, chunkIndex % world.chunkColumns, Math.floor(chunkIndex / world.chunkColumns));
+    paintChunk(renderer, world, chunkX, chunkY);
+    painted += 1;
+    if (!all && painted >= PAINT_BUDGET) { paintCursor = (n + 1) % total; break; }
+  }
+  if (all) {
+    for (let i = 0; i < world.chunks.length; i += 1) {
+      if (!world.chunks[i].dirty) continue;
+      world.chunks[i].dirty = false;
+      paintChunk(renderer, world, i % world.chunkColumns, Math.floor(i / world.chunkColumns));
+    }
   }
 }
 
@@ -418,7 +456,11 @@ function drawGoal(renderer, world, camera, left, top) {
 }
 
 export function renderFrame(renderer, world, camera, pointer, tool, storm) {
-  paintDirtyChunks(renderer, world);
+  const viewW = renderer.width / camera.scale;
+  const viewH = renderer.height / camera.scale;
+  paintDirtyChunks(renderer, world, {
+    x0: camera.x - viewW / 2, x1: camera.x + viewW / 2, y0: camera.y - viewH / 2, y1: camera.y + viewH / 2,
+  });
   const ctx = renderer.context;
   const width = renderer.width;
   const height = renderer.height;
