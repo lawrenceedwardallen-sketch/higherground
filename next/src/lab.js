@@ -10,7 +10,7 @@
 //   erase clears a rectangle (any material, ground included)
 // Builds go into empty space or water only, so they never overwrite your
 // work. Everything is undoable.
-import { ADOBE, BLOCK, BRICK, BRICK_HEAT, CLAY, DOOR, EMPTY, GLASS, LOOSE, WATER, heatCell, isSolid, setCell } from './sim.js';
+import { ADOBE, BLOCK, BRICK, BRICK_HEAT, CLAY, DOOR, EMPTY, GLASS, LOOSE, PLATFORM, WATER, heatCell, isSolid, setCell } from './sim.js';
 
 // Knobs to tune the feel. Change these and reload.
 export const LAB = {
@@ -25,7 +25,7 @@ export const LAB = {
 };
 
 // How far a material reaches from support (see sim.js), for bridge piers.
-const REACH = { [LOOSE]: 2, [CLAY]: 8, [BRICK]: 16, [BLOCK]: 24, [GLASS]: 12, [DOOR]: 16 };
+const REACH = { [LOOSE]: 2, [CLAY]: 8, [BRICK]: 16, [BLOCK]: 24, [GLASS]: 12, [DOOR]: 16, [PLATFORM]: 12 };
 
 // First solid cell at or below (x, y), or -1 within LAB.footing.
 function groundBelow(world, x, y) {
@@ -44,6 +44,7 @@ export const LAB_MATERIALS = [
   { material: BLOCK, name: 'Stone' },
   { material: GLASS, name: 'Glass' },
   { material: DOOR, name: 'Door' },
+  { material: PLATFORM, name: 'Platform' },
 ];
 
 const snap = (v) => Math.floor(v / LAB.unit) * LAB.unit;
@@ -97,14 +98,19 @@ export function shapeCells(shape, a, b, world, material = BRICK) {
     const dir = hi.x >= lo.x ? 1 : -1;
     // Spread the steps evenly over the whole run (each at least a unit wide).
     const total = Math.max(Math.abs(hi.x - lo.x) + u, steps * u);
+    // Platform stairs are an open flight: each tread is two units deep so
+    // neighbouring steps overlap and hold each other, with a post to the
+    // ground every few steps. Villagers can walk under and through them.
+    const open = material === PLATFORM;
     for (let i = 0; i < steps; i += 1) {
       const top = lo.y - i * u;
       const from = snap(i * total / steps);
       const to = i === steps - 1 ? total : snap((i + 1) * total / steps);
       for (let k = from; k < Math.max(to, from + u); k += 1) {
         const x = dir > 0 ? lo.x + k : lo.x + u - 1 - k;
-        for (let yy = top; yy < top + u; yy += 1) out.push([x, yy]);
-        footing(x, top + u);
+        for (let yy = top; yy < top + (open ? 2 * u : u); yy += 1) out.push([x, yy]);
+        if (!open) footing(x, top + u);
+        else if (i % 4 === 0 && k - from < u) footing(x, top + 2 * u);
       }
     }
   } else if (shape === 'bridge') {
@@ -282,7 +288,7 @@ export function snapPoint(p) {
 // Which cells of a shape won't hold once built: past their material's reach
 // from support (up is free, each sideways step costs one, as in the sim),
 // or loose dirt with nothing under it. The preview shows these in red.
-const SPAN = { [CLAY]: 8, [BRICK]: 16, [BLOCK]: 24, [GLASS]: 12, [DOOR]: 16 };
+const SPAN = { [CLAY]: 8, [BRICK]: 16, [BLOCK]: 24, [GLASS]: 12, [DOOR]: 16, [PLATFORM]: 12 };
 export function weakCells(world, cells, material) {
   const w = world.width;
   const mine = new Map();

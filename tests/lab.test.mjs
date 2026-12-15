@@ -137,5 +137,40 @@ test('the torch fires a whole clay structure at once', () => {
   assert.ok(count(w, [S.CLAY]) < 5);
 });
 
+test('platform stairs: villagers on the ground climb them or walk past them', () => {
+  let climbed = 0; let passed = 0;
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const w = flat();
+    Lab.build(w, Lab.shapeCells('stairs', p(40, 78), p(56, 64), w, S.PLATFORM), S.PLATFORM);
+    steps(w, 200);
+    assert.equal(at(w, 56, 64), S.PLATFORM, 'platform stairs stand');
+    const v = V.createVillager(w, 30, () => 0.5);
+    v.dir = 1; v.fx = v.x;
+    w.villagers = [v];
+    let r = seed * 9301;
+    const rng = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+    let top = v.y; let farthest = v.x;
+    for (let i = 0; i < 900; i += 1) { V.stepVillagers(w, rng); top = Math.min(top, v.y); farthest = Math.max(farthest, v.x); if (v.pause) v.pause = 0; v.dir = 1; }
+    if (top < 74) climbed += 1;
+    if (farthest > 62 && top >= 78) passed += 1;
+  }
+  assert.ok(climbed > 0, 'some climbed');
+  assert.ok(passed > 0, 'some walked past underneath');
+});
+
+test('a villager on a platform floor stands on it and can drop through', () => {
+  const w = flat();
+  for (let x = 30; x < 60; x += 1) for (let y = 74; y < 76; y += 1) S.setCell(w, x, y, S.PLATFORM);
+  const v = V.createVillager(w, 45, () => 0.5);
+  v.y = 73; v.fx = v.x;
+  w.villagers = [v];
+  for (let i = 0; i < 30; i += 1) V.stepVillagers(w, () => 0.5);
+  assert.equal(v.y, 73, "standing on the platform");
+  let dropped = false;
+  for (let i = 0; i < 4000 && !dropped; i += 1) { V.stepVillagers(w, Math.random); if (v.y > 76) dropped = true; }
+  assert.ok(dropped, 'dropped through at some point');
+  assert.equal(w.villagers.length, 1, 'safely');
+});
+
 console.log(failures ? failures + ' failed' : 'all passed');
 process.exitCode = failures ? 1 : 0;

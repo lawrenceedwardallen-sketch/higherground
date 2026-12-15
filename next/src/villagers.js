@@ -6,7 +6,7 @@
 // Villagers can be lost three ways, each shown as a cute angel floating up:
 // a long fall, swimming until they tire out, or being trapped under
 // something they can't dig through (stone).
-import { DOOR, EMPTY, LOOSE, STONE, WATER, crushedAt, fireAhead, isHard, isSolid, nearFire, setCell } from './sim.js';
+import { DOOR, EMPTY, LOOSE, PLATFORM, STONE, WATER, crushedAt, fireAhead, isHard, isSolid, nearFire, setCell } from './sim.js';
 
 export const BODY = 4;
 export const MAX_STEP = 2;
@@ -26,18 +26,22 @@ function cell(world, x, y) {
   return world.cells[y * world.width + x];
 }
 
-// Doors are open to villagers (and only to them).
+// Doors are open to villagers (and only to them). Platforms they walk
+// through, but stand on from above (see stepVillager).
+const passable = (c) => c === EMPTY || c === DOOR || c === PLATFORM;
 const solidAt = (world, x, y) => {
   const c = cell(world, x, y);
-  return c === 255 || (isSolid(c) && c !== DOOR);
+  return c === 255 || (isSolid(c) && c !== DOOR && c !== PLATFORM);
 };
+// Ground under the feet: solid, or a platform (unless dropping through).
+const groundAt = (world, x, y, v) => solidAt(world, x, y) || (cell(world, x, y) === PLATFORM && !v.dropping);
 
 // Is the villager's whole body clear of ground and water at feet (x, y)?
 function bodyClear(world, x, y) {
   if (x < 0 || x >= world.width) return false;
   for (let i = 0; i < BODY; i += 1) {
     const c = cell(world, x, y - i);
-    if (c !== EMPTY && c !== DOOR) return false;
+    if (!passable(c)) return false;
   }
   return true;
 }
@@ -153,7 +157,7 @@ function digOut(world, v, rng) {
   v.dug += 1;
   if (v.dug % DIG_EVERY !== 0) return;
   const above = cell(world, v.x, v.y - BODY);
-  if ((isSolid(above) && above !== DOOR) || above === 255) {
+  if ((isSolid(above) && above !== DOOR && above !== PLATFORM) || above === 255) {
     if (isHard(above) || above === 255 || v.y - BODY < 0) { v.stuck += DIG_EVERY; return; }
     setCell(world, v.x, v.y - BODY, EMPTY);
     tossAside(world, v, rng);
@@ -162,7 +166,7 @@ function digOut(world, v, rng) {
   }
   for (let i = BODY - 1; i >= 0; i -= 1) {
     const c = cell(world, v.x, v.y - i);
-    if (!isSolid(c) || c === DOOR) continue;
+    if (!isSolid(c) || c === DOOR || c === PLATFORM) continue;
     if (isHard(c)) { v.stuck += DIG_EVERY; return; }
     setCell(world, v.x, v.y - i, EMPTY);
     tossAside(world, v, rng);
@@ -218,6 +222,14 @@ function stepVillager(world, v, rng) {
     if (v.swim > SWIM_LIMIT) { lose(world, v, 'swim'); return; }
   } else {
     const under = cell(world, v.x, v.y + 1);
+    // Dropping through a platform: fall through it, then stop dropping.
+    if (under === PLATFORM && v.dropping) {
+      v.y += 1;
+      v.fallen += 1;
+      v.state = 'fall';
+      return;
+    }
+    if (under !== PLATFORM) v.dropping = false;
     if (under === EMPTY) {
       v.y += 1;
       v.fallen += 1;
@@ -265,6 +277,15 @@ function stepVillager(world, v, rng) {
     return;
   }
 
+  // On a platform, now and then drop down through it (if it's a short drop).
+  if (v.state === 'walk' && cell(world, v.x, v.y + 1) === PLATFORM && !world.storm && rng() < 0.004) {
+    let below = v.y + 2;
+    while (below < v.y + 2 + CAUTION && cell(world, v.x, below) === PLATFORM) below += 1;
+    let drop = 0;
+    while (drop <= CAUTION && passable(cell(world, v.x, below + drop))) drop += 1;
+    if (drop <= CAUTION && cell(world, v.x, below + drop) !== WATER) { v.dropping = true; return; }
+  }
+
   v.fx += v.dir * (world.storm ? RUN_SPEED : WALK_SPEED);
   const nx = Math.round(v.fx);
   if (nx === v.x) return;
@@ -275,13 +296,31 @@ function stepVillager(world, v, rng) {
     turn(v);
     return;
   }
+  // Platform stairs ahead: climb them, or walk on through. Villagers already
+  // on platforms keep climbing; on the ground, they choose each time they
+  // meet a new flight.
+  for (let up = 1; up <= MAX_STEP; up += 1) {
+    const tread = cell(world, nx, v.y - up + 1);
+    if (tread !== PLATFORM || cell(world, nx, v.y - up) === PLATFORM) continue;
+    const onPlatform = cell(world, v.x, v.y + 1) === PLATFORM;
+    if (!onPlatform && v.flight !== nx) {
+      v.flight = nx;
+      v.climb = world.storm || rng() < 0.6;
+    }
+    if ((onPlatform || v.climb) && bodyClear(world, nx, v.y - up) && bodyClear(world, v.x, v.y - up)) {
+      v.x = nx;
+      v.y -= up;
+      return;
+    }
+    break;
+  }
   if (bodyClear(world, nx, v.y)) {
     // Look before stepping off an edge: never into water, never down more
     // than CAUTION cells. (Falls still happen when the ground gives way.)
-    if (v.state === 'walk' && !solidAt(world, nx, v.y + 1)) {
+    if (v.state === 'walk' && !groundAt(world, nx, v.y + 1, v)) {
       let drop = 1;
       let c = cell(world, nx, v.y + 1);
-      while (c === EMPTY && drop <= CAUTION + 1) { drop += 1; c = cell(world, nx, v.y + drop); }
+      while ((c === EMPTY || c === DOOR) && drop <= CAUTION + 1) { drop += 1; c = cell(world, nx, v.y + drop); }
       if (c === WATER || drop > CAUTION) { turn(v); return; }
     }
     v.x = nx;

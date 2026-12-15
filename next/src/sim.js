@@ -30,6 +30,9 @@ export const GLASS = 23;     // clear, waterproof, brittle
 // A door: solid to water, weather and structure (it holds a wall up like
 // brick), but villagers walk through it. Wolves can't open it.
 export const DOOR = 24;
+// A wooden platform: villagers stand on it from above and walk or drop
+// through it; to everything else (water, wolves, structure) it's solid.
+export const PLATFORM = 25;
 export const CHUNK_SIZE = 32;
 // How much of each material the player can carry, at most. Each era sets
 // its own limit (world.capacity), growing as the story goes on.
@@ -89,7 +92,7 @@ export function earthSpan(world, x, y) {
 // Rigid materials break off and fall as one piece instead of grain by grain.
 export function isRigid(type) {
   return type === STONE || type === BLOCK || type === BRICK || type === ADOBE || type === CRACKED
-    || type === LIMESTONE || type === MORTAR || type === GLASS || type === DOOR;
+    || type === LIMESTONE || type === MORTAR || type === GLASS || type === DOOR || type === PLATFORM;
 }
 
 // Loose debris can't hold up stone, brick or adobe: rigid pieces sink
@@ -100,7 +103,7 @@ function debris(type) {
 
 // Too hard for the shovel (and for villagers digging out): needs the pickaxe.
 export function isHard(type) {
-  return type === STONE || type === BLOCK || type === BRICK || type === LIMESTONE || type === MORTAR || type === GLASS || type === DOOR;
+  return type === STONE || type === BLOCK || type === BRICK || type === LIMESTONE || type === MORTAR || type === GLASS || type === DOOR || type === PLATFORM;
 }
 
 export function isSolid(type) {
@@ -465,7 +468,7 @@ function flowSideways(world, x, index, changedChunks) {
 function bonded(type) {
   return type === CLAY || type === PACKED || type === GRASS || type === SEALED
     || type === ADOBE || type === BRICK || type === CRACKED || type === STONE || type === BLOCK
-    || type === LIMESTONE || type === PASTE || type === MORTAR || type === GLASS || type === DOOR;
+    || type === LIMESTONE || type === PASTE || type === MORTAR || type === GLASS || type === DOOR || type === PLATFORM;
 }
 
 // How far a bonded material reaches from support, shortened while the
@@ -481,7 +484,7 @@ function spanOf(world, type, x, y) {
     case STONE: case LIMESTONE: span = MAX_STONE_SPAN; break;
     case PASTE: span = MAX_CLAY_SPAN; break;
     case MORTAR: span = MAX_MORTAR_SPAN; break;
-    case GLASS: span = MAX_GLASS_SPAN; break;
+    case GLASS: case PLATFORM: span = MAX_GLASS_SPAN; break;
     default: span = earthSpan(world, x, y);
   }
   if (world.bound[y * world.width + x]) return Math.floor(span * BOUND_REACH);
@@ -642,6 +645,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
     case MORTAR:
     case GLASS:
     case DOOR:
+    case PLATFORM:
     case STONE:
     case BLOCK:
     case ADOBE:
@@ -1439,7 +1443,7 @@ export function pick(world, x, y) {
       const py = cy + dy;
       if (px < 0 || px >= world.width || py < 0 || py >= world.height) continue;
       const m = world.cells[py * world.width + px];
-      if (m !== STONE && m !== BLOCK && m !== BRICK && m !== CRACKED && m !== LIMESTONE && m !== MORTAR && m !== GLASS && m !== DOOR) continue;
+      if (m !== STONE && m !== BLOCK && m !== BRICK && m !== CRACKED && m !== LIMESTONE && m !== MORTAR && m !== GLASS && m !== DOOR && m !== PLATFORM) continue;
       best = py * world.width + px;
       bestD = d;
     }

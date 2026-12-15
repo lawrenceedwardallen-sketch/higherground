@@ -1,5 +1,5 @@
 import { toolRingRadius, touchAim } from './input.js';
-import { BLOCK_H, BLOCK_W, EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, BLOCK, RUBBLE, LIMESTONE, LIME, PASTE, MORTAR, SAND, GLASS, DOOR } from './sim.js';
+import { BLOCK_H, BLOCK_W, EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, BLOCK, RUBBLE, LIMESTONE, LIME, PASTE, MORTAR, SAND, GLASS, DOOR, PLATFORM } from './sim.js';
 
 const PALETTE = {
   [LOOSE]: [156, 108, 64, 20],
@@ -30,6 +30,7 @@ const PALETTE = {
   [SAND]: [226, 196, 136, 18],
   [GLASS]: [196, 232, 240, 4],
   [DOOR]: [132, 86, 48, 10],
+  [PLATFORM]: [176, 128, 78, 10],
   [FIRE]: [255, 150, 40, 30],
   [STEAM]: [226, 232, 238, 6],
 };
@@ -237,6 +238,13 @@ function paintChunk(renderer, world, chunkX, chunkY) {
           const gx = startX * SUB + sx;
           const gy = startY * SUB + sy;
           if (gy % 8 === 0 || (gx + (Math.floor(gy / 8) % 2) * 8) % 16 === 0) { r = 214; g = 208; b = 194; }
+        } else if (m === PLATFORM) {
+          // Planks: a dark seam along the bottom of each course and a lighter
+          // top edge, so it reads as boards you can walk on.
+          const gy = (startY * SUB + sy) % 8;
+          if (gy === 7) { r *= 0.55; g *= 0.55; b *= 0.55; }
+          else if (gy === 0) { r *= 1.12; g *= 1.12; b *= 1.1; }
+          if (((startX * SUB + sx + (Math.floor((startY * SUB + sy) / 8) * 13)) % 24) === 0) { r *= 0.7; g *= 0.7; b *= 0.7; }
         } else if (m === DOOR) {
           // Wooden planks: vertical boards with dark seams.
           if (((startX * SUB + sx) % 6) === 0) { r *= 0.6; g *= 0.6; b *= 0.6; }
@@ -857,7 +865,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
 
 // Build Lab preview: the cells a drag will fill (or clear), drawn as a
 // translucent tint of the material with a bright outline per cell group.
-const GHOST_COLORS = { 1: '156,108,64', 7: '196,104,60', 11: '168,64,44', 16: '200,192,176', 23: '196,232,240', 24: '132,86,48' };
+const GHOST_COLORS = { 1: '156,108,64', 7: '196,104,60', 11: '168,64,44', 16: '200,192,176', 23: '196,232,240', 24: '132,86,48', 25: '176,128,78' };
 function drawGhost(ctx, ghost, camera, left, top) {
   const s = camera.scale;
   const rgb = ghost.erase ? '230,70,60' : (GHOST_COLORS[ghost.material] || '240,230,210');
