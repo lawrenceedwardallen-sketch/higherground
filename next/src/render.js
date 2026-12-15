@@ -1,5 +1,5 @@
 import { toolRingRadius, touchAim } from './input.js';
-import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED } from './sim.js';
+import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM } from './sim.js';
 
 const PALETTE = {
   [LOOSE]: [156, 108, 64, 20],
@@ -13,6 +13,13 @@ const PALETTE = {
   [DAMP]: [66, 42, 26, 10],
   [CLAY]: [196, 104, 60, 12],
   [MUD]: [78, 70, 68, 8],
+  // Fire-era materials: sandy adobe, deep red brick, darker cracked brick.
+  [ADOBE]: [206, 160, 104, 12],
+  [BRICK]: [168, 64, 44, 10],
+  [CRACKED]: [112, 58, 44, 22],
+  [ASH]: [152, 148, 142, 14],
+  [FIRE]: [255, 150, 40, 30],
+  [STEAM]: [226, 232, 238, 6],
 };
 
 export function createRenderer(canvas) {
@@ -170,6 +177,22 @@ function paintChunk(renderer, world, chunkX, chunkY) {
         r = (color[0] + v) * dark * lift;
         g = (color[1] + v) * dark * lift;
         b = (color[2] + v) * dark * lift;
+        if (m === BRICK || m === CRACKED) {
+          // Coursed brickwork: mortar lines every 2 cells, joints staggered.
+          const gx = startX * SUB + sx;
+          const gy = startY * SUB + sy;
+          const course = Math.floor(gy / 8);
+          if (gy % 8 === 0 || (gx + (course % 2) * 8) % 16 === 0) { r *= 0.7; g *= 0.7; b *= 0.72; }
+          if (m === CRACKED && grain(gx * 3, gy * 7) > 0.82) { r *= 0.45; g *= 0.45; b *= 0.45; }
+        }
+        const hot = world.heat[cellY * world.width + Math.min(world.width - 1, cellX)];
+        if (hot && m !== FIRE && m !== STEAM) {
+          // Heated material glows: toward orange, then yellow-white.
+          const k = Math.min(1, hot / 160);
+          r = r + (255 - r) * k * 0.85;
+          g = g + (150 + 80 * k - g) * k * 0.6;
+          b = b * (1 - k * 0.7);
+        }
       }
       px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
     }
@@ -479,6 +502,39 @@ function drawWolves(renderer, world, camera, left, top) {
   }
 }
 
+// Flames: tongues of fire licking up from burning cells, flickering each frame.
+function drawFlames(renderer, world, camera, left, top, t) {
+  const ctx = renderer.context;
+  const s = camera.scale;
+  const x0 = Math.max(0, Math.floor(left));
+  const x1 = Math.min(world.width - 1, Math.ceil(left + renderer.width / s));
+  const y0 = Math.max(1, Math.floor(top));
+  const y1 = Math.min(world.height - 1, Math.ceil(top + renderer.height / s));
+  let any = false;
+  for (let y = y0; y <= y1; y += 1) {
+    const row = y * world.width;
+    for (let x = x0; x <= x1; x += 1) {
+      if (world.cells[row + x] !== FIRE) continue;
+      if (!any) { any = true; ctx.save(); ctx.globalCompositeOperation = 'lighter'; }
+      const flick = 0.6 + 0.4 * Math.sin(t * 18 + x * 1.7 + y * 2.3);
+      const h = s * (1.6 + 1.8 * flick);
+      const sx = (x + 0.5 - left) * s;
+      const sy = (y - top) * s + s;
+      const grad = ctx.createLinearGradient(sx, sy, sx, sy - h);
+      grad.addColorStop(0, 'rgba(255,120,30,.85)');
+      grad.addColorStop(0.6, 'rgba(255,190,60,.55)');
+      grad.addColorStop(1, 'rgba(255,240,180,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(sx - s * 0.7, sy);
+      ctx.quadraticCurveTo(sx - s * 0.5 + Math.sin(t * 9 + x) * s * 0.4, sy - h * 0.6, sx, sy - h);
+      ctx.quadraticCurveTo(sx + s * 0.5, sy - h * 0.5, sx + s * 0.7, sy);
+      ctx.fill();
+    }
+  }
+  if (any) ctx.restore();
+}
+
 function drawGoal(renderer, world, camera, left, top) {
   const ctx = renderer.context;
   const y = (world.goalY - top) * camera.scale;
@@ -536,6 +592,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm) {
     height,
   );
   drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
+  drawFlames(renderer, world, camera, left, top, performance.now() / 1000);
   drawRain(renderer, world, camera, left, top, storm);
   if (world.showGoal) drawGoal(renderer, world, camera, left, top);
   drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);

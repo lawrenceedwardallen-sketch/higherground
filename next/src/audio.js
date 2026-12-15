@@ -59,7 +59,7 @@ export function createAudio() {
     if (!context || !digGain || !pourGain) return;
     const now = context.currentTime;
     digGain.gain.setTargetAtTime(tool === 'dig' && count ? 0.9 : 0, now, 0.04);
-    const pourLevel = tool === 'pour' ? 0.45 : tool === 'water' ? 0.3 : 0;
+    const pourLevel = tool === 'pour' ? 0.45 : tool === 'water' ? 0.3 : tool === 'torch' ? 0.55 : 0;
     pourGain.gain.setTargetAtTime(count ? pourLevel : 0, now, 0.06);
     if (count && tool === 'dig') {
       digFilter.frequency.setTargetAtTime(300 + Math.random() * 500, now, 0.02);

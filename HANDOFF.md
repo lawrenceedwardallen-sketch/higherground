@@ -43,9 +43,19 @@ Then Free build. The **Skip level ›** button under the level name is a dev too
 
 World state that levels set (villagers, wolves, flags, storm/raid flags) is reset in `createWorld`, because the game reuses the world object between levels.
 
+## Also built this session: M4, fire, adobe and brick (awaiting playtest)
+
+- New materials in `sim.js`: ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, plus a per-cell `heat` array and a `hot` set of cells that are cooling.
+- Clay exposed to air (and not touching water) dries to adobe in about 40 s; adobe touching water softens back to clay in about 10 s. Rates are per step and scaled by world size, so small test worlds behave the same.
+- **Torch** tool (third tool button, radius 3): adds heat. Clay or adobe fires to brick at 90 heat (about 0.6 s held), brick cracks at 230 (about 1.5 s). Heated cells glow orange to yellow and cool slowly. The torch also lights grass and boils water.
+- Reach: clay 8, adobe 10, brick 16, cracked 4. Brick doesn't absorb, leak or soften and the shovel can't dig it; cracked brick leaks like clay and digs as rubble.
+- Fire spreads fast along grass (a whole field in a second or two), bakes clay beside it, and burns out to ash; water puts it out as steam that rises and fades.
+- Brick is drawn as coursed brickwork with staggered joints; flames are drawn per frame on top.
+- Villagers and wolves ignore fire for now.
+
 ## Next
 
-Law playtests era 1 end to end. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
+Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 
 ## What this session changed
 

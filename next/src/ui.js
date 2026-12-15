@@ -6,6 +6,7 @@ const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water' };
 export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
+  const torchButton = element('tTorch');
   const pourLabel = element('pourLabel');
   const slots = Array.from(document.querySelectorAll('#inv .slot')).map((button) => ({
     button,
@@ -55,6 +56,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
     tool = nextTool;
     digButton.classList.toggle('on', tool === 'dig');
     pourButton.classList.toggle('on', tool === 'pour');
+    torchButton.classList.toggle('on', tool === 'torch');
     onToolChange();
   }
 
@@ -125,6 +127,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
 
   digButton.addEventListener('click', () => setTool('dig'));
   pourButton.addEventListener('click', () => setTool('pour'));
+  torchButton.addEventListener('click', () => setTool('torch'));
   for (const slot of slots) slot.button.addEventListener('click', () => setMaterial(slot.material));
   element('reset').addEventListener('click', onReset);
   element('again').addEventListener('click', () => { winElement.style.display = 'none'; onRetry(); });
@@ -137,6 +140,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
     const key = event.key.toLowerCase();
     if (key === 'd') setTool('dig');
     if (key === 'p') setTool('pour');
+    if (key === 't') setTool('torch');
     if (key === '1') setMaterial(LOOSE);
     if (key === '2') setMaterial(CLAY);
     if (key === '3') setMaterial(WATER);

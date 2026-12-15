@@ -16,7 +16,7 @@ export const TOUCH_LINE_LENGTH = 48;
 
 // Screen radius of the tool ring, in CSS pixels.
 export function toolRingRadius(tool, camera) {
-  return (tool === 'dig' ? 4.5 : 2.5) * camera.scale + 3;
+  return (tool === 'dig' ? 4.5 : tool === 'torch' ? 3 : 2.5) * camera.scale + 3;
 }
 
 // Where a touch at (x, y) acts: straight up by the ring radius plus the line.

@@ -62,14 +62,16 @@ Done when:
 - [ ] A ghost villager can preview the escape route before the storm.
 - [x] Era 1 built from level data (`next/src/levels.js`): First Mound (height tutorial), The Meadow, Two Hollows, The Basin (survival), The Wolves (raid); then Free build. A dev Skip level button cycles through them.
 
-## M4: Fire, adobe and brick (not started)
+## M4: Fire, adobe and brick (awaiting playtest)
+
+Built 2026-12-15 in `next/`. Tests: `tests/fire.test.mjs`.
 
 Done when:
 
-- [ ] Torch tool. Reactions 4–6: clay dries to adobe over time; clay or adobe plus fire becomes fired brick; too much fire cracks brick.
-- [ ] Fire spreads through grass and wood, leaves ash; water puts fire out as steam (reactions 10 and 12).
-- [ ] Rain softens adobe but not fired brick.
-- [ ] Tests for each reaction.
+- [x] Torch tool. Reactions 4–6: clay dries to adobe over time; clay or adobe plus fire becomes fired brick; too much fire cracks brick.
+- [x] Fire spreads through grass and wood, leaves ash; water puts fire out as steam (reactions 10 and 12).
+- [x] Rain softens adobe but not fired brick.
+- [x] Tests for each reaction.
 
 ## M5: Progression and the free chapter (not started)
 

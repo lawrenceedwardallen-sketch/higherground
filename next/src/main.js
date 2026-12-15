@@ -2,7 +2,7 @@ import { createCamera, defaultWorldSize, panBy, resizeCamera, screenToWorld } fr
 import { createAudio } from './audio.js';
 import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
-import { countAwakeChunks, createWorld, dig, invCount, pour, stepWorld, WATER } from './sim.js';
+import { countAwakeChunks, createWorld, dig, invCount, pour, stepWorld, torch, WATER } from './sim.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
@@ -183,12 +183,15 @@ function applyTool() {
         lastVibration = now;
       }
     }
+  } else if (tool === 'torch') {
+    count = torch(world, position.x, position.y);
   } else {
     const material = ui.getMaterial();
     count = pour(world, position.x, position.y, material);
     if (!count && invCount(world, material) === 0) ui.showToast('No ' + ui.name(material) + ' left. Dig some up.');
   }
   if (count) ui.hideHint();
+  if (tool === 'torch') { audio.play('torch', count); return; }
   audio.play(tool === 'pour' && ui.getMaterial() === WATER ? 'water' : tool, count);
 }
 

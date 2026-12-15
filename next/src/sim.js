@@ -10,6 +10,13 @@ export const MUD = 8;
 // Packed earth that lines the pond: looks and digs like packed dirt but
 // doesn't absorb water. Dug up, it's ordinary dirt.
 export const SEALED = 9;
+// Era 2+ building materials (M4).
+export const ADOBE = 10;    // clay dried in the air: stronger, but rain softens it
+export const BRICK = 11;    // clay or adobe fired with heat: strong, waterproof, permanent
+export const CRACKED = 12;  // overfired brick: weak and leaky
+export const FIRE = 13;     // burning grass; brief
+export const ASH = 14;      // what fire leaves; falls like loose dirt
+export const STEAM = 15;    // water boiled by fire or the torch; rises and fades
 export const CHUNK_SIZE = 32;
 // How much of each material the player can carry.
 export const CAPACITY = 1200;
@@ -19,11 +26,20 @@ const SLEEP_AFTER_STEPS = 24;
 // step, awake or asleep, so they never keep chunks awake.
 const RANDOM_TICKS_PER_STEP = 300;
 const MUD_DRY_CHANCE = 0.15;
+// Clay dries to adobe in about 40 s on average once it's out of the water;
+// adobe touching water softens back to clay in about 10 s. These are per
+// step; the random-tick chance is scaled by world size so the timing holds
+// in any world.
+const CLAY_DRY_PER_STEP = 1 / (40 * 180);
+const ADOBE_SOFTEN_PER_STEP = 1 / (10 * 180);
 const DAMP_DRY_CHANCE = 0.04;
 const ABSORB_CHANCE = 0.3;
 const DAMP_SLIDE_CHANCE = 0.12;
 const MUD_FLOW_CHANCE = 0.12;
 export const MAX_CLAY_SPAN = 8;
+export const MAX_ADOBE_SPAN = 10;
+export const MAX_BRICK_SPAN = 16;
+export const MAX_CRACKED_SPAN = 4;
 // Natural ground (packed earth, grass) is weaker than clay.
 export const MAX_EARTH_SPAN = 5;
 // Deep ground holds wider: one more cell of reach for every DEPTH_PER_REACH
@@ -39,7 +55,7 @@ export function earthSpan(world, x, y) {
 }
 
 export function isSolid(type) {
-  return type !== EMPTY && type !== WATER;
+  return type !== EMPTY && type !== WATER && type !== FIRE && type !== STEAM;
 }
 
 // Materials that soak up water: any earth that isn't already mud.
@@ -120,6 +136,10 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0 },
     wetness: new Uint8Array(width * height),
     support: new Uint8Array(width * height),
+    // Heat from the torch or fire, per cell. Cells with heat are tracked in
+    // `hot` so they can cool without scanning the world.
+    heat: new Uint8Array(width * height),
+    hot: new Set(),
     // The original ground surface in each column; deeper ground is stronger.
     groundTop: new Int16Array(width),
     moved: 0,
@@ -227,6 +247,8 @@ function moveCell(world, from, to, changedChunks) {
   world.shade[to] = world.shade[from];
   world.wetness[to] = world.wetness[from];
   world.support[to] = world.support[from];
+  world.heat[to] = world.heat[from];
+  world.heat[from] = 0;
   world.cells[from] = EMPTY;
   world.wetness[from] = 0;
   touchCell(world, x1, y1);
@@ -315,7 +337,8 @@ function flowSideways(world, x, index, changedChunks) {
 
 // Solid materials that hold together: clay, and natural ground.
 function bonded(type) {
-  return type === CLAY || type === PACKED || type === GRASS || type === SEALED;
+  return type === CLAY || type === PACKED || type === GRASS || type === SEALED
+    || type === ADOBE || type === BRICK || type === CRACKED;
 }
 
 // Support is how far a bonded cell hangs from anything that holds it up,
@@ -384,7 +407,7 @@ function leakThroughClay(world, x, y, index, changedChunks, scale = 1) {
   const step = dirs[Math.floor(random(world) * dirs.length)];
   let i = index + step;
   let k = 0;
-  while (k < MAX_LEAK_THICKNESS && i >= 0 && i < world.cells.length && world.cells[i] === CLAY) {
+  while (k < MAX_LEAK_THICKNESS && i >= 0 && i < world.cells.length && (world.cells[i] === CLAY || world.cells[i] === CRACKED)) {
     i += step;
     k += 1;
   }
@@ -462,8 +485,167 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       changedChunks.add(chunkIndex);
       return;
     }
+    case ADOBE:
+    case BRICK:
+    case CRACKED: {
+      const span = material === BRICK ? MAX_BRICK_SPAN : material === ADOBE ? MAX_ADOBE_SPAN : MAX_CRACKED_SPAN;
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, span)) return;
+      const under = y + 1 < world.height ? world.cells[index + world.width] : STONE;
+      if (under === EMPTY || under === WATER) enter(world, index, index + world.width, changedChunks);
+      return;
+    }
+    case ASH:
+      fall(world, x, y, index, changedChunks, 1);
+      return;
+    case FIRE:
+      stepFire(world, x, y, index, chunkIndex, changedChunks);
+      return;
+    case STEAM:
+      stepSteam(world, x, y, index, chunkIndex, changedChunks);
+      return;
     default:
   }
+}
+
+// --- Fire, heat and steam -------------------------------------------------
+
+export const BRICK_HEAT = 90;     // heat at which clay or adobe fires to brick
+export const OVERFIRE_HEAT = 230; // heat at which brick cracks
+export const IGNITE_HEAT = 24;    // heat at which grass catches fire
+const FIRE_LIFE = 100;            // steps a fire burns (about half a second)
+const FIRE_SPREAD = 0.06;         // chance a step to light each grass neighbour
+const FIRE_BAKE = 2;              // heat a fire gives each neighbour per step
+const STEAM_LIFE = 70;
+
+function neighbours8(world, x, y) {
+  const list = [];
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      if (!dx && !dy) continue;
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx >= 0 && nx < world.width && ny >= 0 && ny < world.height) list.push(ny * world.width + nx);
+    }
+  }
+  return list;
+}
+
+// Add heat to a cell and apply what heat does to it. Returns true if the
+// cell changed into something else.
+export function heatCell(world, index, amount) {
+  const material = world.cells[index];
+  if (material === WATER) {
+    // Boil: a little heat turns water to steam.
+    world.heat[index] = Math.min(255, world.heat[index] + amount);
+    if (world.heat[index] >= 20) { turnInto(world, index, STEAM); world.heat[index] = STEAM_LIFE; world.hot.add(index); return true; }
+    world.hot.add(index);
+    return false;
+  }
+  if (material !== CLAY && material !== ADOBE && material !== BRICK && material !== GRASS) return false;
+  const h = Math.min(255, world.heat[index] + amount);
+  world.heat[index] = h;
+  world.hot.add(index);
+  const x = index % world.width;
+  const y = Math.floor(index / world.width);
+  markCellDirty(world, x, y);
+  if (material === GRASS && h >= IGNITE_HEAT) { turnInto(world, index, FIRE); world.heat[index] = FIRE_LIFE; return true; }
+  if ((material === CLAY || material === ADOBE) && h >= BRICK_HEAT) { turnInto(world, index, BRICK); return true; }
+  if (material === BRICK && h >= OVERFIRE_HEAT) { turnInto(world, index, CRACKED); return true; }
+  return false;
+}
+
+function turnInto(world, index, type) {
+  world.cells[index] = type;
+  world.wetness[index] = 0;
+  const x = index % world.width;
+  const y = Math.floor(index / world.width);
+  touchCell(world, x, y);
+}
+
+function stepFire(world, x, y, index, chunkIndex, changedChunks) {
+  changedChunks.add(chunkIndex);
+  const around = neighbours8(world, x, y);
+  // Water puts fire out, boiling into steam.
+  for (const n of around) {
+    if (world.cells[n] === WATER) {
+      turnInto(world, n, STEAM);
+      world.heat[n] = STEAM_LIFE;
+      world.hot.add(n);
+      turnInto(world, index, ASH);
+      world.heat[index] = 0;
+      return;
+    }
+  }
+  for (const n of around) {
+    const t = world.cells[n];
+    if (t === GRASS && random(world) < FIRE_SPREAD) heatCell(world, n, IGNITE_HEAT);
+    else if (t === CLAY || t === ADOBE || t === BRICK) heatCell(world, n, FIRE_BAKE);
+  }
+  if (world.heat[index] > 0) world.heat[index] -= 1;
+  if (world.heat[index] === 0) turnInto(world, index, ASH);
+}
+
+function stepSteam(world, x, y, index, chunkIndex, changedChunks) {
+  changedChunks.add(chunkIndex);
+  if (world.heat[index] > 0) world.heat[index] -= 1;
+  if (world.heat[index] === 0) { turnInto(world, index, EMPTY); return; }
+  if (y > 0 && world.cells[index - world.width] === EMPTY) {
+    moveCell(world, index, index - world.width, changedChunks);
+    world.heat[index - world.width] = world.heat[index];
+    world.heat[index] = 0;
+    return;
+  }
+  const side = random(world) < 0.5 ? -1 : 1;
+  if (x + side >= 0 && x + side < world.width && world.cells[index + side] === EMPTY) {
+    moveCell(world, index, index + side, changedChunks);
+    world.heat[index + side] = world.heat[index];
+    world.heat[index] = 0;
+  }
+}
+
+// Heated cells cool slowly; fire and steam keep their own clocks.
+function coolDown(world) {
+  if (!world.hot.size || world.tick % 6) return;
+  for (const index of world.hot) {
+    const t = world.cells[index];
+    if (t === FIRE || t === STEAM) { if (world.heat[index] === 0) world.hot.delete(index); continue; }
+    if (world.heat[index] > 0) world.heat[index] -= 1;
+    const x = index % world.width;
+    const y = Math.floor(index / world.width);
+    markCellDirty(world, x, y);
+    if (world.heat[index] === 0) world.hot.delete(index);
+  }
+}
+
+// The torch: heat everything within a small radius. Returns how many cells
+// it affected.
+export const TORCH_RADIUS = 3;
+export function torch(world, x, y, amount = 3) {
+  let n = 0;
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  for (let dy = -TORCH_RADIUS; dy <= TORCH_RADIUS; dy += 1) {
+    for (let dx = -TORCH_RADIUS; dx <= TORCH_RADIUS; dx += 1) {
+      if (dx * dx + dy * dy > TORCH_RADIUS * TORCH_RADIUS + 1) continue;
+      const px = cx + dx;
+      const py = cy + dy;
+      if (px < 0 || py < 0 || px >= world.width || py >= world.height) continue;
+      const index = py * world.width + px;
+      const t = world.cells[index];
+      if (t === CLAY || t === ADOBE || t === BRICK || t === GRASS || t === WATER) {
+        heatCell(world, index, amount);
+        n += 1;
+      }
+    }
+  }
+  return n;
+}
+
+// Clay only dries where air can reach it: an open cell beside or above.
+function exposedToAir(world, x, y, index) {
+  return (y > 0 && world.cells[index - world.width] === EMPTY)
+    || (x > 0 && world.cells[index - 1] === EMPTY)
+    || (x + 1 < world.width && world.cells[index + 1] === EMPTY);
 }
 
 function touchesWater(world, x, y, index) {
@@ -476,13 +658,26 @@ function touchesWater(world, x, y, index) {
 // Slow changes: mud dries to clay, damp dirt dries back to loose dirt.
 function randomTicks(world) {
   const total = world.width * world.height;
+  const perTick = total / RANDOM_TICKS_PER_STEP;
+  const CLAY_DRY_CHANCE = Math.min(1, CLAY_DRY_PER_STEP * perTick);
+  const ADOBE_SOFTEN_CHANCE = Math.min(1, ADOBE_SOFTEN_PER_STEP * perTick);
   for (let i = 0; i < RANDOM_TICKS_PER_STEP; i += 1) {
     const index = Math.floor(random(world) * total);
     const material = world.cells[index];
-    if (material !== MUD && material !== DAMP) continue;
+    if (material !== MUD && material !== DAMP && material !== CLAY && material !== ADOBE) continue;
     const x = index % world.width;
     const y = Math.floor(index / world.width);
+    if (material === ADOBE) {
+      // Rain softens adobe back into clay.
+      if (touchesWater(world, x, y, index) && random(world) < ADOBE_SOFTEN_CHANCE) turnInto(world, index, CLAY);
+      continue;
+    }
     if (touchesWater(world, x, y, index)) continue;
+    if (material === CLAY) {
+      // Clay left in the open air dries into adobe.
+      if (random(world) < CLAY_DRY_CHANCE && exposedToAir(world, x, y, index)) turnInto(world, index, ADOBE);
+      continue;
+    }
     if (material === MUD && random(world) < MUD_DRY_CHANCE) {
       world.cells[index] = CLAY;
       world.wetness[index] = 2;
@@ -499,6 +694,7 @@ export function stepWorld(world) {
   world.tick += 1;
   randomTicks(world);
   sampleLeaks(world);
+  coolDown(world);
   const active = [];
   for (let i = 0; i < world.chunks.length; i += 1) {
     if (world.chunks[i].awake) active.push(i);
@@ -537,8 +733,9 @@ export function stepWorld(world) {
 
 // What a dug cell goes into the inventory as.
 function carriedAs(material) {
-  if (material === LOOSE || material === PACKED || material === GRASS || material === DAMP || material === SEALED) return LOOSE;
-  if (material === CLAY || material === MUD) return CLAY;
+  if (material === LOOSE || material === PACKED || material === GRASS || material === DAMP || material === SEALED
+    || material === ASH || material === CRACKED) return LOOSE;
+  if (material === CLAY || material === MUD || material === ADOBE) return CLAY;
   if (material === WATER) return WATER;
   return EMPTY;
 }
@@ -560,7 +757,7 @@ export function dig(world, x, y) {
       if (cellX < 0 || cellX >= world.width || cellY < 0 || cellY >= world.height) continue;
       const index = cellY * world.width + cellX;
       const material = world.cells[index];
-      if (material === STONE) {
+      if (material === STONE || material === BRICK) {
         stone = true;
         continue;
       }

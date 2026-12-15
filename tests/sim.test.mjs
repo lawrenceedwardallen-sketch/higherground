@@ -115,7 +115,7 @@ test('water soaks into natural ground', () => {
   for (let i = 0; i < 20; i += 1) { S.pour(w, x, y - 4, S.WATER); S.stepWorld(w); }
   steps(w, 300);
   const placed = 200 - w.inv[S.WATER];
-  const clay = count(w, [S.CLAY]);
+  const clay = count(w, [S.CLAY, S.ADOBE]);
   assert.ok(clay > 20, 'ground turned to clay: ' + clay);
   assert.equal(clay + count(w, [S.WATER]), placed, 'every water either made one clay or is still water');
 });
@@ -178,7 +178,7 @@ test('mud dries back into clay', () => {
   const w = emptyWorld();
   for (let x = 0; x < w.width; x += 1) put(w, x, 94, S.MUD);
   steps(w, 4000);
-  assert.ok(count(w, [S.CLAY]) > count(w, [S.MUD]), 'most mud has dried');
+  assert.ok(count(w, [S.CLAY, S.ADOBE]) > count(w, [S.MUD]), 'most mud has dried');
 });
 
 test('damp dirt falls when undercut', () => {

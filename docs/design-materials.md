@@ -55,8 +55,8 @@ Strength rises along the chain, and so does resistance to water. That's the play
 | Damp dirt | Steep slopes | Low | More water makes clay | Dries back to dirt |
 | Mud | No, flows | None | Stays mud | Dries to clay |
 | Clay | Yes, overhangs | Low | Slowly leaks when water presses on it (thicker leaks slower) | Becomes brick |
-| Adobe | Yes | Medium | Rain softens it | Becomes brick |
-| Fired brick | Rigid | High | Immune | Overfiring cracks it |
+| Adobe | Yes, reach 10 | Medium | Rain softens it back to clay (about 10 s) | Becomes brick |
+| Fired brick | Rigid, reach 16 | High; the shovel can't dig it | Immune: no soaking, leaking or softening | Overfiring cracks it (reach 4, leaks) |
 | Stone | Rigid | High | Immune | Limestone becomes lime |
 | Mortar-bound | Rigid, joined as one | Highest | Immune once set | No effect |
 | Glass | Rigid | Brittle | Immune | Melts only at kiln heat |
