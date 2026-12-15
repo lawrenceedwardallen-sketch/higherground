@@ -223,6 +223,7 @@ test('the pond lining digs up as dirt', () => {
 test('a narrow cave holds; a wide cave roof caves in', () => {
   const w = emptyWorld();
   for (let y = 60; y < 95; y += 1) for (let x = 0; x < w.width; x += 1) put(w, x, y, S.PACKED);
+  w.groundTop.fill(79); // these caves are right at the surface
   // Narrow cave: 2 * MAX_EARTH_SPAN wide, so every roof cell is within reach.
   for (let y = 80; y < 85; y += 1) for (let x = 10; x < 10 + 2 * S.MAX_EARTH_SPAN; x += 1) put(w, x, y, S.EMPTY);
   // Wide cave: 30 wide.
@@ -232,6 +233,16 @@ test('a narrow cave holds; a wide cave roof caves in', () => {
   assert.equal(narrowRoof, 2 * S.MAX_EARTH_SPAN, 'narrow roof intact');
   assert.notEqual(at(w, 65, 79), S.PACKED, 'middle of the wide roof gave way');
   assert.ok(count(w, [S.LOOSE]) > 0, 'it came down as loose dirt');
+});
+
+test('deep underground, a wide tunnel holds', () => {
+  const w = emptyWorld();
+  for (let y = 20; y < 95; y += 1) for (let x = 0; x < w.width; x += 1) put(w, x, y, S.PACKED);
+  w.groundTop.fill(20);
+  // A 40-wide tunnel 60 cells down: reach there is 5 + 60/2 = 35.
+  for (let y = 80; y < 86; y += 1) for (let x = 20; x < 60; x += 1) put(w, x, y, S.EMPTY);
+  steps(w, 600);
+  for (let x = 20; x < 60; x += 1) assert.equal(at(w, x, 79), S.PACKED, 'roof held at ' + x);
 });
 
 test('the goal counts clay as well as dirt', () => {

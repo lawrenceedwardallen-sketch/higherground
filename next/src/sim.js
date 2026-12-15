@@ -26,6 +26,17 @@ const MUD_FLOW_CHANCE = 0.12;
 export const MAX_CLAY_SPAN = 8;
 // Natural ground (packed earth, grass) is weaker than clay.
 export const MAX_EARTH_SPAN = 5;
+// Deep ground holds wider: one more cell of reach for every DEPTH_PER_REACH
+// cells below the original surface, up to MAX_DEEP_SPAN. So you can dig big
+// caves and tunnels deep down without the ground above coming in.
+export const DEPTH_PER_REACH = 2;
+export const MAX_DEEP_SPAN = 60;
+
+export function earthSpan(world, x, y) {
+  const depth = y - world.groundTop[x];
+  if (depth <= 0) return MAX_EARTH_SPAN;
+  return Math.min(MAX_DEEP_SPAN, MAX_EARTH_SPAN + Math.floor(depth / DEPTH_PER_REACH));
+}
 
 export function isSolid(type) {
   return type !== EMPTY && type !== WATER;
@@ -106,6 +117,8 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0 },
     wetness: new Uint8Array(width * height),
     support: new Uint8Array(width * height),
+    // The original ground surface in each column; deeper ground is stronger.
+    groundTop: new Int16Array(width),
     moved: 0,
     won: false,
     stableGoalSteps: 0,
@@ -131,6 +144,7 @@ function seedPond(world) {
   const centre = (left + right) / 2;
   const radius = (right - left) / 2;
   for (let x = left - 6; x < right + 6; x += 1) {
+    world.groundTop[x] = level;
     for (let y = 0; y < world.height; y += 1) {
       const index = y * world.width + x;
       if (world.cells[index] === STONE) break;
@@ -181,6 +195,7 @@ function seedTerrain(world) {
       + Math.sin(x * 0.05 + stonePhases[0]) * 4
       + Math.sin(x * 0.13 + stonePhases[1]) * 2,
     );
+    world.groundTop[x] = Math.max(0, surface);
     for (let y = Math.max(0, surface); y < world.height; y += 1) {
       const index = y * world.width + x;
       world.cells[index] = y >= stone ? STONE : (y < surface + 2 ? GRASS : PACKED);
@@ -375,7 +390,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
     case PACKED:
     case GRASS:
     case SEALED:
-      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, MAX_EARTH_SPAN)) return;
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, earthSpan(world, x, y))) return;
       // Too far from support: the ground caves in as loose dirt.
       world.cells[index] = LOOSE;
       world.support[index] = 0;

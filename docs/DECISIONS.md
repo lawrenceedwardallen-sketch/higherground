@@ -4,6 +4,7 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | Deep ground is stronger: natural ground's reach is 5 at the surface plus 1 for every 2 cells below the original surface, up to 60. Caves and tunnels dug deep hold; near the surface, wide roofs still cave in. | Law: digging deep underground shouldn't bring everything down. |
 | 2026-12-15 | Storm turned up to 4x rain (12 drops a tick) for 30 s. An untouched site now floods about 45 cells deep and loses everyone. Lightning that strikes water and fries swimmers is wanted later. | Law: 6 of 8 survived with no building; too easy. |
 | 2026-12-15 | The storm (M3b): "Bring the storm" starts 20 s of rain across the world. Drops are particles that land as water. Ground soaks water up to 4 cells deep (SOAK_DEPTH), turning it to clay; beyond that it's saturated and water pools and floods. Villagers run for higher ground. Score after the water settles: 1 star for half sheltered, 2 for all, 3 for all and nobody wet. Try again replays the same site (seeded); building is allowed during the storm for now. The goal flag is gone. | Law: start M3; make the storm the level. |
 | 2026-12-15 | Villagers look before stepping: they won't step down more than 6 cells or into water (falls still happen when ground gives way). Digging out is slower (5 cells a second) and dug dirt is thrown 5 to 12 cells away down the lower side, so heaps don't refill the hole. | Law: villagers were reckless and dug out too fast; one got stuck as if in quicksand. |
