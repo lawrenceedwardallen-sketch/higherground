@@ -10,6 +10,7 @@ export function createUI({ onReset, onToolChange }) {
   const bucketCapacity = element('bc');
   const bucketFill = element('fill');
   const waterNumber = element('wn');
+  const waterFill = element('wfill');
   const waterCapacity = element('wc');
   const hint = element('hint');
   const toastElement = element('toast');
@@ -56,6 +57,7 @@ export function createUI({ onReset, onToolChange }) {
     if (world.waterBucket !== shownWater) {
       shownWater = world.waterBucket;
       waterNumber.textContent = world.waterBucket;
+      waterFill.style.width = (world.waterBucket / WATER_CAPACITY * 100) + '%';
     }
     if (debugEnabled) {
       debugElement.textContent = fps + ' fps · ' + awakeChunks + ' awake chunks';
@@ -80,7 +82,7 @@ export function createUI({ onReset, onToolChange }) {
     showToast,
     hideHint() { hint.style.opacity = '0'; },
     showWin(moved) {
-      winText.textContent = 'You moved ' + moved.toLocaleString() + ' grains of dirt by hand. Next would come clay and the pickaxe (not built yet).';
+      winText.textContent = 'You moved ' + moved.toLocaleString() + ' grains of earth by hand.';
       winElement.style.display = 'flex';
     },
   };

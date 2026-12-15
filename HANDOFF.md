@@ -4,22 +4,43 @@ Update this file at the end of every session. The next session may be a differen
 
 ## Last session
 
-- **Date:** 2026-12-14
-- **Agent:** Claude (claude.ai chat)
-- **Milestone:** M0, repo setup: done
+- **Date:** 2026-12-15
+- **Agent:** Claude
+- **Work:** audit and repair of Codex's M1 and M2, repo cleanup
 
 ## State of the game
 
-`index.html` is the single-file prototype: dig and pour dirt with one finger, a 1,200-grain bucket, slow cave-ins under unsupported ground, an undiggable stone layer, a goal flag and simple synthesized sound. One screen only, no camera, no chunks.
+Two builds:
+
+- **Approved** (repo root `index.html`): the original one-screen prototype.
+- **In progress** (`next/`): M1 and M2, both **awaiting Law's playtest**. A large world (3×2 screens), two-finger pan and pinch zoom, sleeping chunks, a pond, a water tool, and the water reactions: damp dirt, clay, mud.
+
+## What this session changed
+
+- Moved Codex's build from `preview/m1/` to `next/` (the old link redirects). M2 had been built inside the M1 folder, so there is no separate M1-only build.
+- **Touch aim offset:** tools act 64 px above the finger, with a ring and a guide line. Verified in an emulated phone: digging happens at the ring, not under the finger. Codex had restored it at 56 px just before the audit; the likely reason Law still saw no offset is that phones cached old code. Fixed with a cache-busting import map in `next/index.html` (see `AGENTS.md`).
+- **Pond:** it drained into its own banks within seconds, leaving no water to gather. Now it sits in a levelled bowl of packed earth; packed earth, grass and stone don't absorb water. Only loose dirt, damp dirt and clay soak it up.
+- **Floating materials:** damp dirt and clay used to hang in mid-air when undercut. Now damp dirt drops (and rarely slides, so it holds steep slopes); clay holds if anything solid is beside it (overhangs work) and drops otherwise.
+- **Mud** now runs sideways like a thick liquid.
+- **Drying:** mud dried, and damp dirt dried, all at once on a global timer (whole areas flipped in one frame), and only in awake chunks. Now drying happens gradually on random cells across the whole world, so it never keeps chunks awake.
+- **Water tool:** used to scoop and pour in the same stroke, so pouring next to water scooped it back up. Now each stroke decides once: start on water to fill the bucket, start anywhere else to pour.
+- Clearer colours for damp dirt, clay and mud; a water meter; water makes a pouring sound; the goal counts clay and mud as well as dirt.
+- Added `tests/sim.test.mjs` (9 tests: conservation, sleeping, pond, reactions, drying, falling, overhangs, goal, speed). All pass.
+- Tightened `AGENTS.md`: two builds, cache-version bump, commit message rules, mandatory handoff.
 
 ## Next
 
-Start **M1: World, camera and engine structure** in `ROADMAP.md`. Split the prototype into modules first, then add the bigger world, chunks and camera.
+1. Law playtests `next/` on his phone (M1 and M2 checklists in `ROADMAP.md`).
+2. If he approves, promote `next/` to the root build and mark M1 and M2 done.
+3. Then **M3: villagers and the first real level.**
 
 ## Questions for Law
 
-None yet.
+- Digging clay or mud puts plain dirt in the bucket, so poured material comes out as loose dirt. Should the bucket keep clay as clay?
+- Is the 64 px touch offset the right distance, or should the ring sit higher or lower?
+- Do damp dirt, clay and mud read clearly enough at a glance?
 
 ## Known bugs
 
-- None recorded. The prototype regenerates nothing on screen rotation; the world keeps its first size.
+- The world doesn't resize on rotation; it keeps its first size.
+- Falling cells can occasionally move twice in one step at chunk edges (a common falling-sand artefact; not visible in play so far).

@@ -21,11 +21,17 @@ The owner and creative director is Law. He makes the design calls. Agents build.
 
 - **One milestone per session.** Do the current milestone, nothing beyond it. If you finish early, polish and test that milestone; do not start the next one.
 - **Stop at "done when".** Every item on the milestone's list must be true before you call it done.
-- **Never leave `main` broken.** `main` is deployed to GitHub Pages and Law playtests it on his phone. Every commit on `main` must load and play.
-- Commit in small, clearly described steps. Message format: `M1: add two-finger pan`.
+- **Two builds, two links.** The repo root (`/index.html`) is the last build Law approved. `next/` is the work in progress; all new work goes there. Never edit the root build unless Law approves a milestone and asks you to promote `next/` to the root.
+  - Approved: https://lawrenceedwardallen-sketch.github.io/higherground/
+  - In progress: https://lawrenceedwardallen-sketch.github.io/higherground/next/
+- **Never leave `main` broken.** `main` is deployed to GitHub Pages and Law playtests it on his phone. Every commit on `main` must load and play, and `node tests/sim.test.mjs` must pass.
+- **Bump the cache version on every push** that changes `next/`: change the `v=` value on every line of the import map and the main script tag at the bottom of `next/index.html`. Otherwise phones keep running old code.
+- **Commit messages describe the change.** Format: `M2: water soaks into dirt`. Never commit with a generic message, never commit an empty change, never make a run of near-identical commits. Squash work into a few meaningful commits.
 - If you open a pull request instead of pushing to `main`, say so in `HANDOFF.md` so Law knows to merge it.
 
 ## End of every session (required)
+
+This is not optional. A session that changes code and doesn't update these files has failed, even if the code works.
 
 Update `HANDOFF.md` with:
 
@@ -41,10 +47,12 @@ Update the milestone's status in `ROADMAP.md`. Add any new design or technical d
 - **Mobile first.** Design for a phone held upright, touch input, about 390×844 CSS pixels. Desktop with a mouse must also work.
 - **Controls:** one finger always acts (dig, pour, etc.). Two fingers move the camera (pan, pinch zoom). Never use one-finger drag for the camera.
 - **Performance budget:** 60 fps on a mid-range phone. Simulate only chunks that are awake; settled areas sleep.
-- **Platform layer:** anything that exists only in the app version (ads, purchases, haptics beyond `navigator.vibrate`, cloud saves) goes behind one module, `src/platform.js`, with browser stand-ins. Game code never calls an ad or store API directly.
+- **Platform layer:** anything that exists only in the app version (ads, purchases, haptics beyond `navigator.vibrate`, cloud saves) goes behind one module, `next/src/platform.js`, with browser stand-ins. Game code never calls an ad or store API directly.
 - **Simulation is deterministic and testable.** Keep the simulation free of rendering and DOM code so it can run in Node for tests.
-- **Test what you build.** Run the tests in `tests/` (when they exist) with Node before committing. Add a test for every new material reaction.
-- **Local run:** `python3 -m http.server 8000` in the repo root, then open http://localhost:8000.
+- **Test what you build.** Run `node tests/sim.test.mjs` before every commit. Add a test for every new material rule or reaction.
+- **Browser checks:** open `next/?debug` for an fps and awake-chunk overlay. In debug mode `window.__hg` exposes `world`, `camera` and `screenToWorld` for browser tests.
+- **Touch aim offset is required.** On touch, tools act `TOUCH_AIM_OFFSET` pixels above the finger (`next/src/input.js`) and a ring shows where. Never remove or zero it.
+- **Local run:** `python3 -m http.server 8000` in the repo root, then open http://localhost:8000/next/.
 
 ## Design rules
 
@@ -59,9 +67,10 @@ Update the milestone's status in `ROADMAP.md`. Add any new design or technical d
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The game page (GitHub Pages serves it) |
-| `src/` | Game modules (created in M1) |
-| `tests/` | Node tests for the simulation |
+| `index.html` | The last approved build (currently the original prototype) |
+| `next/` | The work-in-progress build: `next/index.html` and its modules in `next/src/` |
+| `tests/sim.test.mjs` | Node tests for the simulation |
+| `preview/m1/` | Old link; redirects to `next/` |
 | `HANDOFF.md` | Session-to-session handoff |
 | `ROADMAP.md` | Milestones and "done when" lists |
 | `docs/design-materials.md` | Materials, reactions, tools, disasters, chapter ladder |

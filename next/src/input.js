@@ -8,8 +8,10 @@ function midpoint(a, b) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-// Keep the active cell above the player's thumb so it remains visible.
-const TOUCH_AIM_OFFSET = 56;
+// Touch only: the tool works this many CSS pixels above the finger, so the
+// player's thumb never hides what they are digging or pouring. Required by
+// design; do not remove.
+export const TOUCH_AIM_OFFSET = 64;
 
 function actionPoint(position, touch) {
   return touch

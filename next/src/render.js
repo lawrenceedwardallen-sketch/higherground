@@ -6,9 +6,11 @@ const PALETTE = {
   [GRASS]: [96, 142, 66, 16],
   [STONE]: [132, 129, 124, 18],
   [WATER]: [63, 151, 204, 8],
-  [DAMP]: [91, 69, 51, 12],
-  [CLAY]: [169, 91, 67, 11],
-  [MUD]: [109, 91, 75, 10],
+  // Wet states must read at a glance: damp is dark brown, clay is
+  // terracotta, mud is a cool grey-brown.
+  [DAMP]: [96, 62, 38, 12],
+  [CLAY]: [196, 104, 60, 12],
+  [MUD]: [78, 70, 68, 8],
 };
 
 export function createRenderer(canvas) {
