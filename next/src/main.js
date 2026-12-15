@@ -5,16 +5,31 @@ import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pour, stepWorld, WATER } from './sim.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createUI } from './ui.js';
-import { seededRandom, spawnVillagers, stepVillagers } from './villagers.js';
+import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
+import { FREE_BUILD, LEVELS, groundProfile, loadProgress, saveProgress } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
 const size = defaultWorldSize(window.innerWidth, window.innerHeight);
-const VILLAGERS = 8;
+// Levels: the story levels in order, then free build on random sites.
+const progress = loadProgress();
+let levelIndex = Math.min(progress.level, LEVELS.length);
+const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : FREE_BUILD);
 let siteSeed = (Math.random() * 0xffffffff) >>> 0;
-let world = createWorld({ ...size, seed: siteSeed });
-world.villagers = spawnVillagers(world, VILLAGERS, seededRandom(siteSeed));
-const storm = createStorm();
+
+function buildWorld(level, seed) {
+  const w = createWorld({
+    ...size,
+    seed,
+    terrain: level.ground ? groundProfile(level.ground) : null,
+    ponds: level.ponds,
+  });
+  w.villagers = spawnGroups(w, level.villagers, seededRandom(seed));
+  return w;
+}
+
+let world = buildWorld(levelAt(levelIndex), siteSeed);
+const storm = createStorm(levelAt(levelIndex).rain, levelAt(levelIndex).seconds);
 // The canvas's real on-screen size. Never use 100vh or innerHeight for this:
 // on phones the address bar makes them differ from what's shown, which
 // stretched the picture and put the cursor in the wrong place.
@@ -41,19 +56,47 @@ resizeRenderer(renderer, width, height);
 // With ?debug in the URL, expose state for browser tests and inspection.
 if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm };
 
-// New site, or the same site again ('Try again').
+// Start the current level: the same site again ('Try again'), or a fresh
+// one. Story levels always use the same seed, so a retry is identical.
 function resetWorld(sameSite = false) {
-  if (!sameSite) siteSeed = (Math.random() * 0xffffffff) >>> 0;
-  const next = createWorld({ width: world.width, height: world.height, seed: siteSeed });
-  next.villagers = spawnVillagers(next, VILLAGERS, seededRandom(siteSeed));
-  Object.assign(world, next);
-  Object.assign(storm, createStorm());
+  const level = levelAt(levelIndex);
+  if (!sameSite && !level.ground) siteSeed = (Math.random() * 0xffffffff) >>> 0;
+  if (level.ground) siteSeed = 1000 + levelIndex;
+  Object.assign(world, buildWorld(level, siteSeed));
+  Object.assign(storm, createStorm(level.rain, level.seconds));
   Object.assign(camera, createCamera(world, width, height));
+  focusOnVillagers();
+  ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint);
+}
+
+function focusOnVillagers() {
+  if (!world.villagers.length) return;
+  const vs = world.villagers;
+  camera.x = vs.reduce((a, v) => a + v.x, 0) / vs.length;
+  camera.y = vs.reduce((a, v) => a + v.y, 0) / vs.length - 20;
+  resizeCamera(camera, world, width, height);
+}
+
+function nextLevel() {
+  levelIndex = Math.min(levelIndex + 1, LEVELS.length);
+  progress.level = Math.max(progress.level, levelIndex);
+  saveProgress(progress);
+  resetWorld(false);
+}
+
+function recordResult(result) {
+  if (levelIndex < LEVELS.length) {
+    progress.stars[levelIndex] = Math.max(progress.stars[levelIndex] || 0, result.stars);
+    if (result.stars > 0) progress.level = Math.max(progress.level, levelIndex + 1);
+    saveProgress(progress);
+  }
+  ui.showResult(result, result.stars > 0 && levelIndex < LEVELS.length ? (levelIndex + 1 < LEVELS.length ? 'Next level' : 'Free build') : null);
 }
 
 const ui = createUI({
   onReset: () => resetWorld(false),
   onRetry: () => resetWorld(true),
+  onNext: nextLevel,
   onStorm: () => { audio.unlock(); startStorm(world, storm); },
   onToolChange: audio.unlock,
 });
@@ -131,7 +174,7 @@ function frame(now) {
     if (simStep % 3 === 0) {
       if (stepVillagers(world)) audio.chime();
       const result = stepStorm(world, storm);
-      if (result) ui.showResult(result);
+      if (result) recordResult(result);
     }
   }
   renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm);
@@ -139,4 +182,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+resetWorld(true);
 requestAnimationFrame(frame);

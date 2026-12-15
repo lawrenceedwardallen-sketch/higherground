@@ -24,9 +24,16 @@ Update this file at the end of every session. The next session may be a differen
 - **Leaky clay:** water pressing on clay seeps through into air on the other side (`leakThroughClay`, sampled 2,000 random cells a step so sleeping water still leaks); thicker clay leaks slower. Sealed domes now buy time, not immunity.
 - **Real-time clock:** the sim steps on elapsed time (180/s, villagers and storm 60/s, max 6 catch-up steps a frame). Performance work: supported-ground fast path, chunk repaints limited to the visible area and about 7 ms a frame (zoomed-out views catch up faster), reused paint buffers, rain wakes only its own chunk.
 
+## Also built this session: M3c, the era-1 levels (awaiting playtest)
+
+- `next/src/levels.js`: three hand-made levels as data, then Free build. Ground is a smooth curve through points; ponds and villager groups are placed by fraction of the world width.
+- Rain per level (measured flood over the villagers with nothing built): The Meadow 2.5 drops a tick for 25 s (about 9 cells deep), Two Hollows 4 for 30 s (about 21, over the 16-cell hill), The Basin 4.5 for 30 s (about 30; walls are 34). Small rate changes make big flood changes because the whole valley drains into the low ground. Use `/tmp`-style headless runs of `createWorld` + `stepStorm` to retune.
+- Untouched results: Meadow 2 of 6, Basin 0 of 8. A 16-cell mound wins the Meadow (6 of 6 in a headless test).
+- One star unlocks the next level (Next level button on the score screen); progress and best stars are saved in localStorage under `higherground.progress`. The Restart button restarts the level (a new random site in Free build).
+
 ## Next
 
-M3c: three short era-1 levels from level data (hand-made sites and villager placements), then M3 is done. Also open: rain erosion of loose dirt.
+Law playtests M3 (all three levels). Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 
 ## What this session changed
 

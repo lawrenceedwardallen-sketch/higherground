@@ -4,6 +4,7 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | Story levels are data (`levels.js`): a smooth ground profile, ponds, villager groups, rain rate (can be fractional) and length. Era 1: The Meadow (6 villagers, light rain), Two Hollows (two groups of 4 split by a hill), The Basin (8 in a bowl with unclimbable walls). One star unlocks the next level; then Free build (random sites, heavy rain). Progress and best stars are saved in the browser. Story levels use fixed seeds, so every attempt is identical. | Law: run M3c. |
 | 2026-12-15 | Submerged clay leaks: water pressing on clay seeps through into air on the other side, slower for thicker clay (chance / thickness²). A thin dome floods within seconds; a thick one buys time. Clay is the weakest building material; future materials (brick, stone) will be stronger and won't leak. | Law: clay domes beat floods too easily; stronger materials should matter. |
 | 2026-12-15 | The simulation runs on real time (180 steps a second, villagers and storm 60), so timers are real seconds; up to 6 catch-up steps a frame on slow phones. | Law: a 30-second storm took a minute on his phone. |
 | 2026-12-15 | Deep ground is stronger: natural ground's reach is 5 at the surface plus 1 for every 2 cells below the original surface, up to 60. Caves and tunnels dug deep hold; near the surface, wide roofs still cave in. | Law: digging deep underground shouldn't bring everything down. |

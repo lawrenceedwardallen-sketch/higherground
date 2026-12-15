@@ -45,6 +45,7 @@
     #top h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.05; }
     #top p { margin: 4px 0 0; font-size: 13px; font-weight: 500; opacity: .95; }
     #top #build { font-size: 11px; opacity: .7; }
+    #top #level { font-size: 15px; font-weight: 800; }
     #inv { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 106px); display: flex; gap: 8px; }
     .slot { position: relative; flex: 1 1 0; height: 52px; padding: 6px 8px 10px; display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 6px; border: 2px solid rgba(255,246,228,.4); border-radius: 14px; background: rgba(33,23,14,.6); color: var(--ink); font-size: 13px; text-align: left; touch-action: manipulation; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
     .slot i { width: 14px; height: 14px; border-radius: 4px; }
@@ -162,7 +163,7 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15za</p></div>
+    <div><h1>Higher Ground</h1><p id="level"></p><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15zc</p></div>
     <div id="stormBox"><button id="storm">Bring the storm</button><p id="stormTimer" hidden></p></div>
   </div>
   <div id="inv" role="group" aria-label="What you're carrying. Tap one to pour it.">
@@ -182,13 +183,13 @@
   </div>
   <button class="edge" id="goLeft" aria-label="Scroll left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="edge" id="goRight" aria-label="Scroll right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
-  <button id="reset">New site</button>
+  <button id="reset">Restart</button>
   <div id="hint" class="shadow">Build your villagers some high ground,<br>then Bring the storm.<br>Dig scoops dirt, clay or water; pick one to Pour.</div>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="debug" hidden></div>
-  <div id="win"><div><p id="wstars"></p><h2 id="wtitle"></h2><p id="wtxt"></p><button id="again">Try again</button><button class="alt" id="keep">Keep building</button></div></div>
+  <div id="win"><div><p id="wstars"></p><h2 id="wtitle"></h2><p id="wtxt"></p><button id="next" hidden>Next level</button><button class="alt" id="again">Try again</button><button class="alt" id="keep">Keep building</button></div></div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15za", "./src/audio.js": "./src/audio.js?v=2026-12-15za", "./src/camera.js": "./src/camera.js?v=2026-12-15za", "./src/input.js": "./src/input.js?v=2026-12-15za", "./src/platform.js": "./src/platform.js?v=2026-12-15za", "./src/render.js": "./src/render.js?v=2026-12-15za", "./src/sim.js": "./src/sim.js?v=2026-12-15za", "./src/ui.js": "./src/ui.js?v=2026-12-15za", "./src/villagers.js": "./src/villagers.js?v=2026-12-15za", "./src/storm.js": "./src/storm.js?v=2026-12-15za"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-15za"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15zc", "./src/audio.js": "./src/audio.js?v=2026-12-15zc", "./src/camera.js": "./src/camera.js?v=2026-12-15zc", "./src/input.js": "./src/input.js?v=2026-12-15zc", "./src/platform.js": "./src/platform.js?v=2026-12-15zc", "./src/render.js": "./src/render.js?v=2026-12-15zc", "./src/sim.js": "./src/sim.js?v=2026-12-15zc", "./src/ui.js": "./src/ui.js?v=2026-12-15zc", "./src/villagers.js": "./src/villagers.js?v=2026-12-15zc", "./src/storm.js": "./src/storm.js?v=2026-12-15zc", "./src/levels.js": "./src/levels.js?v=2026-12-15zc"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-15zc"></script>
 </body>
 </html>

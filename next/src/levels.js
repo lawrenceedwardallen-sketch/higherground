@@ -1,0 +1,75 @@
+// Story levels for era 1. Each level is data: a ground profile, ponds,
+// where the villagers start, and how hard it rains.
+//
+// ground: points [x, height]: x from 0 to 1 across the world, height in
+// cells above the base line. The ground is a smooth curve through them.
+// villagers: groups [x, count, spread] with x and spread as fractions.
+// rain: drops per tick across the whole world; seconds: storm length.
+// Rain can be fractional. Measured with nothing built, the flood over the
+// villagers ends about 9 cells deep in The Meadow, 21 in Two Hollows (over
+// the 16-cell middle hill), and 30 in The Basin (walls are 34, so the
+// plateau stays dry). The whole valley drains into the low ground, so small
+// rate changes make big flood changes.
+
+export const LEVELS = [
+  {
+    name: 'The Meadow',
+    hint: 'The meadow floods first. Raise a mound and the villagers will climb it.',
+    ground: [[0, 10], [0.18, 8], [0.4, 0], [0.62, 0], [0.82, 12], [1, 16]],
+    ponds: [{ at: 0.2, width: 40, depth: 10 }],
+    villagers: [[0.5, 6, 0.06]],
+    rain: 2.5,
+    seconds: 25,
+  },
+  {
+    name: 'Two Hollows',
+    hint: 'Two families, two hollows, one hill between them.',
+    ground: [[0, 22], [0.16, 18], [0.3, 0], [0.4, 0], [0.5, 16], [0.6, 0], [0.7, 0], [0.86, 20], [1, 24]],
+    ponds: [{ at: 0.92, width: 36, depth: 10 }],
+    villagers: [[0.35, 4, 0.03], [0.65, 4, 0.03]],
+    rain: 4,
+    seconds: 30,
+  },
+  {
+    name: 'The Basin',
+    hint: 'The basin walls are too steep to climb. Give them a way out, or a way up.',
+    ground: [[0, 34], [0.29, 34], [0.31, 0], [0.69, 0], [0.71, 34], [1, 34]],
+    ponds: [{ at: 0.12, width: 44, depth: 12 }],
+    villagers: [[0.5, 8, 0.1]],
+    rain: 4.5,
+    seconds: 30,
+  },
+];
+
+// Free build after the story: a random site, heavy rain.
+export const FREE_BUILD = { name: 'Free build', hint: null, ground: null, ponds: null, villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
+
+// Smooth (smoothstep) curve through the level's ground points.
+export function groundProfile(points) {
+  return (x) => {
+    if (x <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i += 1) {
+      const [x1, h1] = points[i];
+      const [x0, h0] = points[i - 1];
+      if (x <= x1) {
+        const t = (x - x0) / Math.max(1e-6, x1 - x0);
+        const s = t * t * (3 - 2 * t);
+        return h0 + (h1 - h0) * s;
+      }
+    }
+    return points[points.length - 1][1];
+  };
+}
+
+// Saved progress: which levels are unlocked and the best stars on each.
+const KEY = 'higherground.progress';
+export function loadProgress() {
+  try {
+    const p = JSON.parse(localStorage.getItem(KEY));
+    if (p && Array.isArray(p.stars)) return p;
+  } catch { /* no storage, or nothing saved */ }
+  return { level: 0, stars: [] };
+}
+export function saveProgress(p) {
+  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage may be unavailable */ }
+}

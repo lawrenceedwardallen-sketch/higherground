@@ -12,8 +12,8 @@ export const MAX_WAIT_SECONDS = 14;   // wait this long at most for swimmers
 const DROPS_PER_TICK = 12;            // across the whole world
 const DROP_SPEED = 2.2;               // cells per tick
 
-export function createStorm() {
-  return { phase: 'build', ticks: 0, after: 0, drops: [], wet: new Set(), result: null };
+export function createStorm(rate = DROPS_PER_TICK, seconds = STORM_SECONDS) {
+  return { phase: 'build', ticks: 0, after: 0, drops: [], wet: new Set(), result: null, rate, seconds };
 }
 
 export function startStorm(world, storm) {
@@ -47,10 +47,12 @@ export function stepStorm(world, storm, rng = Math.random) {
   for (const v of world.villagers) if (v.swim > 0) storm.wet.add(v);
 
   if (storm.phase === 'rain') {
-    for (let i = 0; i < DROPS_PER_TICK; i += 1) {
+    // Fractional rates: the remainder is a chance of one more drop.
+    const drops = Math.floor(storm.rate) + (rng() < storm.rate % 1 ? 1 : 0);
+    for (let i = 0; i < drops; i += 1) {
       storm.drops.push({ x: 1 + rng() * (world.width - 2), y: -rng() * 20 });
     }
-    if (storm.ticks >= STORM_SECONDS * 60) {
+    if (storm.ticks >= storm.seconds * 60) {
       storm.phase = 'settle';
       world.storm = false;
     }
@@ -90,5 +92,5 @@ export function score(world, storm) {
 
 export function secondsLeft(storm) {
   if (storm.phase !== 'rain') return 0;
-  return Math.max(0, Math.ceil(STORM_SECONDS - storm.ticks / 60));
+  return Math.max(0, Math.ceil(storm.seconds - storm.ticks / 60));
 }

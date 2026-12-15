@@ -45,7 +45,7 @@ Done when:
 - [x] Tool switching stays one tap. Toolbar: Dig and Pour, plus an inventory row (dirt, clay, water) to choose what to pour.
 - [x] Tests for each reaction.
 
-## M3: Villagers and the first real level (in progress)
+## M3: Villagers and the first real level (awaiting playtest)
 
 Delivered in two playtests: **M3a** walking villagers, **M3b** the storm, level flow and scoring.
 
@@ -60,7 +60,7 @@ Done when:
 - [x] Stars: one for the minimum number sheltered, two for everyone, three for everyone plus the level's bonus condition. (M3b: one star for half, two for all, three for all and nobody got wet.)
 - [x] Lost villagers puff away as small floating angels (quick, comic, no bodies). Causes so far: long falls, tiring out in water, trapped under stone.
 - [ ] A ghost villager can preview the escape route before the storm.
-- [ ] Three short era-1 levels built from simple level data files.
+- [x] Three short era-1 levels built from simple level data files. (`next/src/levels.js`: The Meadow, Two Hollows, The Basin; then Free build.)
 
 ## M4: Fire, adobe and brick (not started)
 

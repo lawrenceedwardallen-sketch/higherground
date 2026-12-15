@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LOOSE, WATER, invCount } from './sim.js';
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water' };
 
-export function createUI({ onReset, onRetry, onStorm, onToolChange }) {
+export function createUI({ onReset, onRetry, onNext, onStorm, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const pourLabel = element('pourLabel');
@@ -117,6 +117,7 @@ export function createUI({ onReset, onRetry, onStorm, onToolChange }) {
   for (const slot of slots) slot.button.addEventListener('click', () => setMaterial(slot.material));
   element('reset').addEventListener('click', onReset);
   element('again').addEventListener('click', () => { winElement.style.display = 'none'; onRetry(); });
+  element('next').addEventListener('click', () => { winElement.style.display = 'none'; onNext(); });
   element('keep').addEventListener('click', () => { winElement.style.display = 'none'; });
   stormButton.addEventListener('click', () => { hint.style.opacity = '0'; onStorm(); });
   window.addEventListener('keydown', (event) => {
@@ -145,7 +146,15 @@ export function createUI({ onReset, onRetry, onStorm, onToolChange }) {
     update,
     showToast,
     hideHint() { hint.style.opacity = '0'; },
-    showResult(r) {
+    setLevel(title, hintText) {
+      element('level').textContent = title;
+      if (hintText) { hint.textContent = hintText; hint.style.opacity = '1'; }
+      shownPhase = '';
+    },
+    showResult(r, nextLabel) {
+      const nextButton = element('next');
+      nextButton.hidden = !nextLabel;
+      if (nextLabel) nextButton.textContent = nextLabel;
       const stars = '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars);
       element('wstars').textContent = stars;
       element('wtitle').textContent = r.stars === 3 ? 'Not a drop on them'

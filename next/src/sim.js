@@ -96,7 +96,10 @@ function touchCell(world, x, y) {
   wakeAround(world, x, y);
 }
 
-export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond = true } = {}) {
+// terrain (optional): a function from x (0..1 across the world) to ground
+// height in cells above the base line, for hand-made levels. ponds
+// (optional): [{ at, width, depth }] with at as a fraction of the width.
+export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond = true, terrain = null, ponds = null } = {}) {
   const chunkColumns = Math.ceil(width / CHUNK_SIZE);
   const chunkRows = Math.ceil(height / CHUNK_SIZE);
   const world = {
@@ -128,8 +131,9 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     goalY: 0,
   };
   world.goalY = world.surfaceY - Math.max(20, Math.min(44, Math.round(height * 0.13)));
-  seedTerrain(world);
-  if (pond) seedPond(world);
+  seedTerrain(world, terrain);
+  if (ponds) for (const p of ponds) seedPond(world, p);
+  else if (pond) seedPond(world);
   wakeAround(world, Math.floor(width / 2), world.surfaceY);
   return world;
 }
@@ -137,10 +141,10 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
 // A pond in a bowl lined with sealed earth. The ground around it is levelled so the
 // water sits flush with the rim and can't spill out, and the stone lining
 // stops the pond soaking into the earth around it.
-function seedPond(world) {
-  const left = Math.max(6, Math.floor(world.width * 0.4));
-  const right = Math.min(world.width - 6, left + 60);
-  const level = world.surfaceY;
+function seedPond(world, { at = 0.4, width = 60, depth = 14 } = {}) {
+  const left = Math.max(6, Math.floor(world.width * at - width / 2));
+  const right = Math.min(world.width - 6, left + width);
+  const level = world.groundTop[Math.floor((left + right) / 2)];
   const centre = (left + right) / 2;
   const radius = (right - left) / 2;
   for (let x = left - 6; x < right + 6; x += 1) {
@@ -157,8 +161,8 @@ function seedPond(world) {
     }
     if (x < left || x >= right) continue;
     const t = (x + 0.5 - centre) / radius;
-    const depth = Math.max(2, Math.round(14 * Math.sqrt(Math.max(0, 1 - t * t))));
-    for (let y = level; y < level + depth; y += 1) {
+    const bowl = Math.max(2, Math.round(depth * Math.sqrt(Math.max(0, 1 - t * t))));
+    for (let y = level; y < level + bowl; y += 1) {
       const index = y * world.width + x;
       world.cells[index] = WATER;
       world.shade[index] = 90 + Math.floor(random(world) * 100);
@@ -166,7 +170,7 @@ function seedPond(world) {
   }
   // Line the bowl: every earth cell touching the water becomes sealed earth.
   for (let x = left - 1; x <= right; x += 1) {
-    for (let y = level; y < level + 16; y += 1) {
+    for (let y = level; y < level + depth + 2; y += 1) {
       const index = y * world.width + x;
       if (world.cells[index] !== WATER) continue;
       for (const near of [index - 1, index + 1, index + world.width]) {
@@ -179,17 +183,19 @@ function seedPond(world) {
   }
 }
 
-function seedTerrain(world) {
+function seedTerrain(world, terrain) {
   const phase = () => random(world) * Math.PI * 2;
   const groundPhases = [phase(), phase(), phase()];
   const stonePhases = [phase(), phase()];
   for (let x = 0; x < world.width; x += 1) {
-    const surface = Math.round(
-      world.surfaceY
-      + Math.sin(x * 0.03 + groundPhases[0]) * 5
-      + Math.sin(x * 0.071 + groundPhases[1]) * 2.5
-      + Math.sin(x * 0.17 + groundPhases[2]),
-    );
+    const surface = terrain
+      ? Math.round(world.surfaceY - terrain(x / (world.width - 1)) + Math.sin(x * 0.17 + groundPhases[2]) * 0.8)
+      : Math.round(
+        world.surfaceY
+        + Math.sin(x * 0.03 + groundPhases[0]) * 5
+        + Math.sin(x * 0.071 + groundPhases[1]) * 2.5
+        + Math.sin(x * 0.17 + groundPhases[2]),
+      );
     const stone = Math.round(
       world.stoneY
       + Math.sin(x * 0.05 + stonePhases[0]) * 4

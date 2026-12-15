@@ -76,6 +76,25 @@ export function createVillager(world, x, rng = Math.random) {
   };
 }
 
+// Place villagers in groups: [[x, count, spread], ...] with x and spread as
+// fractions of the world's width. Each lands on dry ground.
+export function spawnGroups(world, groups, rng = Math.random) {
+  const list = [];
+  for (const [at, count, spread] of groups) {
+    let placed = 0;
+    for (let tries = 0; placed < count && tries < 400; tries += 1) {
+      const x = Math.round((at + (rng() - 0.5) * 2 * spread) * world.width);
+      const v = createVillager(world, Math.max(2, Math.min(world.width - 3, x)), rng);
+      if (cell(world, v.x, v.y + 1) === WATER || !bodyClear(world, v.x, v.y)) continue;
+      list.push(v);
+      placed += 1;
+    }
+  }
+  world.angels = [];
+  world.lost = 0;
+  return list;
+}
+
 // Place villagers on dry ground near where the camera starts.
 export function spawnVillagers(world, count, rng = Math.random) {
   const list = [];
