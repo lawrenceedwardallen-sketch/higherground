@@ -1,249 +1,171 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Higher Ground prototype</title>
-<meta name="claude:search" content="A touch-screen falling-dirt sandbox prototype. Drag with a finger to dig earth into a bucket, switch to Pour, and drag to build a mound that settles and slides grain by grain. A pixel landscape at golden hour with grass, packed earth and stone. Similar to falling-sand games like The Powder Toy.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:dark;--ink:#fbf3e4;--earth:#c4894a;--deep:#21170e}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:#9dc0dc;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:Rubik,system-ui,sans-serif;color:var(--ink)}
-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
-.shadow{text-shadow:0 1px 3px rgba(40,25,10,.55)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#9dc0dc">
+  <title>Higher Ground</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #fbf3e4;
+      --earth: #c4894a;
+      --deep: #21170e;
+      font-family: Rubik, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #9dc0dc;
+      color: var(--ink);
+      font-family: Rubik, system-ui, sans-serif;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    canvas { position: fixed; inset: 0; display: block; width: 100vw; height: 100vh; touch-action: none; }
+    button { font-family: inherit; }
+    .shadow { text-shadow: 0 1px 3px rgba(40,25,10,.55); }
+    #top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: calc(env(safe-area-inset-top) + 12px) 16px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+    }
+    #top h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.05; }
+    #top p { margin: 4px 0 0; font-size: 13px; font-weight: 500; opacity: .95; }
+    #bk { width: 154px; text-align: right; font-size: 12px; font-weight: 700; }
+    #bar { height: 12px; margin-top: 5px; overflow: hidden; border: 1.5px solid rgba(255,246,228,.6); border-radius: 6px; background: rgba(33,23,14,.45); }
+    #fill { width: 0; height: 100%; background: linear-gradient(90deg,#8a5a2b,#d9a05e); }
+    #tools { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 16px); left: 16px; display: flex; gap: 10px; }
+    .tool {
+      display: flex;
+      width: 78px;
+      height: 78px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 2px solid rgba(255,246,228,.55);
+      border-radius: 22px;
+      background: rgba(33,23,14,.55);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      touch-action: manipulation;
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+    }
+    .tool svg { width: 30px; height: 30px; }
+    .tool.on { border-color: #fff6e4; background: var(--earth); color: var(--deep); }
+    .tool:focus-visible, #reset:focus-visible, #win button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    #reset {
+      position: fixed;
+      right: 16px;
+      bottom: calc(env(safe-area-inset-bottom) + 16px);
+      height: 44px;
+      padding: 0 16px;
+      border: 1.5px solid rgba(255,246,228,.55);
+      border-radius: 22px;
+      background: rgba(33,23,14,.5);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      touch-action: manipulation;
+    }
+    #toast {
+      position: fixed;
+      top: 26%;
+      left: 50%;
+      max-width: 80vw;
+      padding: 10px 16px;
+      transform: translate(-50%,-50%);
+      border-radius: 14px;
+      background: rgba(33,23,14,.85);
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s;
+    }
+    #hint {
+      position: fixed;
+      top: 44%;
+      left: 50%;
+      width: 86vw;
+      transform: translateX(-50%);
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      pointer-events: none;
+      transition: opacity .6s;
+    }
+    #debug {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 78px);
+      left: 12px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: rgba(33,23,14,.75);
+      font: 12px ui-monospace, monospace;
+      pointer-events: none;
+    }
+    #win {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(33,23,14,.45);
+    }
+    #win div { max-width: 340px; padding: 24px; border: 2px solid var(--earth); border-radius: 22px; background: #2a1d11; text-align: center; }
+    #win h2 { margin: 0 0 8px; font-size: 30px; line-height: 1.05; }
+    #win p { margin: 0 0 18px; font-size: 15px; opacity: .9; }
+    #win button { height: 46px; margin: 4px; padding: 0 18px; border: 0; border-radius: 23px; background: var(--earth); color: var(--deep); font-size: 15px; font-weight: 700; }
+    #win button.alt { border: 1.5px solid rgba(255,246,228,.5); background: transparent; color: var(--ink); }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-
-<style>
-#top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
-#top h1{margin:0;font-size:20px;font-weight:800;line-height:1.05}
-#top p{margin:4px 0 0;font-size:13px;font-weight:500;opacity:.95}
-#bk{width:132px;text-align:right;font-size:13px;font-weight:700}
-#bar{height:12px;border-radius:6px;background:rgba(33,23,14,.45);overflow:hidden;margin-top:5px;border:1.5px solid rgba(255,246,228,.6)}
-#fill{height:100%;width:0;background:linear-gradient(90deg,#8a5a2b,#d9a05e)}
-</style>
-<div id="top" class="shadow">
-  <div><h1>Higher Ground</h1><p id="goal">Build a mound up to the flag</p></div>
-  <div id="bk">Bucket <span id="bn">0</span>/<span id="bc"></span><div id="bar"><div id="fill"></div></div></div>
-</div>
-
-<style>
-#tools{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 16px);left:16px;display:flex;gap:10px}
-.tool{width:78px;height:78px;border-radius:22px;border:2px solid rgba(255,246,228,.55);background:rgba(33,23,14,.55);color:var(--ink);font:700 14px Rubik,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none}
-.tool svg{width:30px;height:30px}
-.tool.on{background:var(--earth);color:var(--deep);border-color:#fff6e4}
-.tool:focus-visible,#reset:focus-visible,#win button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#reset{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 16px);right:16px;height:44px;padding:0 16px;border-radius:22px;border:1.5px solid rgba(255,246,228,.55);background:rgba(33,23,14,.5);color:var(--ink);font:700 13px Rubik,system-ui,sans-serif}
-#toast{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);background:rgba(33,23,14,.85);padding:10px 16px;border-radius:14px;font-size:15px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:80vw}
-#hint{position:fixed;left:50%;top:44%;transform:translateX(-50%);font-size:16px;font-weight:700;text-align:center;pointer-events:none;transition:opacity .6s;width:86vw}
-#win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(33,23,14,.45);padding:24px}
-#win div{background:#2a1d11;border:2px solid var(--earth);border-radius:22px;padding:24px;max-width:340px;text-align:center}
-#win h2{margin:0 0 8px;font-size:30px;line-height:1.05}
-#win p{margin:0 0 18px;font-size:15px;opacity:.9}
-#win button{height:46px;padding:0 18px;margin:4px;border-radius:23px;border:0;font:700 15px Rubik,system-ui,sans-serif;background:var(--earth);color:var(--deep)}
-#win button.alt{background:transparent;color:var(--ink);border:1.5px solid rgba(255,246,228,.5)}
-</style>
-<div id="tools">
-  <button class="tool on" id="tDig" aria-label="Dig tool">
-    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h6M10 4v14"/><path d="M5 18h10l-1 6a4 4 0 0 1-8 0z" fill="currentColor"/><path d="M20 22c2-3 5-3 8-2M19 27c3-2 6-2 9-1"/></svg>Dig</button>
-  <button class="tool" id="tPour" aria-label="Pour tool">
-    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l10-4 4 10-10 4z" fill="currentColor"/><circle cx="20" cy="19" r="1.6" fill="currentColor"/><circle cx="23" cy="24" r="1.6" fill="currentColor"/><path d="M14 28h16"/><path d="M18 28l4-4 4 4" fill="currentColor"/></svg>Pour</button>
-</div>
-<button id="reset">New site</button>
-<div id="hint" class="shadow">Drag to dig.<br>Then tap Pour and drag to build.</div>
-<div id="toast"></div>
-<div id="win"><div><h2>Mound complete</h2><p id="wtxt"></p><button id="keep">Keep building</button><button class="alt" id="again">New site</button></div></div>
-
-<script>
-{
-const EMPTY=0,LOOSE=1,PACKED=2,GRASS=3,STONE=4;
-const CAP=1200, STEPS=3, CAVE=0.0004;
-const PAL=[null,[156,108,64,20],[110,75,45,14],[96,142,66,16],[132,129,124,18]];
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-const $=id=>document.getElementById(id);
-let W,H,grid,shade,off,octx,img,skyRows,goalY,fc=0;
-let bucket=0,moved=0,tool='dig',won=false,stable=0,started=false;
-let view={s:1,oy:0},dpr=1;
-const ptr={down:false,over:false,x:0,y:0,touch:false};
-const parts=[];
-$('bc').textContent=CAP;
-
-function waves(n){const a=[];for(let k=0;k<n;k++)a.push({p:Math.random()*6.283});return a}
-function gen(){
-  W=innerWidth<600?150:220;
-  H=Math.max(90,Math.round(W*innerHeight/innerWidth));
-  grid=new Uint8Array(W*H);shade=new Uint8Array(W*H);
-  off=document.createElement('canvas');off.width=W;off.height=H;octx=off.getContext('2d');img=octx.createImageData(W,H);
-  const g=waves(3),st=waves(2),base=Math.round(H*.62),sb=Math.round(H*.86);
-  for(let x=0;x<W;x++){
-    const s=Math.round(base+Math.sin(x*.03+g[0].p)*5+Math.sin(x*.071+g[1].p)*2.5+Math.sin(x*.17+g[2].p));
-    const k=Math.round(sb+Math.sin(x*.05+st[0].p)*4+Math.sin(x*.13+st[1].p)*2);
-    for(let y=s;y<H;y++){const i=y*W+x;grid[i]=y>=k?STONE:(y<s+2?GRASS:PACKED);shade[i]=Math.random()*255}
-  }
-  goalY=base-Math.max(20,Math.min(44,Math.round(H*.13)));
-  skyRows=[];
-  for(let y=0;y<H;y++){const t=Math.min(1,y/(base));skyRows.push([157+t*88|0,192+t*33|0,220-t*36|0])}
-  bucket=0;moved=0;won=false;stable=0;parts.length=0;
-  $('win').style.display='none';layout();
-}
-function layout(){
-  dpr=Math.min(2,devicePixelRatio||1);
-  cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
-  view.s=innerWidth/W;view.oy=innerHeight-H*view.s;
-}
-addEventListener('resize',layout);
-
-function mv(a,b){grid[b]=grid[a];shade[b]=shade[a];grid[a]=EMPTY}
-function step(){
-  fc++;
-  for(let y=H-2;y>=0;y--){
-    const ltr=((y+fc)&1)===0,row=y*W;
-    for(let k=0;k<W;k++){
-      const x=ltr?k:W-1-k,i=row+x,t=grid[i];
-      if(t===LOOSE){
-        const b=i+W;
-        if(grid[b]===EMPTY){mv(i,b);continue}
-        const d=Math.random()<.5?-1:1;
-        if(x+d>=0&&x+d<W&&grid[b+d]===EMPTY&&grid[i+d]===EMPTY){mv(i,b+d);continue}
-        if(x-d>=0&&x-d<W&&grid[b-d]===EMPTY&&grid[i-d]===EMPTY)mv(i,b-d);
-      }else if((t===PACKED||t===GRASS)&&grid[i+W]===EMPTY&&Math.random()<CAVE){grid[i]=LOOSE}
-    }
-  }
-}
-
-let lastToast='',toastT=0,toastTimer;
-function toast(m){const n=performance.now();if(m===lastToast&&n-toastT<1800)return;lastToast=m;toastT=n;const e=$('toast');e.textContent=m;e.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.style.opacity=0,1300)}
-
-function cell(){return[Math.round(ptr.x/view.s),Math.round((ptr.y-view.oy)/view.s)]}
-let lastVib=0;
-function act(){
-  const[cx,cy]=cell();let n=0;
-  if(tool==='dig'){
-    if(bucket>=CAP){toast('Bucket full. Tap Pour.');return 0}
-    const R=4.5;let stone=false;
-    for(let dy=-5;dy<=5&&n<16;dy++)for(let dx=-5;dx<=5&&n<16;dx++){
-      if(dx*dx+dy*dy>R*R)continue;const x=cx+dx,y=cy+dy;if(x<0||x>=W||y<0||y>=H)continue;
-      const i=y*W+x,t=grid[i];
-      if(t===STONE){stone=true;continue}
-      if(t===LOOSE||t===PACKED||t===GRASS){
-        const c=PAL[t];grid[i]=EMPTY;bucket++;moved++;n++;
-        if(Math.random()<.4)parts.push({x:x*view.s,y:view.oy+y*view.s,vx:(Math.random()-.5)*3,vy:-2-Math.random()*3,l:28,c:`rgb(${c[0]},${c[1]},${c[2]})`});
-        if(bucket>=CAP)break;
-      }
-    }
-    if(stone&&!n)toast('Solid stone. You’ll need a pickaxe.');
-    if(n){const t=performance.now();if(t-lastVib>90&&navigator.vibrate){try{navigator.vibrate(6)}catch(e){}lastVib=t}}
-  }else{
-    if(bucket<=0){toast('Bucket empty. Tap Dig.');return 0}
-    for(let k=0;k<14&&bucket>0;k++){
-      const x=cx+Math.round(Math.random()*4-2),y=cy+Math.round(Math.random()*2-1);
-      if(x<0||x>=W||y<0||y>=H)continue;const i=y*W+x;
-      if(grid[i]===EMPTY){grid[i]=LOOSE;shade[i]=Math.random()*255;bucket--;n++}
-    }
-  }
-  return n;
-}
-
-function checkWin(){
-  if(won)return;let c=0;const r=goalY*W;
-  for(let x=0;x<W;x++)if(grid[r+x]===LOOSE&&grid[r+x+W]!==EMPTY)c++;
-  stable=c>=2?stable+1:0;
-  if(stable>60){won=true;$('wtxt').textContent=`You moved ${moved.toLocaleString()} grains of dirt by hand. Next would come clay and the pickaxe (not built yet).`;$('win').style.display='flex'}
-}
-
-// sound
-let ac,digG,pourG,digF;
-function audio(){
-  if(ac){if(ac.state==='suspended')ac.resume();return}
-  try{
-    ac=new(window.AudioContext||window.webkitAudioContext)();
-    const len=ac.sampleRate*2,b1=ac.createBuffer(1,len,ac.sampleRate),b2=ac.createBuffer(1,len,ac.sampleRate);
-    const d1=b1.getChannelData(0),d2=b2.getChannelData(0);let last=0;
-    for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d1[i]=last*3.5;d2[i]=Math.random()<.025?w:w*.12}
-    const src=(b)=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.start();return s};
-    pourG=ac.createGain();pourG.gain.value=0;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;
-    src(b1).connect(lp);lp.connect(pourG);pourG.connect(ac.destination);
-    digG=ac.createGain();digG.gain.value=0;digF=ac.createBiquadFilter();digF.type='bandpass';digF.frequency.value=500;digF.Q.value=.8;
-    src(b2).connect(digF);digF.connect(digG);digG.connect(ac.destination);
-  }catch(e){ac=null}
-}
-function sound(n){
-  if(!ac||!digG)return;const t=ac.currentTime;
-  digG.gain.setTargetAtTime(tool==='dig'&&n?.9:0,t,.04);
-  pourG.gain.setTargetAtTime(tool==='pour'&&n?.45:0,t,.06);
-  if(n&&tool==='dig')digF.frequency.setTargetAtTime(300+Math.random()*500,t,.02);
-}
-
-function render(){
-  const d=img.data;
-  for(let y=0;y<H;y++){
-    const sk=skyRows[y],dk=1.12-.38*(y/H);
-    for(let x=0;x<W;x++){
-      const i=y*W+x,o=i*4,t=grid[i];
-      if(t===EMPTY){d[o]=sk[0];d[o+1]=sk[1];d[o+2]=sk[2]}
-      else{const c=PAL[t],v=(shade[i]/255-.5)*2*c[3];d[o]=(c[0]+v)*dk;d[o+1]=(c[1]+v)*dk;d[o+2]=(c[2]+v)*dk}
-      d[o+3]=255;
-    }
-  }
-  octx.putImageData(img,0,0);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.fillStyle='rgb(157,192,220)';ctx.fillRect(0,0,innerWidth,innerHeight);
-  ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(off,0,view.oy,W*view.s,H*view.s);
-  // goal
-  const gy=view.oy+goalY*view.s,fx=innerWidth-34;
-  ctx.setLineDash([6,6]);ctx.strokeStyle='rgba(255,250,240,.75)';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(innerWidth,gy);ctx.stroke();ctx.setLineDash([]);
-  ctx.strokeStyle='#fbf3e4';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(fx,gy);ctx.lineTo(fx,gy-34);ctx.stroke();
-  ctx.fillStyle=won?'#f2c14e':'#d94f30';ctx.beginPath();ctx.moveTo(fx,gy-34);ctx.lineTo(fx+22,gy-27);ctx.lineTo(fx,gy-20);ctx.fill();
-  // particles
-  for(let k=parts.length-1;k>=0;k--){const p=parts[k];p.x+=p.vx;p.y+=p.vy;p.vy+=.28;p.l--;
-    if(p.l<=0){parts.splice(k,1);continue}ctx.globalAlpha=p.l/28;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,view.s*1.2,view.s*1.2)}
-  ctx.globalAlpha=1;
-  // cursor
-  if(ptr.down||(ptr.over&&!ptr.touch)){
-    const r=(tool==='dig'?4.5:2.5)*view.s;
-    ctx.lineWidth=2;ctx.strokeStyle=tool==='dig'?'rgba(255,246,228,.95)':'rgba(217,160,94,1)';
-    ctx.beginPath();ctx.arc(ptr.x,ptr.y,r+3,0,6.283);ctx.stroke();
-    if(ptr.touch&&ptr.down){ctx.strokeStyle='rgba(255,246,228,.35)';ctx.beginPath();ctx.moveTo(ptr.x,ptr.y+r+5);ctx.lineTo(ptr.x,ptr.y+56);ctx.stroke()}
-  }
-}
-
-let shownB=-1;
-function ui(){if(bucket!==shownB){shownB=bucket;$('bn').textContent=bucket;$('fill').style.width=(bucket/CAP*100)+'%'}}
-
-function frame(){
-  let n=0;if(ptr.down)n=act();
-  sound(n);
-  if(n&&!started){started=true;$('hint').style.opacity=0}
-  for(let k=0;k<STEPS;k++)step();
-  checkWin();render();ui();
-  requestAnimationFrame(frame);
-}
-
-function pos(e){ptr.touch=e.pointerType==='touch';ptr.x=e.clientX;ptr.y=e.clientY-(ptr.touch?60:0)}
-cv.addEventListener('pointerdown',e=>{audio();ptr.down=true;pos(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{ptr.over=true;pos(e)});
-['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>{ptr.down=false}));
-cv.addEventListener('pointerleave',()=>{ptr.over=false});
-document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-function setTool(t){tool=t;$('tDig').classList.toggle('on',t==='dig');$('tPour').classList.toggle('on',t==='pour');audio()}
-$('tDig').addEventListener('pointerdown',e=>{e.preventDefault();setTool('dig')});
-$('tPour').addEventListener('pointerdown',e=>{e.preventDefault();setTool('pour')});
-$('tDig').addEventListener('click',()=>setTool('dig'));
-$('tPour').addEventListener('click',()=>setTool('pour'));
-addEventListener('keydown',e=>{if(e.key==='1'||e.key==='d')setTool('dig');if(e.key==='2'||e.key==='p')setTool('pour')});
-$('reset').addEventListener('click',gen);
-$('again').addEventListener('click',gen);
-$('keep').addEventListener('click',()=>{$('win').style.display='none'});
-
-gen();requestAnimationFrame(frame);
-}
-</script>
+  <canvas id="c" aria-label="Higher Ground terrain"></canvas>
+  <div id="top" class="shadow">
+    <div><h1>Higher Ground</h1><p id="goal">Build a mound up to the flag</p></div>
+    <div id="bk">Dirt <span id="bn">0</span>/<span id="bc"></span> · Water <span id="wn">0</span>/<span id="wc"></span><div id="bar"><div id="fill"></div></div></div>
+  </div>
+  <div id="tools">
+    <button class="tool on" id="tDig" aria-label="Dig tool">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h6M10 4v14"/><path d="M5 18h10l-1 6a4 4 0 0 1-8 0z" fill="currentColor"/><path d="M20 22c2-3 5-3 8-2M19 27c3-2 6-2 9-1"/></svg>
+      Dig
+    </button>
+    <button class="tool" id="tPour" aria-label="Pour tool">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l10-4 4 10-10 4z" fill="currentColor"/><circle cx="20" cy="19" r="1.6" fill="currentColor"/><circle cx="23" cy="24" r="1.6" fill="currentColor"/><path d="M14 28h16"/><path d="M18 28l4-4 4 4" fill="currentColor"/></svg>
+      Pour
+    </button>
+    <button class="tool" id="tWater" aria-label="Water bucket tool">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h22l-2 16H7z"/><path d="M9 11a7 7 0 0 1 14 0"/><path d="M16 15c-3 4-4 5-4 7a4 4 0 0 0 8 0c0-2-1-3-4-7z" fill="currentColor"/></svg>
+      Water
+    </button>
+  </div>
+  <button id="reset">New site</button>
+  <div id="hint" class="shadow">Drag to dig.<br>Then tap Pour and drag to build.</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="debug" hidden></div>
+  <div id="win"><div><h2>Mound complete</h2><p id="wtxt"></p><button id="keep">Keep building</button><button class="alt" id="again">New site</button></div></div>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
