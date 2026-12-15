@@ -7,7 +7,7 @@ Update this file at the end of every session. The next session may be a differen
 - **Date:** 2026-12-14
 - **Agent:** Codex
 - **Milestone:** M2, Water and clay — in progress; touch aim offset restored
-- **Branch:** `codex/m1-world-camera` (M2 work not yet committed)
+- **Branch:** `codex/m1-world-camera` (updated in draft PR #1; phone preview mirrored on GitHub Pages)
 
 ## State of the game
 
