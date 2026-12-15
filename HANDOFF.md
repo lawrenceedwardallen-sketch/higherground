@@ -31,9 +31,21 @@ Update this file at the end of every session. The next session may be a differen
 - Untouched results: Meadow 2 of 6, Basin 0 of 8. A 16-cell mound wins the Meadow (6 of 6 in a headless test).
 - One star unlocks the next level (Next level button on the score screen); progress and best stars are saved in localStorage under `higherground.progress`. The Restart button restarts the level (a new random site in Free build).
 
+## Also built this session: the full era 1 run (awaiting playtest)
+
+Each era now runs height tutorial → survival levels → raid (see `docs/design-modes.md`, "How each era is built"). Era 1:
+
+1. **First Mound** (height): build a mound to the flag; held for a second wins 3 stars. No storm button.
+2. **The Meadow**, 3. **Two Hollows**, 4. **The Basin** (survival, as before).
+5. **The Wolves** (raid, `next/src/raid.js`): 6 wolves, one every 4 s, from dens 18% in from each edge (inside the ponds, so the ponds don't block them). Wolves climb 2-cell steps, jump down at most 6, never enter water, chase the nearest villager, carry one off on contact (an angel) and go home; after 12 s without a way in they give up. Villagers huddle during raids. Stars: half safe, all safe, all safe and no wolf ever within 15 cells. Untouched: 0 of 6.
+
+Then Free build. The **Skip level ›** button under the level name is a dev tool, always on; it cycles through all levels and wraps.
+
+World state that levels set (villagers, wolves, flags, storm/raid flags) is reset in `createWorld`, because the game reuses the world object between levels.
+
 ## Next
 
-Law playtests M3 (all three levels). Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
+Law playtests era 1 end to end. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 
 ## What this session changed
 

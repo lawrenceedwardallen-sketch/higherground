@@ -429,6 +429,56 @@ function drawRain(renderer, world, camera, left, top, storm) {
   ctx.stroke();
 }
 
+// Wolves: grey, low and quick, with a bushy tail; legs trot while moving.
+function drawWolves(renderer, world, camera, left, top) {
+  if (!world.wolves || !world.wolves.length) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  for (const w of world.wolves) {
+    const x = (w.fx + 0.5 - left) * s;
+    const y = (w.y + 1 - top) * s;
+    if (x < -30 || x > renderer.width + 30 || y < -30 || y > renderer.height + 30) continue;
+    const trot = Math.sin(w.phase * 0.5);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(w.dir, 1);
+    ctx.strokeStyle = '#4b4f57';
+    ctx.lineWidth = Math.max(1.2, s * 0.32);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [lx, sw] of [[-0.9, trot], [-0.5, -trot], [0.6, -trot], [1.0, trot]]) {
+      ctx.moveTo(lx * s, -s * 1.1);
+      ctx.lineTo(lx * s + sw * s * 0.3, 0);
+    }
+    ctx.stroke();
+    ctx.fillStyle = w.state === 'hunt' ? '#7d828c' : '#9aa0a8';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 1.5, s * 1.45, s * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Tail.
+    ctx.beginPath();
+    ctx.ellipse(-s * 1.6, -s * 1.85, s * 0.7, s * 0.28, -0.6 + trot * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    // Head, snout and ears.
+    ctx.beginPath();
+    ctx.ellipse(s * 1.5, -s * 2.0, s * 0.62, s * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(s * 1.9, -s * 2.15);
+    ctx.lineTo(s * 2.55, -s * 1.85);
+    ctx.lineTo(s * 1.95, -s * 1.65);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(s * 1.2, -s * 2.35); ctx.lineTo(s * 1.35, -s * 3.0); ctx.lineTo(s * 1.6, -s * 2.45);
+    ctx.fill();
+    ctx.fillStyle = w.state === 'hunt' ? '#f2c14e' : '#1b130d';
+    ctx.beginPath();
+    ctx.arc(s * 1.75, -s * 2.1, Math.max(0.8, s * 0.12), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawGoal(renderer, world, camera, left, top) {
   const ctx = renderer.context;
   const y = (world.goalY - top) * camera.scale;
@@ -487,8 +537,10 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm) {
   );
   drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
   drawRain(renderer, world, camera, left, top, storm);
+  if (world.showGoal) drawGoal(renderer, world, camera, left, top);
   drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);
   drawAngels(renderer, world, camera, left, top);
+  drawWolves(renderer, world, camera, left, top);
 
   if (!pointer) return;
   if (pointer.down || (pointer.over && !pointer.touch)) {

@@ -123,6 +123,14 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     // The original ground surface in each column; deeper ground is stronger.
     groundTop: new Int16Array(width),
     moved: 0,
+    // Level state, reset with every new world (the game reuses the object).
+    villagers: [],
+    wolves: [],
+    angels: [],
+    lost: 0,
+    storm: false,
+    raid: false,
+    showGoal: false,
     won: false,
     stableGoalSteps: 0,
     surfaceY: Math.round(height * 0.62),

@@ -4,6 +4,8 @@ import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pour, stepWorld, WATER } from './sim.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
+import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
+import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
 import { FREE_BUILD, LEVELS, groundProfile, loadProgress, saveProgress } from './levels.js';
@@ -25,11 +27,21 @@ function buildWorld(level, seed) {
     ponds: level.ponds,
   });
   w.villagers = spawnGroups(w, level.villagers, seededRandom(seed));
+  w.wolves = [];
+  if (level.type === 'height') {
+    const gx = Math.round(level.goal.at * (w.width - 1));
+    w.goalX = gx;
+    w.goalY = w.groundTop[gx] - level.goal.height;
+    w.showGoal = true;
+  }
   return w;
 }
 
 let world = buildWorld(levelAt(levelIndex), siteSeed);
 const storm = createStorm(levelAt(levelIndex).rain, levelAt(levelIndex).seconds);
+const raid = createRaid();
+let heightHeld = 0;
+let heightDone = false;
 // The canvas's real on-screen size. Never use 100vh or innerHeight for this:
 // on phones the address bar makes them differ from what's shown, which
 // stretched the picture and put the cursor in the wrong place.
@@ -54,7 +66,7 @@ let simStep = 0;
 resizeRenderer(renderer, width, height);
 
 // With ?debug in the URL, expose state for browser tests and inspection.
-if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm };
+if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm, get raid() { return raid; } };
 
 // Start the current level: the same site again ('Try again'), or a fresh
 // one. Story levels always use the same seed, so a retry is identical.
@@ -64,9 +76,26 @@ function resetWorld(sameSite = false) {
   if (level.ground) siteSeed = 1000 + levelIndex;
   Object.assign(world, buildWorld(level, siteSeed));
   Object.assign(storm, createStorm(level.rain, level.seconds));
+  Object.assign(raid, createRaid(level.wolves || 0, level.every || 4, level.den || 0.02));
+  heightHeld = 0;
+  heightDone = false;
   Object.assign(camera, createCamera(world, width, height));
   focusOnVillagers();
-  ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint);
+  ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint, level.type || 'survival');
+}
+
+// Dev tool (for now): jump to the next level, wrapping round to the start.
+function skipLevel() {
+  levelIndex = levelIndex >= LEVELS.length ? 0 : levelIndex + 1;
+  resetWorld(false);
+}
+
+// Which challenge is running, for the UI: its phase and seconds or wolves left.
+function challengeStatus() {
+  const type = levelAt(levelIndex).type || 'survival';
+  if (type === 'raid') return { type, phase: raid.phase, left: wolvesLeft(raid) + world.wolves.length };
+  if (type === 'height') return { type, phase: heightDone ? 'done' : 'build', left: 0 };
+  return { type, phase: storm.phase, left: secondsLeft(storm) };
 }
 
 function focusOnVillagers() {
@@ -84,6 +113,15 @@ function nextLevel() {
   resetWorld(false);
 }
 
+// Height levels: built ground (dirt or clay) held at the flag line for a second.
+function checkHeight() {
+  if (!world.showGoal || heightDone) return null;
+  heightHeld = goalReached(world) ? heightHeld + 1 : 0;
+  if (heightHeld < 60) return null;
+  heightDone = true;
+  return { stars: 3, height: true };
+}
+
 function recordResult(result) {
   if (levelIndex < LEVELS.length) {
     progress.stars[levelIndex] = Math.max(progress.stars[levelIndex] || 0, result.stars);
@@ -97,7 +135,12 @@ const ui = createUI({
   onReset: () => resetWorld(false),
   onRetry: () => resetWorld(true),
   onNext: nextLevel,
-  onStorm: () => { audio.unlock(); startStorm(world, storm); },
+  onSkip: skipLevel,
+  onStorm: () => {
+    audio.unlock();
+    if ((levelAt(levelIndex).type || 'survival') === 'raid') startRaid(world, raid);
+    else startStorm(world, storm);
+  },
   onToolChange: audio.unlock,
 });
 
@@ -173,12 +216,13 @@ function frame(now) {
     simStep += 1;
     if (simStep % 3 === 0) {
       if (stepVillagers(world)) audio.chime();
-      const result = stepStorm(world, storm);
+      const result = stepStorm(world, storm) || stepRaid(world, raid) || checkHeight();
       if (result) recordResult(result);
     }
   }
   renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm);
-  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), storm.phase, secondsLeft(storm));
+  const status = challengeStatus();
+  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), status.phase, status.left, status.type);
   requestAnimationFrame(frame);
 }
 

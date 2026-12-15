@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LOOSE, WATER, invCount } from './sim.js';
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water' };
 
-export function createUI({ onReset, onRetry, onNext, onStorm, onToolChange }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const pourLabel = element('pourLabel');
@@ -83,16 +83,27 @@ export function createUI({ onReset, onRetry, onNext, onStorm, onToolChange }) {
   let shownPhase = '';
   let shownLeft = -1;
 
-  function update(world, fps, awakeChunks, phase = 'build', left = 0) {
-    if (phase !== shownPhase || left !== shownLeft) {
+  let shownType = '';
+  function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival') {
+    if (phase !== shownPhase || left !== shownLeft || type !== shownType) {
       shownPhase = phase;
       shownLeft = left;
-      stormButton.hidden = phase !== 'build';
+      shownType = type;
+      stormButton.hidden = phase !== 'build' || type === 'height';
+      stormButton.textContent = type === 'raid' ? 'Let them come' : 'Bring the storm';
       stormTimer.hidden = phase === 'build';
-      if (phase === 'rain') stormTimer.textContent = 'Storm · ' + left + 's';
-      else if (phase === 'settle') stormTimer.textContent = 'The rain has stopped…';
-      else if (phase === 'done') stormTimer.textContent = 'Storm over';
-      goal.textContent = phase === 'build' ? 'Keep your villagers safe from the storm' : 'Get them to high ground!';
+      if (type === 'raid') {
+        stormTimer.textContent = phase === 'done' ? 'The wolves are gone' : 'Wolves · ' + left + ' to go';
+        goal.textContent = phase === 'build' ? 'Keep the wolves away from the village' : 'Hold them off!';
+      } else if (type === 'height') {
+        stormTimer.textContent = 'You reached the flag';
+        goal.textContent = 'Build a mound up to the flag';
+      } else {
+        if (phase === 'rain') stormTimer.textContent = 'Storm · ' + left + 's';
+        else if (phase === 'settle') stormTimer.textContent = 'The rain has stopped…';
+        else if (phase === 'done') stormTimer.textContent = 'Storm over';
+        goal.textContent = phase === 'build' ? 'Keep your villagers safe from the storm' : 'Get them to high ground!';
+      }
     }
     for (const slot of slots) {
       const n = invCount(world, slot.material);
@@ -120,6 +131,8 @@ export function createUI({ onReset, onRetry, onNext, onStorm, onToolChange }) {
   element('next').addEventListener('click', () => { winElement.style.display = 'none'; onNext(); });
   element('keep').addEventListener('click', () => { winElement.style.display = 'none'; });
   stormButton.addEventListener('click', () => { hint.style.opacity = '0'; onStorm(); });
+  // Dev tool for now: always available. Later: replay or skip beaten levels.
+  element('skip').addEventListener('click', () => { winElement.style.display = 'none'; onSkip(); });
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     if (key === 'd') setTool('dig');
@@ -146,7 +159,7 @@ export function createUI({ onReset, onRetry, onNext, onStorm, onToolChange }) {
     update,
     showToast,
     hideHint() { hint.style.opacity = '0'; },
-    setLevel(title, hintText) {
+    setLevel(title, hintText, type) {
       element('level').textContent = title;
       if (hintText) { hint.textContent = hintText; hint.style.opacity = '1'; }
       shownPhase = '';
@@ -157,12 +170,22 @@ export function createUI({ onReset, onRetry, onNext, onStorm, onToolChange }) {
       if (nextLabel) nextButton.textContent = nextLabel;
       const stars = '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars);
       element('wstars').textContent = stars;
-      element('wtitle').textContent = r.stars === 3 ? 'Not a drop on them'
-        : r.stars === 2 ? 'Everyone made it'
-          : r.stars === 1 ? 'Most made it' : 'The storm took them';
-      winText.textContent = r.saved + ' of ' + r.total + ' villagers sheltered'
-        + (r.lost ? ' · ' + r.lost + (r.lost === 1 ? ' angel' : ' angels') : '')
-        + (r.stars === 2 ? '. Keep everyone dry for the third star.' : '.');
+      const angels = r.lost ? ' · ' + r.lost + (r.lost === 1 ? ' angel' : ' angels') : '';
+      if (r.height) {
+        element('wtitle').textContent = 'Mound complete';
+        winText.textContent = 'You built it up to the flag by hand.';
+      } else if (r.raid) {
+        element('wtitle').textContent = r.stars === 3 ? 'They never got close'
+          : r.stars === 2 ? 'Everyone made it' : r.stars === 1 ? 'Most made it' : 'The wolves won';
+        winText.textContent = r.saved + ' of ' + r.total + ' villagers safe' + angels
+          + (r.stars === 2 ? '. Keep every wolf well away for the third star.' : '.');
+      } else {
+        element('wtitle').textContent = r.stars === 3 ? 'Not a drop on them'
+          : r.stars === 2 ? 'Everyone made it'
+            : r.stars === 1 ? 'Most made it' : 'The storm took them';
+        winText.textContent = r.saved + ' of ' + r.total + ' villagers sheltered' + angels
+          + (r.stars === 2 ? '. Keep everyone dry for the third star.' : '.');
+      }
       winElement.style.display = 'flex';
     },
 

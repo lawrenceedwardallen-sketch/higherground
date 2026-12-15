@@ -21,6 +21,30 @@ Every level runs the same loop:
 3. **Score.** Stars for how many villagers made it: one for the minimum, two for everyone, three for everyone plus one bonus condition.
 4. **Rebuild and retry,** or move on.
 
+## How each era is built
+
+Every era introduces one new material and runs through three kinds of challenge, in this order:
+
+1. **Height (tutorial).** Introduces the era's material with a building goal and no villagers at risk: reach a mark, hold a shape, survive a test. Low pressure; it's about learning how the material behaves.
+2. **Survival (the core).** Villagers plus a disaster, using the new material under pressure. Usually three per era, each with its own twist.
+3. **Raid (the boss).** The era finale: defend the village with everything learned so far.
+
+That's about five levels an era (1 height + 3 survival + 1 raid), around 35 across seven eras. Eras 1–2, the free chapter, come to about 10 levels.
+
+Example height tutorials:
+
+| Era | Material | Height tutorial |
+| --- | --- | --- |
+| 1 | Dirt | Build a mound up to the flag (piling and slopes) |
+| 2 | Clay | Build a ledge out over a gap (reach and overhangs) |
+| 3 | Adobe | Shape clay, let it dry, survive a light rain (drying and its weakness) |
+| 4 | Fired brick | Fire a wall and hold back a flood (committing with fire) |
+
+Ideas to fold in:
+
+- **Forecast line:** in survival levels, a dashed line shows how high the water will reach, so building height stays a skill everywhere.
+- **Swappable third star:** stars one and two come from the level's main goal; the third is a level-specific bonus (everyone dry, build above the line, use under 500 dirt, no clay, keep the pond full).
+
 ## Villagers and scoring
 
 Villagers give every level its purpose. The score is how many make it through the disaster.

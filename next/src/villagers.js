@@ -176,6 +176,7 @@ function lose(world, v, cause) {
 
 function stepVillager(world, v, rng) {
   v.phase += 1;
+  if (v.caught) { lose(world, v, 'wolf'); return; }
 
   // Buried by poured dirt or clay: dig out.
   if (bodyHasSolid(world, v.x, v.y)) {
@@ -229,6 +230,9 @@ function stepVillager(world, v, rng) {
       if (dir) { v.dir = dir; v.fx = v.x; v.pause = 0; } else { v.pause = 30; }
     }
   }
+
+  // During a raid, villagers huddle where they are.
+  if (world.raid && v.state === 'walk') return;
 
   if (v.pause > 0) {
     v.pause -= 1;

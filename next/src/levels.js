@@ -1,5 +1,10 @@
-// Story levels for era 1. Each level is data: a ground profile, ponds,
-// where the villagers start, and how hard it rains.
+// Story levels. Each era runs: a height tutorial, survival levels, a raid.
+// Each level is data: a type, a ground profile, ponds, where the villagers
+// start, and its challenge (a flag height, a storm, or wolves).
+//
+// height: goal { at, height }: reach a flag `height` cells above the ground at
+// `at`. raid: `wolves` arrive one every `every` seconds from alternating
+// sides, starting from dens `den` of the way in from each edge.
 //
 // ground: points [x, height]: x from 0 to 1 across the world, height in
 // cells above the base line. The ground is a smooth curve through them.
@@ -13,6 +18,18 @@
 
 export const LEVELS = [
   {
+    type: 'height',
+    era: 1,
+    name: 'First Mound',
+    hint: 'Dig up dirt, then pour it into a mound. Reach the flag.',
+    ground: [[0, 6], [0.3, 4], [0.5, 2], [0.7, 4], [1, 8]],
+    ponds: [{ at: 0.2, width: 36, depth: 9 }],
+    villagers: [[0.62, 3, 0.03]],
+    goal: { at: 0.5, height: 18 },
+  },
+  {
+    type: 'survival',
+    era: 1,
     name: 'The Meadow',
     hint: 'The meadow floods first. Raise a mound and the villagers will climb it.',
     ground: [[0, 10], [0.18, 8], [0.4, 0], [0.62, 0], [0.82, 12], [1, 16]],
@@ -22,6 +39,8 @@ export const LEVELS = [
     seconds: 25,
   },
   {
+    type: 'survival',
+    era: 1,
     name: 'Two Hollows',
     hint: 'Two families, two hollows, one hill between them.',
     ground: [[0, 22], [0.16, 18], [0.3, 0], [0.4, 0], [0.5, 16], [0.6, 0], [0.7, 0], [0.86, 20], [1, 24]],
@@ -31,6 +50,8 @@ export const LEVELS = [
     seconds: 30,
   },
   {
+    type: 'survival',
+    era: 1,
     name: 'The Basin',
     hint: 'The basin walls are too steep to climb. Give them a way out, or a way up.',
     ground: [[0, 34], [0.29, 34], [0.31, 0], [0.69, 0], [0.71, 34], [1, 34]],
@@ -39,10 +60,22 @@ export const LEVELS = [
     rain: 4.5,
     seconds: 30,
   },
+  {
+    type: 'raid',
+    era: 1,
+    name: 'The Wolves',
+    hint: "Wolves come from both sides. They can't swim, can't climb more than a step, and won't leap into a deep pit.",
+    ground: [[0, 10], [0.25, 6], [0.42, 8], [0.5, 9], [0.58, 8], [0.75, 6], [1, 10]],
+    ponds: [{ at: 0.07, width: 30, depth: 10 }, { at: 0.93, width: 30, depth: 10 }],
+    villagers: [[0.5, 6, 0.025]],
+    wolves: 6,
+    every: 4,
+    den: 0.18,
+  },
 ];
 
 // Free build after the story: a random site, heavy rain.
-export const FREE_BUILD = { name: 'Free build', hint: null, ground: null, ponds: null, villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
+export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: null, ground: null, ponds: null, villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
 
 // Smooth (smoothstep) curve through the level's ground points.
 export function groundProfile(points) {
