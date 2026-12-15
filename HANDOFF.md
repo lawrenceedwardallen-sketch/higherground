@@ -66,9 +66,15 @@ World state that levels set (villagers, wolves, flags, storm/raid flags) is rese
 - Villagers can't dig out through stone, cut stone or brick.
 - Test fix: `fire.test.mjs` used floating stone cells as walls, which now fall; they stand on the floor now.
 
+## Also built this session: fire hurts, walls stop it
+
+- `nearFire` and `fireAhead` in `sim.js`. Villagers touched by fire become angels (cause 'fire'); wolves touched by fire vanish in a smoke puff (`world.puffs`, drawn by `drawPuffs`). Villagers turn back from fire 3 cells ahead, wolves 2.
+- Grass only catches if it touches open air (`exposed`); fire itself doesn't count as air, so fire can't creep under a wall's edge. Any wall on the grass stops a wildfire.
+- Tests in `tests/fire.test.mjs`.
+
 ## Next
 
-Law playtests M7 in Free build (and era 1 and M4). Open questions: should fire hurt villagers? Should wildfire be this fast? Should earthquakes also shake loose dirt piles flatter? Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
+Law playtests M7 in Free build (and era 1 and M4). Open questions: should earthquakes also shake loose dirt piles flatter? Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
 
 Older note: Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 

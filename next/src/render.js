@@ -472,6 +472,24 @@ function drawRain(renderer, world, camera, left, top, storm) {
 }
 
 // Wolves: grey, low and quick, with a bushy tail; legs trot while moving.
+// Grey smoke rising where a wolf burned.
+function drawPuffs(renderer, world, camera, left, top) {
+  if (!world.puffs || !world.puffs.length) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  for (const p of world.puffs) {
+    const k = p.t / 90;
+    ctx.fillStyle = 'rgba(90,88,86,' + (0.55 * (1 - k)).toFixed(3) + ')';
+    for (let i = 0; i < 3; i += 1) {
+      const x = (p.x + 0.5 + (i - 1) * 1.2 - left) * s;
+      const y = (p.y - 1.5 - k * 10 - i * 0.8 - top) * s;
+      ctx.beginPath();
+      ctx.arc(x, y, s * (1 + k * 2.2 + i * 0.3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawWolves(renderer, world, camera, left, top) {
   if (!world.wolves || !world.wolves.length) return;
   const ctx = renderer.context;
@@ -624,6 +642,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
   drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);
   drawAngels(renderer, world, camera, left, top);
   drawWolves(renderer, world, camera, left, top);
+  drawPuffs(renderer, world, camera, left, top);
 
   if (!pointer) return;
   if (pointer.down || (pointer.over && !pointer.touch)) {

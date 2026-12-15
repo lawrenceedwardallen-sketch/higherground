@@ -182,6 +182,8 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     villagers: [],
     wolves: [],
     angels: [],
+    // Smoke puffs where a wolf burned.
+    puffs: [],
     lost: 0,
     storm: false,
     raid: false,
@@ -762,6 +764,41 @@ const FIRE_SPREAD = 0.06;         // chance a step to light each grass neighbour
 const FIRE_BAKE = 2;              // heat a fire gives each neighbour per step
 const STEAM_LIFE = 70;
 
+// Grass burns only where it's open to the air. Grass buried under anything
+// you've built doesn't, so a wall (of any material) stops a wildfire.
+function exposed(world, index) {
+  const x = index % world.width;
+  const open = (i) => {
+    const t = world.cells[i];
+    return t === EMPTY || t === STEAM;
+  };
+  if (index >= world.width && open(index - world.width)) return true;
+  if (x > 0 && open(index - 1)) return true;
+  if (x + 1 < world.width && open(index + 1)) return true;
+  return false;
+}
+
+// Is there fire touching a creature standing at (x, y) with a body this
+// tall? Used to burn villagers and wolves caught by a wildfire.
+export function nearFire(world, x, y, height) {
+  for (let dy = -height; dy <= 1; dy += 1) {
+    const yy = y + dy;
+    if (yy < 0 || yy >= world.height) continue;
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const xx = x + dx;
+      if (xx < 0 || xx >= world.width) continue;
+      if (world.cells[yy * world.width + xx] === FIRE) return true;
+    }
+  }
+  return false;
+}
+
+// Fire this many cells ahead turns a creature back.
+export function fireAhead(world, x, y, dir, height, reach = 3) {
+  for (let k = 1; k <= reach; k += 1) if (nearFire(world, x + dir * k, y, height)) return true;
+  return false;
+}
+
 function neighbours8(world, x, y) {
   const list = [];
   for (let dy = -1; dy <= 1; dy += 1) {
@@ -793,7 +830,7 @@ export function heatCell(world, index, amount) {
   const x = index % world.width;
   const y = Math.floor(index / world.width);
   markCellDirty(world, x, y);
-  if (material === GRASS && h >= IGNITE_HEAT) { turnInto(world, index, FIRE); world.heat[index] = FIRE_LIFE; return true; }
+  if (material === GRASS && h >= IGNITE_HEAT && exposed(world, index)) { turnInto(world, index, FIRE); world.heat[index] = FIRE_LIFE; return true; }
   if ((material === CLAY || material === ADOBE) && h >= BRICK_HEAT) { turnInto(world, index, BRICK); return true; }
   if (material === BRICK && h >= OVERFIRE_HEAT) { turnInto(world, index, CRACKED); return true; }
   return false;
@@ -823,7 +860,7 @@ function stepFire(world, x, y, index, chunkIndex, changedChunks) {
   }
   for (const n of around) {
     const t = world.cells[n];
-    if (t === GRASS && random(world) < FIRE_SPREAD) heatCell(world, n, IGNITE_HEAT);
+    if (t === GRASS && random(world) < FIRE_SPREAD && exposed(world, n)) heatCell(world, n, IGNITE_HEAT);
     else if (t === CLAY || t === ADOBE || t === BRICK) heatCell(world, n, FIRE_BAKE);
   }
   if (world.heat[index] > 0) world.heat[index] -= 1;

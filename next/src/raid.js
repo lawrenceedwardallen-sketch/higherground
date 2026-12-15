@@ -6,7 +6,7 @@
 // all stop them. A wolf that reaches a villager carries one off (an angel)
 // and runs home; a wolf that can't find a way in gives up after a while and
 // slinks off. The raid ends when every wolf has come and gone.
-import { EMPTY, WATER, isSolid } from './sim.js';
+import { EMPTY, WATER, fireAhead, isSolid, nearFire } from './sim.js';
 
 export const WOLF_BODY = 3;
 export const WOLF_STEP = 2;
@@ -62,6 +62,13 @@ function stepWolf(world, raid, w) {
   const under = cell(world, w.x, w.y + 1);
   if (under === EMPTY) { w.y += 1; w.fallen += 1; return; }
   if (under === WATER || cell(world, w.x, w.y) === WATER) { w.gone = 'swept'; return; }
+  // Caught by fire: gone in a puff of smoke.
+  if (nearFire(world, w.x, w.y, WOLF_BODY)) {
+    w.gone = 'burned';
+    raid.turnedAway += 1;
+    if (world.puffs) world.puffs.push({ x: w.fx, y: w.y, t: 0 });
+    return;
+  }
   w.fallen = 0;
 
   if (w.state === 'hunt') {
@@ -93,6 +100,8 @@ function stepWolf(world, raid, w) {
   if (nx === w.x) return;
   if (nx < 0 || nx >= world.width) { w.gone = w.state; return; }
   if (cell(world, nx, w.y) === WATER || cell(world, nx, w.y + 1) === WATER) { turn(w); return; }
+  // Wolves won't walk into fire: a burning line turns them back.
+  if (fireAhead(world, w.x, w.y, w.dir, WOLF_BODY, 2)) { turn(w); return; }
   if (clear(world, nx, w.y)) {
     if (!solidAt(world, nx, w.y + 1)) {
       let drop = 1;

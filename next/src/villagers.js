@@ -6,7 +6,7 @@
 // Villagers can be lost three ways, each shown as a cute angel floating up:
 // a long fall, swimming until they tire out, or being trapped under
 // something they can't dig through (stone).
-import { EMPTY, LOOSE, STONE, WATER, isHard, isSolid, setCell } from './sim.js';
+import { EMPTY, LOOSE, STONE, WATER, fireAhead, isHard, isSolid, nearFire, setCell } from './sim.js';
 
 export const BODY = 4;
 export const MAX_STEP = 2;
@@ -177,6 +177,7 @@ function lose(world, v, cause) {
 function stepVillager(world, v, rng) {
   v.phase += 1;
   if (v.caught) { lose(world, v, 'wolf'); return; }
+  if (nearFire(world, v.x, v.y, BODY)) { lose(world, v, 'fire'); return; }
 
   // Buried by poured dirt or clay: dig out.
   if (bodyHasSolid(world, v.x, v.y)) {
@@ -248,8 +249,9 @@ function stepVillager(world, v, rng) {
   const nx = Math.round(v.fx);
   if (nx === v.x) return;
 
-  // On land, villagers are wary of water and turn back at its edge.
-  if (v.state === 'walk' && (cell(world, nx, v.y) === WATER || cell(world, nx, v.y + 1) === WATER)) {
+  // On land, villagers are wary of water and fire and turn back from them.
+  if (v.state === 'walk' && (cell(world, nx, v.y) === WATER || cell(world, nx, v.y + 1) === WATER
+    || fireAhead(world, v.x, v.y, v.dir, BODY))) {
     turn(v);
     return;
   }
@@ -291,6 +293,10 @@ export function stepVillagers(world, rng = Math.random) {
   }
   if (lostNow) world.villagers = world.villagers.filter((v) => !v.dead);
   for (const a of world.angels) a.t += 1;
+  if (world.puffs) {
+    for (const p of world.puffs) p.t += 1;
+    world.puffs = world.puffs.filter((p) => p.t < 90);
+  }
   world.angels = world.angels.filter((a) => a.t < ANGEL_LIFE);
   return lostNow;
 }
