@@ -95,14 +95,16 @@ Done when:
 - [ ] Parallax background layers.
 - [ ] Still 60 fps.
 
-## M7: Stone and structural stability (not started)
+## M7: Stone and structural stability (awaiting playtest)
+
+Built 2026-12-15 in `next/`. Tests: `tests/stone.test.mjs`. Stone-era levels are not built yet; try it in Free build.
 
 Done when:
 
-- [ ] Pickaxe; stone and limestone can be cut.
-- [ ] Stability rule: each solid cell's support weakens with distance from the ground through its material; strength differs by material; unsupported or overloaded regions break off.
-- [ ] Pieces that break off fall as solid chunks, then crumble or settle.
-- [ ] Earthquake event.
+- [x] Pickaxe; stone can be cut (limestone comes with M9). Cut stone is laid as blocks.
+- [x] Stability rule: each solid cell's support weakens with distance from the ground through its material; strength differs by material; unsupported regions break off. (Built on the existing reach rule; "overloaded" by weight is not modelled.)
+- [x] Pieces that break off fall as solid pieces, then shatter partly into rubble on a long fall, or settle.
+- [x] Earthquake event (Free build button for now).
 
 ## M8: Sandbox mode (not started)
 

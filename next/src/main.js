@@ -2,7 +2,8 @@ import { createCamera, defaultWorldSize, panBy, resizeCamera, screenToWorld } fr
 import { createAudio } from './audio.js';
 import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
-import { countAwakeChunks, createWorld, dig, invCount, pour, stepWorld, torch, WATER } from './sim.js';
+import { countAwakeChunks, createWorld, dig, invCount, pick, pour, stepWorld, torch, BLOCK_H, BLOCK_W, STONE, WATER } from './sim.js';
+import { createQuake, startQuake, stepQuake } from './quake.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
@@ -25,6 +26,7 @@ function buildWorld(level, seed) {
     seed,
     terrain: level.ground ? groundProfile(level.ground) : null,
     ponds: level.ponds,
+    rocks: level.rocks,
   });
   w.villagers = spawnGroups(w, level.villagers, seededRandom(seed));
   w.wolves = [];
@@ -40,6 +42,8 @@ function buildWorld(level, seed) {
 let world = buildWorld(levelAt(levelIndex), siteSeed);
 const storm = createStorm(levelAt(levelIndex).rain, levelAt(levelIndex).seconds);
 const raid = createRaid();
+const quake = createQuake();
+let pickFrame = 0;
 let heightHeld = 0;
 let heightDone = false;
 // The canvas's real on-screen size. Never use 100vh or innerHeight for this:
@@ -66,7 +70,7 @@ let simStep = 0;
 resizeRenderer(renderer, width, height);
 
 // With ?debug in the URL, expose state for browser tests and inspection.
-if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm, get raid() { return raid; } };
+if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm, quake, get raid() { return raid; } };
 
 // Start the current level: the same site again ('Try again'), or a fresh
 // one. Story levels always use the same seed, so a retry is identical.
@@ -77,6 +81,7 @@ function resetWorld(sameSite = false) {
   Object.assign(world, buildWorld(level, siteSeed));
   Object.assign(storm, createStorm(level.rain, level.seconds));
   Object.assign(raid, createRaid(level.wolves || 0, level.every || 4, level.den || 0.02));
+  Object.assign(quake, createQuake());
   heightHeld = 0;
   heightDone = false;
   Object.assign(camera, createCamera(world, width, height));
@@ -141,6 +146,10 @@ const ui = createUI({
     if ((levelAt(levelIndex).type || 'survival') === 'raid') startRaid(world, raid);
     else startStorm(world, storm);
   },
+  onQuake: () => {
+    audio.unlock();
+    startQuake(world, quake);
+  },
   onToolChange: audio.unlock,
 });
 
@@ -185,13 +194,25 @@ function applyTool() {
     }
   } else if (tool === 'torch') {
     count = torch(world, position.x, position.y);
+  } else if (tool === 'pick') {
+    // The pickaxe is slow: one cell every other frame.
+    pickFrame += 1;
+    if (pickFrame % 2 === 0) {
+      const result = pick(world, position.x, position.y);
+      count = result.count;
+      if (count) audio.clink();
+      else if (result.full) ui.showToast('Can’t carry any more of that.');
+      else if (result.soft) ui.showToast('The pickaxe is for stone and brick. Dig soft ground.');
+    }
   } else {
     const material = ui.getMaterial();
     count = pour(world, position.x, position.y, material);
-    if (!count && invCount(world, material) === 0) ui.showToast('No ' + ui.name(material) + ' left. Dig some up.');
+    if (!count && material === STONE && invCount(world, STONE) < BLOCK_W * BLOCK_H) ui.showToast('A block takes ' + BLOCK_W * BLOCK_H + ' stone. Cut some with the pickaxe.');
+    else if (!count && invCount(world, material) === 0) ui.showToast('No ' + ui.name(material) + ' left. Dig some up.');
   }
   if (count) ui.hideHint();
   if (tool === 'torch') { audio.play('torch', count); return; }
+  if (tool === 'pick') { audio.play('pick', 0); return; }
   audio.play(tool === 'pour' && ui.getMaterial() === WATER ? 'water' : tool, count);
 }
 
@@ -218,14 +239,19 @@ function frame(now) {
     stepWorld(world);
     simStep += 1;
     if (simStep % 3 === 0) {
+      stepQuake(world, quake);
       if (stepVillagers(world)) audio.chime();
       const result = stepStorm(world, storm) || stepRaid(world, raid) || checkHeight();
       if (result) recordResult(result);
     }
   }
-  renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm);
+  audio.rumble(world.quake);
+  renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm, ui.getMaterial());
   const status = challengeStatus();
-  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), status.phase, status.left, status.type);
+  // Earthquakes are on demand in Free build for now; stone-era levels will
+  // bring their own.
+  const quakeReady = levelIndex >= LEVELS.length && status.phase === 'build' && quake.phase === 'idle';
+  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), status.phase, status.left, status.type, quakeReady);
   requestAnimationFrame(frame);
 }
 

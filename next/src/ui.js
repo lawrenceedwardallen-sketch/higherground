@@ -1,12 +1,13 @@
-import { CAPACITY, CLAY, LOOSE, WATER, invCount } from './sim.js';
+import { CAPACITY, CLAY, LOOSE, STONE, WATER, invCount } from './sim.js';
 
 const element = (id) => document.getElementById(id);
-const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water' };
+const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChange }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
+  const pickButton = element('tPick');
   const pourLabel = element('pourLabel');
   const slots = Array.from(document.querySelectorAll('#inv .slot')).map((button) => ({
     button,
@@ -57,6 +58,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
     digButton.classList.toggle('on', tool === 'dig');
     pourButton.classList.toggle('on', tool === 'pour');
     torchButton.classList.toggle('on', tool === 'torch');
+    pickButton.classList.toggle('on', tool === 'pick');
     onToolChange();
   }
 
@@ -81,12 +83,15 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
 
   const stormButton = element('storm');
   const stormTimer = element('stormTimer');
+  const quakeButton = element('quake');
+  let shownQuake = null;
   const goal = element('goal');
   let shownPhase = '';
   let shownLeft = -1;
 
   let shownType = '';
-  function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival') {
+  function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival', quakeReady = false) {
+    if (quakeReady !== shownQuake) { shownQuake = quakeReady; quakeButton.hidden = !quakeReady; }
     if (phase !== shownPhase || left !== shownLeft || type !== shownType) {
       shownPhase = phase;
       shownLeft = left;
@@ -128,6 +133,8 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
   digButton.addEventListener('click', () => setTool('dig'));
   pourButton.addEventListener('click', () => setTool('pour'));
   torchButton.addEventListener('click', () => setTool('torch'));
+  pickButton.addEventListener('click', () => setTool('pick'));
+  quakeButton.addEventListener('click', () => { hint.style.opacity = '0'; onQuake(); });
   for (const slot of slots) slot.button.addEventListener('click', () => setMaterial(slot.material));
   element('reset').addEventListener('click', onReset);
   element('again').addEventListener('click', () => { winElement.style.display = 'none'; onRetry(); });
@@ -141,6 +148,8 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
     if (key === 'd') setTool('dig');
     if (key === 'p') setTool('pour');
     if (key === 't') setTool('torch');
+    if (key === 'k') setTool('pick');
+    if (key === '4') setMaterial(STONE);
     if (key === '1') setMaterial(LOOSE);
     if (key === '2') setMaterial(CLAY);
     if (key === '3') setMaterial(WATER);
@@ -165,7 +174,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onToolChan
     hideHint() { hint.style.opacity = '0'; },
     setLevel(title, hintText, type) {
       element('level').textContent = title;
-      if (hintText) { hint.textContent = hintText; hint.style.opacity = '1'; }
+      if (hintText) { hint.textContent = hintText; hint.style.opacity = '1'; } else hint.style.opacity = '0';
       shownPhase = '';
     },
     showResult(r, nextLabel) {

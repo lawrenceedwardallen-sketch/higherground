@@ -17,6 +17,9 @@ export const CRACKED = 12;  // overfired brick: weak and leaky
 export const FIRE = 13;     // burning grass; brief
 export const ASH = 14;      // what fire leaves; falls like loose dirt
 export const STEAM = 15;    // water boiled by fire or the torch; rises and fades
+// Stone era (M7).
+export const BLOCK = 16;    // cut stone laid as blocks: the strongest reach
+export const RUBBLE = 17;   // broken stone; falls like loose dirt, shovels up as stone
 export const CHUNK_SIZE = 32;
 // How much of each material the player can carry.
 export const CAPACITY = 1200;
@@ -40,6 +43,18 @@ export const MAX_CLAY_SPAN = 8;
 export const MAX_ADOBE_SPAN = 10;
 export const MAX_BRICK_SPAN = 16;
 export const MAX_CRACKED_SPAN = 4;
+export const MAX_BLOCK_SPAN = 24;
+export const MAX_STONE_SPAN = 40;
+// Cut stone is laid in blocks BLOCK_W wide and BLOCK_H tall on a fixed
+// grid, so a column of blocks makes a straight pier. (A running bond made
+// piers zigzag.) Two tall, so villagers can climb a block step.
+export const BLOCK_W = 4;
+export const BLOCK_H = 2;
+// A rigid piece that falls at least this far shatters a little on landing.
+export const SHATTER_FALL = 12;
+// Earthquake: while it shakes, every bonded material reaches only this
+// fraction of its usual span, so long overhangs and bridges break off.
+export const QUAKE_SPAN = 0.45;
 // Natural ground (packed earth, grass) is weaker than clay.
 export const MAX_EARTH_SPAN = 5;
 // Deep ground holds wider: one more cell of reach for every DEPTH_PER_REACH
@@ -52,6 +67,16 @@ export function earthSpan(world, x, y) {
   const depth = y - world.groundTop[x];
   if (depth <= 0) return MAX_EARTH_SPAN;
   return Math.min(MAX_DEEP_SPAN, MAX_EARTH_SPAN + Math.floor(depth / DEPTH_PER_REACH));
+}
+
+// Rigid materials break off and fall as one piece instead of grain by grain.
+export function isRigid(type) {
+  return type === STONE || type === BLOCK || type === BRICK || type === ADOBE || type === CRACKED;
+}
+
+// Too hard for the shovel (and for villagers digging out): needs the pickaxe.
+export function isHard(type) {
+  return type === STONE || type === BLOCK || type === BRICK;
 }
 
 export function isSolid(type) {
@@ -115,7 +140,7 @@ function touchCell(world, x, y) {
 // terrain (optional): a function from x (0..1 across the world) to ground
 // height in cells above the base line, for hand-made levels. ponds
 // (optional): [{ at, width, depth }] with at as a fraction of the width.
-export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond = true, terrain = null, ponds = null } = {}) {
+export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond = true, terrain = null, ponds = null, rocks = null } = {}) {
   const chunkColumns = Math.ceil(width / CHUNK_SIZE);
   const chunkRows = Math.ceil(height / CHUNK_SIZE);
   const world = {
@@ -133,13 +158,23 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     tick: 0,
     randomState: (seed >>> 0) || 1,
     // What the player is carrying: material -> count.
-    inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0 },
+    inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0, [STONE]: 0 },
     wetness: new Uint8Array(width * height),
     support: new Uint8Array(width * height),
     // Heat from the torch or fire, per cell. Cells with heat are tracked in
     // `hot` so they can cool without scanning the world.
     heat: new Uint8Array(width * height),
     hot: new Set(),
+    // Step number at which a rigid cell was last settled as part of a
+    // piece, so each piece is worked out once a step.
+    stamp: new Uint32Array(width * height),
+    // How far each cell of a falling rigid piece has dropped (for shattering).
+    fallen: new Uint8Array(width * height),
+    // Earthquake: strength 0..1 for the shake you see and hear, and whether
+    // the ground is shaking at all. Reaches shorten all at once while it
+    // shakes, so pieces snap off cleanly instead of sagging a cell at a time.
+    quake: 0,
+    shaking: false,
     // The original ground surface in each column; deeper ground is stronger.
     groundTop: new Int16Array(width),
     moved: 0,
@@ -162,6 +197,7 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
   seedTerrain(world, terrain);
   if (ponds) for (const p of ponds) seedPond(world, p);
   else if (pond) seedPond(world);
+  if (rocks) for (const r of rocks) seedRock(world, r);
   wakeAround(world, Math.floor(width / 2), world.surfaceY);
   return world;
 }
@@ -211,6 +247,24 @@ function seedPond(world, { at = 0.4, width = 60, depth = 14 } = {}) {
   }
 }
 
+// A stone outcrop: a rounded boulder half buried at the surface, so stone
+// can be quarried without digging down to bedrock.
+export function seedRock(world, { at = 0.5, width = 24, height = 12 } = {}) {
+  const cx = Math.round(world.width * at);
+  const half = width / 2;
+  for (let x = Math.max(0, Math.round(cx - half)); x < Math.min(world.width, Math.round(cx + half)); x += 1) {
+    const t = (x + 0.5 - cx) / half;
+    const h = Math.round(height * Math.sqrt(Math.max(0, 1 - t * t)) + Math.sin(x * 0.9) * 0.8);
+    const top = world.groundTop[x] - h;
+    const bottom = world.groundTop[x] + Math.round(h * 0.6);
+    for (let y = Math.max(0, top); y < Math.min(world.height, bottom); y += 1) {
+      const index = y * world.width + x;
+      world.cells[index] = STONE;
+      world.shade[index] = Math.floor(random(world) * 256);
+    }
+  }
+}
+
 function seedTerrain(world, terrain) {
   const phase = () => random(world) * Math.PI * 2;
   const groundPhases = [phase(), phase(), phase()];
@@ -247,6 +301,8 @@ function moveCell(world, from, to, changedChunks) {
   world.shade[to] = world.shade[from];
   world.wetness[to] = world.wetness[from];
   world.support[to] = world.support[from];
+  world.fallen[to] = world.fallen[from];
+  world.fallen[from] = 0;
   world.heat[to] = world.heat[from];
   world.heat[from] = 0;
   world.cells[from] = EMPTY;
@@ -338,7 +394,24 @@ function flowSideways(world, x, index, changedChunks) {
 // Solid materials that hold together: clay, and natural ground.
 function bonded(type) {
   return type === CLAY || type === PACKED || type === GRASS || type === SEALED
-    || type === ADOBE || type === BRICK || type === CRACKED;
+    || type === ADOBE || type === BRICK || type === CRACKED || type === STONE || type === BLOCK;
+}
+
+// How far a bonded material reaches from support, shortened while the
+// ground shakes.
+function spanOf(world, type, x, y) {
+  let span;
+  switch (type) {
+    case CLAY: span = MAX_CLAY_SPAN; break;
+    case ADOBE: span = MAX_ADOBE_SPAN; break;
+    case BRICK: span = MAX_BRICK_SPAN; break;
+    case CRACKED: span = MAX_CRACKED_SPAN; break;
+    case BLOCK: span = MAX_BLOCK_SPAN; break;
+    case STONE: span = MAX_STONE_SPAN; break;
+    default: span = earthSpan(world, x, y);
+  }
+  if (world.shaking) span = Math.max(1, Math.floor(span * QUAKE_SPAN));
+  return span;
 }
 
 // Support is how far a bonded cell hangs from anything that holds it up,
@@ -459,7 +532,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
           return;
         }
       }
-      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, MAX_CLAY_SPAN)) return;
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, spanOf(world, CLAY, x, y))) return;
       // Too far from support: clay drops as clay.
       const under = y + 1 < world.height ? world.cells[index + world.width] : STONE;
       if (under === EMPTY || under === WATER) enter(world, index, index + world.width, changedChunks);
@@ -477,7 +550,7 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
           return;
         }
       }
-      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, earthSpan(world, x, y))) return;
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, spanOf(world, material, x, y))) return;
       // Too far from support: the ground caves in as loose dirt.
       world.cells[index] = LOOSE;
       world.support[index] = 0;
@@ -485,15 +558,26 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       changedChunks.add(chunkIndex);
       return;
     }
+    case STONE:
+    case BLOCK:
     case ADOBE:
     case BRICK:
     case CRACKED: {
-      const span = material === BRICK ? MAX_BRICK_SPAN : material === ADOBE ? MAX_ADOBE_SPAN : MAX_CRACKED_SPAN;
-      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, span)) return;
-      const under = y + 1 < world.height ? world.cells[index + world.width] : STONE;
-      if (under === EMPTY || under === WATER) enter(world, index, index + world.width, changedChunks);
+      if (world.stamp[index] === world.tick) return;
+      // Nothing underneath: work out the whole piece (cheap, and immune to
+      // stale support values).
+      if (y + 1 < world.height && !isSolid(world.cells[index + world.width])) {
+        settleRigid(world, index, changedChunks);
+        return;
+      }
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, spanOf(world, material, x, y))) {
+        if (world.fallen[index]) landCell(world, index, changedChunks);
+        return;
+      }
+      settleRigid(world, index, changedChunks);
       return;
     }
+    case RUBBLE:
     case ASH:
       fall(world, x, y, index, changedChunks, 1);
       return;
@@ -504,6 +588,167 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       stepSteam(world, x, y, index, chunkIndex, changedChunks);
       return;
     default:
+  }
+}
+
+// --- Rigid pieces ----------------------------------------------------------
+// Stone, cut stone, brick and adobe don't crumble grain by grain. When a
+// rigid cell finds itself out of reach, the connected rigid cells around it
+// are worked out together: each one's real support is recomputed from the
+// ground (up costs nothing, each sideways step costs one), and every cell
+// past its reach falls together, one cell a step, as a single piece. Cells
+// resting on solid ground with a settled support of 0 count as anchors and
+// aren't explored, so a wall standing on bedrock doesn't drag the whole
+// bedrock into the search.
+const MAX_PIECE = 5000;
+const pieceSeen = new Map();
+
+// A rigid cell standing (through a settled column of rigid cells) on solid,
+// non-rigid ground or the world's floor.
+function anchoredRigid(world, i) {
+  const w = world.width;
+  for (let k = 0; k < 400; k += 1) {
+    if (world.support[i] !== 0) return false;
+    const below = i + w;
+    if (below >= world.cells.length) return true;
+    const b = world.cells[below];
+    if (!isSolid(b)) return false;
+    if (!isRigid(b)) return true;
+    i = below;
+  }
+  return true;
+}
+
+function settleRigid(world, start, changedChunks) {
+  const w = world.width;
+  const cells = world.cells;
+  // 1. Gather the loose part of the piece.
+  pieceSeen.clear();
+  const list = [start];
+  pieceSeen.set(start, 0);
+  for (let head = 0; head < list.length; head += 1) {
+    const i = list[head];
+    const x = i % w;
+    const near = [i - w, i + w];
+    if (x > 0) near.push(i - 1);
+    if (x + 1 < w) near.push(i + 1);
+    for (const n of near) {
+      if (n < 0 || n >= cells.length || pieceSeen.has(n)) continue;
+      if (!isRigid(cells[n]) || anchoredRigid(world, n)) continue;
+      pieceSeen.set(n, list.length);
+      list.push(n);
+      if (list.length > MAX_PIECE) {
+        // Too big to work out this step (a huge cave under bedrock): the
+        // start cell just drops on its own if it can.
+        const under = start + w;
+        if (under < cells.length && (cells[under] === EMPTY || cells[under] === WATER)) enter(world, start, under, changedChunks);
+        return;
+      }
+    }
+  }
+  // 2. Support from outside the piece, then spread it through the piece.
+  const n = list.length;
+  const dist = new Uint16Array(n).fill(0xffff);
+  const span = new Uint8Array(n);
+  const buckets = [];
+  const push = (k, d) => {
+    if (d >= dist[k]) return;
+    dist[k] = d;
+    (buckets[d] || (buckets[d] = [])).push(k);
+  };
+  for (let k = 0; k < n; k += 1) {
+    const i = list[k];
+    const x = i % w;
+    span[k] = spanOf(world, cells[i], x, Math.floor(i / w));
+    world.stamp[i] = world.tick;
+    const below = i + w;
+    if (below >= cells.length) { push(k, 0); continue; }
+    if (!pieceSeen.has(below)) {
+      const b = cells[below];
+      if (bonded(b)) push(k, world.support[below]);
+      else if (isSolid(b)) push(k, 0);
+    }
+    for (const side of [-1, 1]) {
+      const nx = x + side;
+      if (nx < 0 || nx >= w) continue;
+      const j = i + side;
+      if (pieceSeen.has(j)) continue;
+      const t = cells[j];
+      if (!isSolid(t)) continue;
+      push(k, bonded(t) ? world.support[j] + 1 : 1);
+    }
+  }
+  for (let d = 0; d < buckets.length; d += 1) {
+    const bucket = buckets[d];
+    if (!bucket) continue;
+    for (const k of bucket) {
+      if (dist[k] !== d || d > span[k]) continue;
+      const i = list[k];
+      const x = i % w;
+      const up = pieceSeen.get(i - w);
+      if (up !== undefined) push(up, d);
+      if (x > 0) { const l = pieceSeen.get(i - 1); if (l !== undefined) push(l, d + 1); }
+      if (x + 1 < w) { const r = pieceSeen.get(i + 1); if (r !== undefined) push(r, d + 1); }
+    }
+  }
+  // 3. Cells within reach settle; the rest fall one cell, bottom first.
+  const falling = [];
+  for (let k = 0; k < n; k += 1) {
+    const i = list[k];
+    if (dist[k] <= span[k]) {
+      if (world.support[i] !== dist[k]) world.support[i] = dist[k];
+      if (world.fallen[i]) landCell(world, i, changedChunks);
+    } else {
+      world.support[i] = span[k] + 1;
+      falling.push(i);
+    }
+  }
+  if (!falling.length) return;
+  falling.sort((a, b) => b - a);
+  for (const i of falling) {
+    const below = i + w;
+    if (below >= cells.length) continue;
+    const b = cells[below];
+    if (b !== EMPTY && b !== WATER && b !== STEAM && b !== FIRE) continue;
+    const drop = Math.min(255, world.fallen[i] + 1);
+    enter(world, i, below, changedChunks);
+    world.fallen[below] = drop;
+    world.stamp[below] = world.tick;
+  }
+}
+
+// A rigid cell that has just landed after a fall. A long fall breaks some
+// of it: stone to rubble, brick to cracked brick, adobe and cracked brick
+// to dirt.
+function landCell(world, index, changedChunks) {
+  const drop = world.fallen[index];
+  world.fallen[index] = 0;
+  if (drop < SHATTER_FALL) return;
+  const m = world.cells[index];
+  const r = random(world);
+  let into = -1;
+  if ((m === STONE || m === BLOCK) && r < 0.35) into = RUBBLE;
+  else if (m === BRICK && r < 0.4) into = CRACKED;
+  else if ((m === ADOBE || m === CRACKED) && r < 0.35) into = LOOSE;
+  if (into < 0) return;
+  world.cells[index] = into;
+  world.support[index] = 0;
+  const x = index % world.width;
+  const y = Math.floor(index / world.width);
+  touchCell(world, x, y);
+  changedChunks.add(Math.floor(y / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE));
+}
+
+// While the ground shakes, reaches are shorter. Wake every chunk holding a
+// bonded cell that is now past its shortened reach, so it breaks off.
+export function quakeScan(world) {
+  const w = world.width;
+  for (let i = 0; i < world.cells.length; i += 1) {
+    const c = world.cells[i];
+    if (!bonded(c) || world.support[i] === 0) continue;
+    const x = i % w;
+    const y = (i - x) / w;
+    if (world.support[i] > spanOf(world, c, x, y)) wakeAround(world, x, y, 0);
   }
 }
 
@@ -737,6 +982,7 @@ function carriedAs(material) {
     || material === ASH || material === CRACKED) return LOOSE;
   if (material === CLAY || material === MUD || material === ADOBE) return CLAY;
   if (material === WATER) return WATER;
+  if (material === RUBBLE) return STONE;
   return EMPTY;
 }
 
@@ -757,7 +1003,7 @@ export function dig(world, x, y) {
       if (cellX < 0 || cellX >= world.width || cellY < 0 || cellY >= world.height) continue;
       const index = cellY * world.width + cellX;
       const material = world.cells[index];
-      if (material === STONE || material === BRICK) {
+      if (isHard(material)) {
         stone = true;
         continue;
       }
@@ -777,6 +1023,82 @@ export function dig(world, x, y) {
     }
   }
   return { count, stone, full };
+}
+
+// The pickaxe breaks one hard cell at a time, nearest the tool first:
+// natural stone and cut stone go into the stone count, brick and cracked
+// brick break into dirt. Soft ground is left for the shovel.
+export const PICK_RADIUS = 2.5;
+export function pick(world, x, y) {
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  let best = -1;
+  let bestD = Infinity;
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const d = dx * dx + dy * dy;
+      if (d > PICK_RADIUS * PICK_RADIUS || d >= bestD) continue;
+      const px = cx + dx;
+      const py = cy + dy;
+      if (px < 0 || px >= world.width || py < 0 || py >= world.height) continue;
+      const m = world.cells[py * world.width + px];
+      if (m !== STONE && m !== BLOCK && m !== BRICK && m !== CRACKED) continue;
+      best = py * world.width + px;
+      bestD = d;
+    }
+  }
+  if (best < 0) return { count: 0, full: false, soft: true };
+  const m = world.cells[best];
+  const kind = m === STONE || m === BLOCK ? STONE : LOOSE;
+  if (world.inv[kind] >= CAPACITY) return { count: 0, full: true, soft: false };
+  world.cells[best] = EMPTY;
+  world.support[best] = 0;
+  world.heat[best] = 0;
+  world.fallen[best] = 0;
+  world.inv[kind] += 1;
+  world.moved += 1;
+  touchCell(world, best % world.width, Math.floor(best / world.width));
+  return { count: 1, full: false, soft: false };
+}
+
+// Lay one cut-stone block on the block grid at (x, y), if the
+// player has the stone and the space is clear. Each block gets one shade,
+// so the renderer can draw the joints between blocks wherever they move.
+export function placeBlock(world, x, y) {
+  const need = BLOCK_W * BLOCK_H;
+  if ((world.inv[STONE] || 0) < need) return 0;
+  const bx = Math.floor(x / BLOCK_W) * BLOCK_W;
+  const by = Math.floor(y / BLOCK_H) * BLOCK_H;
+  if (bx < 0 || by < 0 || bx + BLOCK_W > world.width || by + BLOCK_H > world.height) return 0;
+  for (let j = 0; j < BLOCK_H; j += 1) {
+    for (let i = 0; i < BLOCK_W; i += 1) {
+      if (world.cells[(by + j) * world.width + bx + i] !== EMPTY) return 0;
+    }
+  }
+  // Neighbouring blocks must differ in shade or the joint between them vanishes.
+  let shade = Math.floor(random(world) * 250);
+  const neighbours = [];
+  for (let i = -1; i <= BLOCK_W; i += 1) {
+    neighbours.push((by - 1) * world.width + bx + i, (by + BLOCK_H) * world.width + bx + i);
+  }
+  for (let j = 0; j < BLOCK_H; j += 1) neighbours.push((by + j) * world.width + bx - 1, (by + j) * world.width + bx + BLOCK_W);
+  for (let tries = 0; tries < 6; tries += 1) {
+    if (!neighbours.some((n) => n >= 0 && n < world.cells.length && world.cells[n] === BLOCK && Math.abs(world.shade[n] - shade) < 12)) break;
+    shade = (shade + 41) % 250;
+  }
+  for (let j = 0; j < BLOCK_H; j += 1) {
+    for (let i = 0; i < BLOCK_W; i += 1) {
+      const index = (by + j) * world.width + bx + i;
+      world.cells[index] = BLOCK;
+      world.shade[index] = shade;
+      world.support[index] = 0;
+      world.fallen[index] = 0;
+      world.wetness[index] = 0;
+      touchCell(world, bx + i, by + j);
+    }
+  }
+  world.inv[STONE] -= need;
+  return need;
 }
 
 // Earth that water turns into clay.
@@ -872,6 +1194,7 @@ export function invCount(world, material) {
 
 // Pour the chosen material (LOOSE, CLAY or WATER) from the inventory.
 export function pour(world, x, y, material = LOOSE) {
+  if (material === STONE) return placeBlock(world, x, y);
   if (!world.inv[material]) return 0;
   let placed = 0;
   const centerX = Math.round(x);
@@ -898,7 +1221,8 @@ export function goalReached(world) {
   const row = world.goalY * world.width;
   for (let x = 0; x < world.width; x += 1) {
     const built = world.cells[row + x];
-    if ((built === LOOSE || built === DAMP || built === CLAY || built === MUD)
+    if ((built === LOOSE || built === DAMP || built === CLAY || built === MUD || built === ADOBE
+      || built === BRICK || built === BLOCK || built === RUBBLE)
       && world.cells[row + x + world.width] !== EMPTY) {
       supportedGrains += 1;
       if (supportedGrains >= 2) return true;

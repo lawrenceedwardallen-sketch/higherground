@@ -3,6 +3,8 @@ export function createAudio() {
   let digGain;
   let pourGain;
   let digFilter;
+  let quakeGain;
+  let lastClink = 0;
 
   function unlock() {
     if (context) {
@@ -50,6 +52,16 @@ export function createAudio() {
       loop(grainsBuffer).connect(digFilter);
       digFilter.connect(digGain);
       digGain.connect(context.destination);
+
+      // Earthquake: the same rumble, much lower and louder.
+      quakeGain = context.createGain();
+      quakeGain.gain.value = 0;
+      const deep = context.createBiquadFilter();
+      deep.type = 'lowpass';
+      deep.frequency.value = 140;
+      loop(rumbleBuffer).connect(deep);
+      deep.connect(quakeGain);
+      quakeGain.connect(context.destination);
     } catch {
       context = undefined;
     }
@@ -64,6 +76,29 @@ export function createAudio() {
     if (count && tool === 'dig') {
       digFilter.frequency.setTargetAtTime(300 + Math.random() * 500, now, 0.02);
     }
+  }
+
+  // The pickaxe: a short bright clink on stone, at most every 70 ms.
+  function clink() {
+    if (!context) return;
+    const now = context.currentTime;
+    if (now - lastClink < 0.07) return;
+    lastClink = now;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 1500 + Math.random() * 700;
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    osc.connect(gain);
+    gain.connect(context.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
+  function rumble(level) {
+    if (!context || !quakeGain) return;
+    quakeGain.gain.setTargetAtTime(level * 1.6, context.currentTime, 0.15);
   }
 
   // A soft three-note harp chime when a villager becomes an angel.
@@ -86,5 +121,5 @@ export function createAudio() {
     });
   }
 
-  return { unlock, play, chime };
+  return { unlock, play, chime, clink, rumble };
 }

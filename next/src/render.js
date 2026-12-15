@@ -1,5 +1,5 @@
 import { toolRingRadius, touchAim } from './input.js';
-import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM } from './sim.js';
+import { BLOCK_H, BLOCK_W, EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, BLOCK, RUBBLE } from './sim.js';
 
 const PALETTE = {
   [LOOSE]: [156, 108, 64, 20],
@@ -18,6 +18,9 @@ const PALETTE = {
   [BRICK]: [168, 64, 44, 10],
   [CRACKED]: [112, 58, 44, 22],
   [ASH]: [152, 148, 142, 14],
+  // Stone era: pale dressed stone, grey broken rubble.
+  [BLOCK]: [186, 178, 162, 7],
+  [RUBBLE]: [128, 124, 118, 34],
   [FIRE]: [255, 150, 40, 30],
   [STEAM]: [226, 232, 238, 6],
 };
@@ -184,6 +187,22 @@ function paintChunk(renderer, world, chunkX, chunkY) {
           const course = Math.floor(gy / 8);
           if (gy % 8 === 0 || (gx + (course % 2) * 8) % 16 === 0) { r *= 0.7; g *= 0.7; b *= 0.72; }
           if (m === CRACKED && grain(gx * 3, gy * 7) > 0.82) { r *= 0.45; g *= 0.45; b *= 0.45; }
+        }
+        if (m === BLOCK) {
+          // Dressed stone: a dark joint wherever this block meets another
+          // (each block has its own shade), and a pale bevel just inside it.
+          const cx = Math.min(world.width - 1, cellX);
+          const own = world.shade[cellY * world.width + cx];
+          const lx = sx & 3;
+          const ly = sy & 3;
+          const leftCell = cx > 0 ? cellY * world.width + cx - 1 : -1;
+          const upCell = cellY > 0 ? (cellY - 1) * world.width + cx : -1;
+          const jointLeft = lx === 0 && leftCell >= 0 && world.cells[leftCell] === BLOCK && world.shade[leftCell] !== own;
+          const jointUp = ly === 0 && upCell >= 0 && world.cells[upCell] === BLOCK && world.shade[upCell] !== own;
+          if (jointLeft || jointUp) { r *= 0.62; g *= 0.62; b *= 0.64; }
+          else if ((lx === 1 && leftCell >= 0 && world.shade[leftCell] !== own) || (ly === 1 && upCell >= 0 && world.shade[upCell] !== own)) { r *= 1.08; g *= 1.08; b *= 1.08; }
+        } else if (m === RUBBLE && grain(startX * SUB + sx >> 1, startY * SUB + sy >> 1) > 0.55) {
+          r *= 0.72; g *= 0.72; b *= 0.72;
         }
         const hot = world.heat[cellY * world.width + Math.min(world.width - 1, cellX)];
         if (hot && m !== FIRE && m !== STEAM) {
@@ -562,7 +581,7 @@ function drawGoal(renderer, world, camera, left, top) {
   ctx.fill();
 }
 
-export function renderFrame(renderer, world, camera, pointer, tool, storm) {
+export function renderFrame(renderer, world, camera, pointer, tool, storm, material = 0) {
   const viewW = renderer.width / camera.scale;
   const viewH = renderer.height / camera.scale;
   paintDirtyChunks(renderer, world, {
@@ -574,11 +593,18 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm) {
   const left = camera.x - width / camera.scale / 2;
   const top = camera.y - height / camera.scale / 2;
   ctx.setTransform(renderer.dpr, 0, 0, renderer.dpr, 0, 0);
+  // Earthquake: shake the whole picture (not the UI).
+  if (world.quake > 0) {
+    const k = world.quake * 5;
+    const now = performance.now();
+    ctx.setTransform(renderer.dpr, 0, 0, renderer.dpr,
+      Math.sin(now * 0.091) * k * renderer.dpr, Math.sin(now * 0.067 + 1) * k * 0.6 * renderer.dpr);
+  }
   const sky = ctx.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, '#9dc0dc');
   sky.addColorStop(1, '#f5d7a0');
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(-12, -12, width + 24, height + 24);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(
     renderer.worldCanvas,
@@ -606,6 +632,20 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm) {
     const touching = pointer.touch && pointer.down;
     const ring = toolRingRadius(tool, camera);
     const aim = touching ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
+    if (tool === 'pour' && material === STONE) {
+      // Laying stone: a ghost of the block that would go down here.
+      const wx = left + aim.x / camera.scale;
+      const wy = top + aim.y / camera.scale;
+      const course = Math.floor(wy / BLOCK_H);
+      const bx = Math.floor(wx / BLOCK_W) * BLOCK_W;
+      ctx.fillStyle = 'rgba(236,228,210,.35)';
+      ctx.strokeStyle = 'rgba(255,250,240,.85)';
+      ctx.lineWidth = 1.5;
+      const rx = (bx - left) * camera.scale;
+      const ry = (course * BLOCK_H - top) * camera.scale;
+      ctx.fillRect(rx, ry, BLOCK_W * camera.scale, BLOCK_H * camera.scale);
+      ctx.strokeRect(rx, ry, BLOCK_W * camera.scale, BLOCK_H * camera.scale);
+    }
     ctx.lineWidth = 2;
     ctx.strokeStyle = ringColor(tool);
     ctx.beginPath();

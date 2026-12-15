@@ -6,7 +6,7 @@ Update this file at the end of every session. The next session may be a differen
 
 - **Date:** 2026-12-15
 - **Agent:** Claude
-- **Work:** approved M1 and M2 (promoted `next/` to the root), then **M3a: walking villagers**, awaiting Law's playtest.
+- **Work:** approved M1 and M2 (promoted `next/` to the root), then M3a, M3b, M3c, era 1, M4 and **M7 (stone)**, all awaiting Law's playtest.
 
 ## State of the game
 
@@ -53,9 +53,24 @@ World state that levels set (villagers, wolves, flags, storm/raid flags) is rese
 - Brick is drawn as coursed brickwork with staggered joints; flames are drawn per frame on top.
 - Villagers and wolves ignore fire for now.
 
+## Also built this session: M7, stone (awaiting playtest)
+
+- New materials in `sim.js`: BLOCK (cut stone) and RUBBLE. New helpers `isRigid`, `isHard`, `pick`, `placeBlock`, `seedRock`, `quakeScan`; new world arrays `stamp` and `fallen`, flags `quake` and `shaking`. New module `next/src/quake.js`.
+- **Pick** (fourth tool button, key K): one hard cell every other frame, nearest the aim first. Stone and cut stone go into the **Stone** count (fourth inventory slot, key 4); brick and cracked brick break into dirt. On soft ground it says to use the shovel.
+- **Pour stone** lays a 4×2 block (8 stone) on a fixed grid, only into empty space. A ghost outline shows where the block will go. Each block has its own shade, and the renderer draws joints wherever shades differ, so joints survive falling.
+- **Rigid pieces** (`settleRigid`): when a stone, cut-stone, brick or adobe cell has nothing under it or fails its reach, the connected rigid cells around it are worked out together with a bucket search from real support (up free, sideways +1). Cells standing on settled ground are anchors and aren't explored, so bedrock never gets searched. Everything past its reach falls one cell a step as a piece. Landing after 12+ cells shatters some of it.
+- Reach: cut stone 24, natural stone 40 (natural stone used to never fall; now it does when undercut far enough).
+- **Earthquake** button under the storm button, Free build only, build phase only. 6 s: screen shake, deep rumble, reaches drop to 45% at once (`world.shaking`), with a scan every quarter second to wake anything now past its reach.
+- Free build sites have two stone outcrops (`rocks` in level data); the Free build hint now points at the Pick and the Earthquake. Hints no longer linger from the previous level.
+- Toolbar: tools are 70 px wide to fit four; Restart is now a round icon button.
+- Villagers can't dig out through stone, cut stone or brick.
+- Test fix: `fire.test.mjs` used floating stone cells as walls, which now fall; they stand on the floor now.
+
 ## Next
 
-Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
+Law playtests M7 in Free build (and era 1 and M4). Open questions: should fire hurt villagers? Should wildfire be this fast? Should earthquakes also shake loose dirt piles flatter? Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
+
+Older note: Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 
 ## What this session changed
 

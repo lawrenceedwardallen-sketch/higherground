@@ -75,7 +75,7 @@ export const LEVELS = [
 ];
 
 // Free build after the story: a random site, heavy rain.
-export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: null, ground: null, ponds: null, villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
+export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Cut stone from the rocks with the Pick, then pour it as blocks. Spans hold far, but try an Earthquake.', ground: null, ponds: null, rocks: [{ at: 0.2, width: 30, height: 14 }, { at: 0.8, width: 22, height: 10 }], villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
 
 // Smooth (smoothstep) curve through the level's ground points.
 export function groundProfile(points) {

@@ -29,7 +29,7 @@ test('clay left in the air dries to adobe', () => {
 test('adobe touching water softens back to clay', () => {
   const w = world();
   for (let x = 20; x < 40; x += 1) { put(w, x, 94, S.ADOBE); put(w, x, 93, S.WATER); }
-  put(w, 19, 93, S.STONE); put(w, 40, 93, S.STONE);
+  for (const y of [93, 94]) { put(w, 19, y, S.STONE); put(w, 40, y, S.STONE); }
   steps(w, 180 * 30);
   assert.ok(count(w, [S.CLAY]) > 15, 'clay again: ' + count(w, [S.CLAY]));
 });

@@ -6,7 +6,7 @@
 // Villagers can be lost three ways, each shown as a cute angel floating up:
 // a long fall, swimming until they tire out, or being trapped under
 // something they can't dig through (stone).
-import { EMPTY, LOOSE, STONE, WATER, isSolid, setCell } from './sim.js';
+import { EMPTY, LOOSE, STONE, WATER, isHard, isSolid, setCell } from './sim.js';
 
 export const BODY = 4;
 export const MAX_STEP = 2;
@@ -152,7 +152,7 @@ function digOut(world, v, rng) {
   if (v.dug % DIG_EVERY !== 0) return;
   const above = cell(world, v.x, v.y - BODY);
   if (isSolid(above) || above === 255) {
-    if (above === STONE || above === 255 || v.y - BODY < 0) { v.stuck += DIG_EVERY; return; }
+    if (isHard(above) || above === 255 || v.y - BODY < 0) { v.stuck += DIG_EVERY; return; }
     setCell(world, v.x, v.y - BODY, EMPTY);
     tossAside(world, v, rng);
     v.y -= 1;
@@ -161,7 +161,7 @@ function digOut(world, v, rng) {
   for (let i = BODY - 1; i >= 0; i -= 1) {
     const c = cell(world, v.x, v.y - i);
     if (!isSolid(c)) continue;
-    if (c === STONE) { v.stuck += DIG_EVERY; return; }
+    if (isHard(c)) { v.stuck += DIG_EVERY; return; }
     setCell(world, v.x, v.y - i, EMPTY);
     tossAside(world, v, rng);
     return;
