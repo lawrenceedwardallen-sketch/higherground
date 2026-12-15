@@ -11,7 +11,7 @@ Update this file at the end of every session. The next session may be a differen
 ## State of the game
 
 - **Approved** (root): M1 and M2: big world, camera and arrows, inventory, 1:1 clay, cave-ins, smoothed look, living water.
-- **In progress** (`next/`): M3a. Eight villagers (`next/src/villagers.js`) wander the terrain: walk, pause, climb steps up to 2 cells, turn at taller walls, walk off drops and fall, avoid water (if they fall in, they float and paddle back), and climb out when buried. Body is 4 cells tall. Count shown under the title.
+- **In progress** (`next/`): M3a. Eight villagers (`next/src/villagers.js`) wander the terrain: walk, pause, climb steps up to 2 cells, turn at taller walls, walk off drops and fall, avoid water (if they fall in, they float and paddle back), and dig their way out when buried (upward, tossing each cell aside; stone traps them). Body is 4 cells tall. Losses: a fall over 24 cells, swimming over 10 s with no shore, or 5 s trapped under stone; each becomes a puff, a harp chime and an angel that floats away. Count and losses shown under the title.
 
 ## Next
 

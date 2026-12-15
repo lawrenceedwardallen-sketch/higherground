@@ -66,5 +66,25 @@ export function createAudio() {
     }
   }
 
-  return { unlock, play };
+  // A soft three-note harp chime when a villager becomes an angel.
+  function chime() {
+    if (!context) return;
+    const now = context.currentTime;
+    [1318.5, 1568, 2093].forEach((freq, i) => {
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const start = now + i * 0.09;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.12, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+      osc.connect(gain);
+      gain.connect(context.destination);
+      osc.start(start);
+      osc.stop(start + 1);
+    });
+  }
+
+  return { unlock, play, chime };
 }

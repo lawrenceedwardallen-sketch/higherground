@@ -562,6 +562,17 @@ function reactWater(world, x, y, index, changedChunks) {
   return false;
 }
 
+// Set a cell from outside the simulation (villagers digging) and wake it.
+export function setCell(world, x, y, type) {
+  if (x < 0 || x >= world.width || y < 0 || y >= world.height) return;
+  const index = y * world.width + x;
+  world.cells[index] = type;
+  world.wetness[index] = 0;
+  world.support[index] = 0;
+  world.shade[index] = Math.floor(random(world) * 256);
+  touchCell(world, x, y);
+}
+
 export function invCount(world, material) {
   return world.inv[material] || 0;
 }

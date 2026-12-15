@@ -58,7 +58,7 @@ Done when:
 - [ ] A rainstorm event: rain falls as water, softens clay and erodes loose dirt.
 - [ ] When the storm starts, villagers head for the highest safe ground they can reach.
 - [ ] Stars: one for the minimum number sheltered, two for everyone, three for everyone plus the level's bonus condition.
-- [ ] Lost villagers puff away as small floating angels (quick, comic, no bodies).
+- [x] Lost villagers puff away as small floating angels (quick, comic, no bodies). Causes so far: long falls, tiring out in water, trapped under stone.
 - [ ] A ghost villager can preview the escape route before the storm.
 - [ ] Three short era-1 levels built from simple level data files.
 

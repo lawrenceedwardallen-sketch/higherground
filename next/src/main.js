@@ -121,7 +121,7 @@ function frame(now) {
   lastFrame = now;
   applyTool();
   for (let i = 0; i < 3; i += 1) stepWorld(world);
-  stepVillagers(world);
+  if (stepVillagers(world)) audio.chime();
   updateWinState();
   renderFrame(renderer, world, camera, input.getPointer(), ui.getTool());
   ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world));

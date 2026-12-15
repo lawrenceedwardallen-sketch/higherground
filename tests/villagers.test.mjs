@@ -57,9 +57,37 @@ test('climbs out when buried', () => {
   const w = flat();
   const v = V.createVillager(w, 20, rng);
   for (let y = 40; y < 50; y += 1) for (let x = 15; x < 26; x += 1) set(w, x, y, S.LOOSE);
-  walk(w, v, 40);
+  const dirt = () => w.cells.reduce((n, c) => n + (c === S.LOOSE), 0);
+  const before = dirt();
+  walk(w, v, 600);
+  assert.equal(w.villagers.length, 1, 'survived');
   for (let i = 0; i < V.BODY; i += 1) assert.equal(w.cells[(v.y - i) * w.width + v.x], S.EMPTY);
-  assert.ok(v.y <= 39, 'on top of the pile');
+  assert.notEqual(v.state, 'dig', 'finished digging');
+  assert.equal(dirt(), before, 'no dirt created or destroyed');
+});
+
+test('a long fall makes an angel', () => {
+  const w = flat();
+  for (let y = 10; y < 50; y += 1) for (let x = 0; x < 20; x += 1) set(w, x, y, S.STONE);
+  const v = V.createVillager(w, 10, rng); v.dir = 1;
+  assert.equal(v.y, 9);
+  walk(w, v, 200);
+  assert.equal(w.villagers.length, 0);
+  assert.equal(w.lost, 1);
+  assert.equal(w.angels.length, 1);
+  for (let i = 0; i < V.ANGEL_LIFE; i += 1) V.stepVillagers(w, rng);
+  assert.equal(w.angels.length, 0, 'angel floated away');
+});
+
+test('a swimmer with no shore tires out', () => {
+  const w = flat();
+  for (let y = 30; y < 50; y += 1) for (let x = 0; x < w.width; x += 1) set(w, x, y, S.WATER);
+  for (let y = 0; y < 50; y += 1) { set(w, 0, y, S.STONE); set(w, w.width - 1, y, S.STONE); }
+  const v = V.createVillager(w, 40, rng);
+  v.y = 29;
+  w.villagers = [v]; w.angels = []; w.lost = 0;
+  for (let i = 0; i < V.SWIM_LIMIT + 50; i += 1) V.stepVillagers(w, rng);
+  assert.equal(w.lost, 1);
 });
 
 test('spawns standing on dry ground', () => {

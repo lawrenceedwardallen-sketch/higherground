@@ -211,6 +211,84 @@ function drawWaterLife(renderer, world, camera, left, top, t) {
   }
 }
 
+// Lost villagers: a puff of cloud, then a little angel (white robe, gold
+// halo, flapping wings) that drifts up, swaying, and fades out.
+const ANGEL_LIFE = 210;
+function drawAngels(renderer, world, camera, left, top) {
+  if (!world.angels || !world.angels.length) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  for (const a of world.angels) {
+    const p = a.t / ANGEL_LIFE;
+    const baseX = (a.x + 0.5 - left) * s;
+    const baseY = (a.y + 1 - top) * s;
+    // Puff.
+    if (a.t < 24) {
+      const k = a.t / 24;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.85 * (1 - k)).toFixed(3) + ')';
+      for (let i = 0; i < 6; i += 1) {
+        const ang = i * 1.05 + 0.3;
+        const r = s * (1 + k * 2.2);
+        ctx.beginPath();
+        ctx.arc(baseX + Math.cos(ang) * r, baseY - s * 2 + Math.sin(ang) * r * 0.7, s * (0.9 + k * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (a.t < 10) continue;
+    const rise = (a.t - 10) * 0.13 * s;
+    const sway = Math.sin(a.t * 0.08) * s * 1.2;
+    const x = baseX + sway;
+    const y = baseY - rise;
+    const alpha = Math.max(0, 1 - p * p);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    const flap = Math.sin(a.t * 0.35) * 0.35;
+    // Wings.
+    ctx.fillStyle = '#ffffff';
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * s * 0.45, -s * 2.3);
+      ctx.rotate(side * (0.5 + flap));
+      ctx.beginPath();
+      ctx.ellipse(side * s * 0.6, 0, s * 0.75, s * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // Robe.
+    ctx.fillStyle = '#fbf7ee';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.7, -s * 0.4);
+    ctx.lineTo(-s * 0.35, -s * 2.6);
+    ctx.quadraticCurveTo(0, -s * 2.9, s * 0.35, -s * 2.6);
+    ctx.lineTo(s * 0.7, -s * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(180,170,150,.6)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Head.
+    const headY = -s * 3.3;
+    ctx.fillStyle = SKINS[a.look % SKINS.length];
+    ctx.beginPath();
+    ctx.arc(0, headY, s * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    // Closed, happy eyes.
+    ctx.strokeStyle = '#1b130d';
+    ctx.lineWidth = Math.max(0.8, s * 0.12);
+    ctx.beginPath();
+    ctx.arc(s * 0.25 * a.dir, headY, s * 0.14, Math.PI * 0.1, Math.PI * 0.9);
+    ctx.stroke();
+    // Halo.
+    ctx.strokeStyle = '#f2c14e';
+    ctx.lineWidth = Math.max(1.2, s * 0.22);
+    ctx.beginPath();
+    ctx.ellipse(0, headY - s * 1.05, s * 0.6, s * 0.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 const TUNICS = ['#d9a441', '#3f8f86', '#b5533c', '#efe3c8', '#6c7fb8', '#8f5b9c'];
 const SKINS = ['#f1c9a5', '#d6a07a', '#a8714d', '#7a4d32', '#e8b48c', '#c08a62'];
 const HAIR = ['#2b1d14', '#5b3a22', '#c9a15a', '#1c1c1c', '#8a4a2a', '#e8e0d0'];
@@ -262,7 +340,7 @@ function drawVillagers(renderer, world, camera, left, top, t) {
     ctx.lineWidth = Math.max(1, s * 0.26);
     ctx.beginPath();
     const shoulderY = bodyTop + s * 0.35;
-    if ((v.state === 'fall' && v.fallen > 3) || v.state === 'swim') {
+    if ((v.state === 'fall' && v.fallen > 3) || v.state === 'swim' || v.state === 'dig') {
       const wave = Math.sin(t * 12 + v.phase) * s * 0.2;
       ctx.moveTo(-s * 0.35, shoulderY); ctx.lineTo(-s * 0.75, shoulderY - s * 0.8 + wave);
       ctx.moveTo(s * 0.35, shoulderY); ctx.lineTo(s * 0.75, shoulderY - s * 0.8 - wave);
@@ -344,6 +422,7 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
   drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
   drawGoal(renderer, world, camera, left, top);
   drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);
+  drawAngels(renderer, world, camera, left, top);
 
   if (!pointer) return;
   if (pointer.down || (pointer.over && !pointer.touch)) {
