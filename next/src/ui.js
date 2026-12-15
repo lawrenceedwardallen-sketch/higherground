@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LOOSE, STONE, WATER, invCount } from './sim.js';
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onToolChange }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -84,6 +84,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   const stormButton = element('storm');
   const stormTimer = element('stormTimer');
   const quakeButton = element('quake');
+  const boltButton = element('bolt');
   let shownQuake = null;
   const goal = element('goal');
   let shownPhase = '';
@@ -91,7 +92,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
 
   let shownType = '';
   function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival', quakeReady = false) {
-    if (quakeReady !== shownQuake) { shownQuake = quakeReady; quakeButton.hidden = !quakeReady; }
+    if (quakeReady !== shownQuake) { shownQuake = quakeReady; quakeButton.hidden = !quakeReady; boltButton.hidden = !quakeReady; }
     if (phase !== shownPhase || left !== shownLeft || type !== shownType) {
       shownPhase = phase;
       shownLeft = left;
@@ -106,7 +107,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
         stormTimer.textContent = 'You reached the flag';
         goal.textContent = 'Build a mound up to the flag';
       } else {
-        if (phase === 'rain') stormTimer.textContent = 'Storm · ' + left + 's';
+        if (phase === 'rain') stormTimer.textContent = (world.lightning ? 'Lightning · ' : 'Storm · ') + left + 's';
         else if (phase === 'settle') stormTimer.textContent = 'The rain has stopped…';
         else if (phase === 'done') stormTimer.textContent = 'Storm over';
         goal.textContent = phase === 'build' ? 'Keep your villagers safe from the storm' : 'Get them to high ground!';
@@ -135,6 +136,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   torchButton.addEventListener('click', () => setTool('torch'));
   pickButton.addEventListener('click', () => setTool('pick'));
   quakeButton.addEventListener('click', () => { hint.style.opacity = '0'; onQuake(); });
+  boltButton.addEventListener('click', () => { hint.style.opacity = '0'; onLightning(); });
   for (const slot of slots) slot.button.addEventListener('click', () => setMaterial(slot.material));
   element('reset').addEventListener('click', onReset);
   element('again').addEventListener('click', () => { winElement.style.display = 'none'; onRetry(); });

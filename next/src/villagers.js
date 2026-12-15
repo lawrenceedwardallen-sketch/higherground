@@ -177,6 +177,7 @@ function lose(world, v, cause) {
 function stepVillager(world, v, rng) {
   v.phase += 1;
   if (v.caught) { lose(world, v, 'wolf'); return; }
+  if (v.struck) { lose(world, v, 'lightning'); return; }
   if (nearFire(world, v.x, v.y, BODY)) { lose(world, v, 'fire'); return; }
   if (crushedAt(world, v.x, v.y, BODY)) { lose(world, v, 'crushed'); return; }
 

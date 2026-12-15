@@ -5,6 +5,7 @@ export function createAudio() {
   let digFilter;
   let quakeGain;
   let lastClink = 0;
+  let thunderBuffer;
 
   function unlock() {
     if (context) {
@@ -53,6 +54,7 @@ export function createAudio() {
       digFilter.connect(digGain);
       digGain.connect(context.destination);
 
+      thunderBuffer = rumbleBuffer;
       // Earthquake: the same rumble, much lower and louder.
       quakeGain = context.createGain();
       quakeGain.gain.value = 0;
@@ -96,6 +98,29 @@ export function createAudio() {
     osc.stop(now + 0.14);
   }
 
+  // Thunder: a sharp crack, then a long low roll.
+  function thunder() {
+    if (!context || !thunderBuffer) return;
+    const now = context.currentTime;
+    const source = context.createBufferSource();
+    source.buffer = thunderBuffer;
+    source.playbackRate.value = 0.6 + Math.random() * 0.3;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2400, now);
+    filter.frequency.exponentialRampToValueAtTime(160, now + 1.2);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1.6, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.5, now + 0.4);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(context.destination);
+    source.start(now, Math.random());
+    source.stop(now + 2.5);
+  }
+
   function rumble(level) {
     if (!context || !quakeGain) return;
     quakeGain.gain.setTargetAtTime(level * 1.6, context.currentTime, 0.15);
@@ -121,5 +146,5 @@ export function createAudio() {
     });
   }
 
-  return { unlock, play, chime, clink, rumble };
+  return { unlock, play, chime, clink, rumble, thunder };
 }

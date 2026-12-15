@@ -180,6 +180,7 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     // the ground is shaking at all. Reaches shorten all at once while it
     // shakes, so pieces snap off cleanly instead of sagging a cell at a time.
     quake: 0,
+    lightning: false,
     shaking: false,
     // The original ground surface in each column; deeper ground is stronger.
     groundTop: new Int16Array(width),
@@ -829,6 +830,88 @@ export function quakeScan(world, rng = () => random(world)) {
       x = end;
     }
   }
+}
+
+// --- Lightning ---------------------------------------------------------------
+// A bolt strikes the tallest thing within LIGHTNING_REACH cells of where it
+// comes down: a hilltop, a tower, or a villager standing on top of one. So a
+// tall spire works as a lightning rod for everything around it.
+export const LIGHTNING_REACH = 24;
+export const LIGHTNING_KILL = 2;   // cells: creatures this close to a strike are lost
+
+// Highest open-to-the-sky surface in a column (water counts), or -1.
+export function columnTop(world, x) {
+  for (let y = 0; y < world.height; y += 1) {
+    const c = world.cells[y * world.width + x];
+    if (c !== EMPTY && c !== STEAM && c !== FIRE) return y;
+  }
+  return -1;
+}
+
+// Where a bolt aimed at column x0 lands. Creatures count as tall as their
+// heads: { x, y, creature } (creature is the villager or wolf hit, or null).
+export function strikeTarget(world, x0, creatures = []) {
+  let best = null;
+  const lo = Math.max(0, x0 - LIGHTNING_REACH);
+  const hi = Math.min(world.width - 1, x0 + LIGHTNING_REACH);
+  for (let x = lo; x <= hi; x += 1) {
+    const y = columnTop(world, x);
+    if (y < 0) continue;
+    if (!best || y < best.y || (y === best.y && Math.abs(x - x0) < Math.abs(best.x - x0))) best = { x, y, creature: null };
+  }
+  for (const c of creatures) {
+    if (c.x < lo || c.x > hi) continue;
+    const head = c.y - (c.height || 4) + 1;
+    if (!best || head < best.y) best = { x: c.x, y: head, creature: c };
+  }
+  return best;
+}
+
+// The bolt's effect on the ground where it lands: grass catches fire, clay
+// and adobe fire to brick, brick cracks, stone chips, water boils. Returns
+// the set of water cells connected to the strike (everyone swimming in them
+// is struck too), or an empty set.
+export function lightning(world, x, y) {
+  const r = 2.5;
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const d2 = dx * dx + dy * dy;
+      if (d2 > r * r) continue;
+      const cx = x + dx;
+      const cy = y + dy;
+      if (cx < 0 || cx >= world.width || cy < 0 || cy >= world.height) continue;
+      const i = cy * world.width + cx;
+      const c = world.cells[i];
+      if (c === GRASS) heatCell(world, i, IGNITE_HEAT * 2);
+      else if (c === CLAY || c === ADOBE) heatCell(world, i, BRICK_HEAT);
+      else if (c === BRICK && random(world) < 0.4) turnInto(world, i, CRACKED);
+      else if ((c === BLOCK || c === STONE) && d2 <= 2 && random(world) < 0.35) turnInto(world, i, RUBBLE);
+      else if (c === WATER && d2 <= 2) heatCell(world, i, 40);
+    }
+  }
+  // Water touching the strike conducts it through the whole connected body.
+  const water = new Set();
+  const start = [];
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const cx = x + dx;
+      const cy = y + dy;
+      if (cx < 0 || cx >= world.width || cy < 0 || cy >= world.height) continue;
+      const i = cy * world.width + cx;
+      if (world.cells[i] === WATER && !water.has(i)) { water.add(i); start.push(i); }
+    }
+  }
+  for (let head = 0; head < start.length && water.size < 40000; head += 1) {
+    const i = start[head];
+    const ix = i % world.width;
+    for (const n of [i - world.width, i + world.width, ix > 0 ? i - 1 : -1, ix + 1 < world.width ? i + 1 : -1]) {
+      if (n < 0 || n >= world.cells.length || water.has(n) || world.cells[n] !== WATER) continue;
+      water.add(n);
+      start.push(n);
+    }
+  }
+  wakeAround(world, x, y);
+  return water;
 }
 
 // --- Fire, heat and steam -------------------------------------------------

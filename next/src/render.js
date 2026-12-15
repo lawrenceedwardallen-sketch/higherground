@@ -472,6 +472,63 @@ function drawRain(renderer, world, camera, left, top, storm) {
 }
 
 // Wolves: grey, low and quick, with a bushy tail; legs trot while moving.
+// Lightning: a jagged bolt from the sky to the strike, with a fork, and a
+// white flash over the whole scene for the first few frames.
+function boltRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function drawLightning(renderer, world, camera, left, top, storm) {
+  if (!storm || !storm.flashes || !storm.flashes.length) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  // The sky flash first, so the bolt stays bright on top of it.
+  for (const f of storm.flashes) {
+    if (f.t >= 8) continue;
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.35 * (1 - f.t / 8)).toFixed(3) + ')';
+    ctx.fillRect(-12, -12, renderer.width + 24, renderer.height + 24);
+  }
+  for (const f of storm.flashes) {
+    const rand = boltRandom(f.seed);
+    const alpha = f.t < 8 ? 1 : Math.max(0, 1 - (f.t - 8) / 16);
+    const startY = Math.min(f.y - 10, top - 4);
+    const points = [];
+    let x = f.x + (rand() - 0.5) * 30;
+    for (let y = startY; y < f.y; y += 4 + rand() * 4) {
+      points.push([x, y]);
+      x += (rand() - 0.5) * 6;
+      x += (f.x - x) * Math.min(1, 4 / Math.max(4, f.y - y));
+    }
+    points.push([f.x + 0.5, f.y]);
+    const fork = Math.floor(points.length * (0.4 + rand() * 0.3));
+    const path = (list) => {
+      ctx.beginPath();
+      list.forEach(([px, py], i) => { const sx = (px - left) * s; const sy = (py - top) * s; if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
+      ctx.stroke();
+    };
+    const branch = [points[fork]];
+    let bx = points[fork][0];
+    let by = points[fork][1];
+    for (let k = 0; k < 4; k += 1) { bx += (rand() < 0.5 ? -1 : 1) * (2 + rand() * 4); by += 3 + rand() * 4; branch.push([bx, by]); }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(190,200,255,' + (0.35 * alpha).toFixed(3) + ')';
+    ctx.lineWidth = Math.max(5, s * 1.6);
+    path(points);
+    ctx.strokeStyle = 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
+    ctx.lineWidth = Math.max(2, s * 0.6);
+    path(points);
+    ctx.lineWidth = Math.max(1, s * 0.35);
+    path(branch);
+  }
+}
+
 // Grey smoke rising where a wolf burned.
 function drawPuffs(renderer, world, camera, left, top) {
   if (!world.puffs || !world.puffs.length) return;
@@ -638,6 +695,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
   drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
   drawFlames(renderer, world, camera, left, top, performance.now() / 1000);
   drawRain(renderer, world, camera, left, top, storm);
+  drawLightning(renderer, world, camera, left, top, storm);
   if (world.showGoal) drawGoal(renderer, world, camera, left, top);
   drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);
   drawAngels(renderer, world, camera, left, top);

@@ -79,9 +79,18 @@ World state that levels set (villagers, wolves, flags, storm/raid flags) is rese
 - Measured in the browser with three 4-wide piers (24 to 40 tall) and a deck over 8 villagers: piers shook down to about 20, the deck fell, 4 villagers lost.
 - Tests in `tests/stone.test.mjs`.
 
+## Also built this session: lightning storms
+
+- `sim.js`: `columnTop`, `strikeTarget` (tallest within `LIGHTNING_REACH` 24, creatures by head height), `lightning` (ground effects; returns the connected water set), `LIGHTNING_KILL` 2.
+- `storm.js`: `createStorm(rate, seconds, bolts)`; `strike()` marks villagers `struck` (lost as 'lightning' in `villagers.js`) and wolves gone with a puff; `storm.flashes` drive the drawing. No strikes in the first 2 s.
+- `render.js`: `drawLightning` (seeded jagged bolt with a fork, sky flash drawn under the bolt). `audio.js`: `thunder()`. Main plays thunder and a buzz on each new strike.
+- Free build: **Lightning storm** button (`LIGHTNING_STORM` in `levels.js`: 0.8 rain, 30 s, 0.5 bolts a second). The timer reads "Lightning · Ns".
+- Measured on a Free build site: untouched 8/8 one run and 3/8 the next (luck); with three 45-tall stone spires around the village, 8/8 and 7/8.
+- Tests: `tests/lightning.test.mjs`.
+
 ## Next
 
-Law playtests M7 in Free build (and era 1 and M4). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
+Law playtests M7 and lightning in Free build (and era 1 and M4). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
 
 Older note: Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 

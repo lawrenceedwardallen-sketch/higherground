@@ -9,7 +9,7 @@ import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
-import { FREE_BUILD, LEVELS, groundProfile, loadProgress, saveProgress } from './levels.js';
+import { FREE_BUILD, LEVELS, LIGHTNING_STORM, groundProfile, loadProgress, saveProgress } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
@@ -40,7 +40,8 @@ function buildWorld(level, seed) {
 }
 
 let world = buildWorld(levelAt(levelIndex), siteSeed);
-const storm = createStorm(levelAt(levelIndex).rain, levelAt(levelIndex).seconds);
+const storm = createStorm(levelAt(levelIndex).rain, levelAt(levelIndex).seconds, levelAt(levelIndex).bolts);
+let flashesSeen = 0;
 const raid = createRaid();
 const quake = createQuake();
 let pickFrame = 0;
@@ -79,7 +80,8 @@ function resetWorld(sameSite = false) {
   if (!sameSite && !level.ground) siteSeed = (Math.random() * 0xffffffff) >>> 0;
   if (level.ground) siteSeed = 1000 + levelIndex;
   Object.assign(world, buildWorld(level, siteSeed));
-  Object.assign(storm, createStorm(level.rain, level.seconds));
+  Object.assign(storm, createStorm(level.rain, level.seconds, level.bolts || 0));
+  world.lightning = (level.bolts || 0) > 0;
   Object.assign(raid, createRaid(level.wolves || 0, level.every || 4, level.den || 0.02));
   Object.assign(quake, createQuake());
   heightHeld = 0;
@@ -145,6 +147,13 @@ const ui = createUI({
     audio.unlock();
     if ((levelAt(levelIndex).type || 'survival') === 'raid') startRaid(world, raid);
     else startStorm(world, storm);
+  },
+  // Free build: a lightning storm (lighter rain, frequent strikes) on demand.
+  onLightning: () => {
+    audio.unlock();
+    Object.assign(storm, createStorm(LIGHTNING_STORM.rain, LIGHTNING_STORM.seconds, LIGHTNING_STORM.bolts));
+    world.lightning = true;
+    startStorm(world, storm);
   },
   onQuake: () => {
     audio.unlock();
@@ -246,6 +255,12 @@ function frame(now) {
     }
   }
   audio.rumble(world.quake);
+  // Thunder with each new strike.
+  if (storm.flashes.length && storm.flashes[storm.flashes.length - 1] !== flashesSeen) {
+    const latest = storm.flashes[storm.flashes.length - 1];
+    if (latest.t < 6) { audio.thunder(); vibrate(40); }
+    flashesSeen = latest;
+  }
   renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm, ui.getMaterial());
   const status = challengeStatus();
   // Earthquakes are on demand in Free build for now; stone-era levels will
