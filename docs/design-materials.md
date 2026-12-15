@@ -32,9 +32,9 @@ Nine reactions make up the building chain, and three more define how fire behave
 
 | # | Inputs | Result | What it's for |
 | --- | --- | --- | --- |
-| 1 | Dirt + a little water | Damp dirt | Holds steeper slopes and packs firm |
-| 2 | Dirt + more water | Clay | Cohesive; holds overhangs; sculptable |
-| 3 | Clay + too much water | Mud | Runny, slumps; dries back into clay |
+| 1 | Dirt + water, 1:1 | Clay | Cohesive; holds overhangs up to 8 cells; sculptable. Water soaks through clay to reach dirt below |
+| 2 | (Retired) | Damp dirt | No longer made by water |
+| 3 | Clay + water with no dirt left to soak into | Mud | Runny, slumps; dries back into clay |
 | 4 | Clay + sun over time | Adobe | Medium strength, but rain softens it again |
 | 5 | Clay or adobe + fire | Fired brick | Strong, permanent, waterproof |
 | 6 | Brick + too much fire | Cracked brick | Weak; overfiring makes firing a skill |

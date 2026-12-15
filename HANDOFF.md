@@ -22,7 +22,9 @@ Two builds:
 - **Stretched screen (the real cursor bug):** the canvas was drawn at `innerHeight` but displayed at `100vh`. In phone browsers the address bar makes these differ, so the whole picture was stretched downward and the cursor appeared about 50 px below the finger. The canvas is now sized from its real on-screen box. The root prototype has the same flaw; it only looked right inside the Claude app.
 - **Cache-busting:** phones were running cached old code. `next/index.html` now versions every module URL (see `AGENTS.md`).
 - **Pond:** it drained into its own banks within seconds, leaving no water to gather. Now it sits in a bigger, levelled, stone-lined bowl. All earth (loose, packed, grass, damp, clay) soaks up water; stone doesn't.
-- **Water reactions:** water now seeps through wet earth into drier earth, so a puddle wets a patch instead of turning one spot to mud. Thresholds: 1 water makes damp dirt, 2–3 clay, 4+ mud. Damp dirt is darker so it reads against packed earth.
+- **Water makes clay 1:1** (Law's call): each water cell turns one cell of earth into clay, soaking through clay to reach earth below. Water on clay with no earth in reach makes mud. Damp dirt is no longer made by water.
+- **The bucket keeps clay:** dug clay or mud pours back out as clay, last in first out. The bucket shows dirt and clay counts; the Pour button says what comes out next.
+- **Clay span:** clay holds overhangs up to 8 cells out from support, then drops. Floating clay clusters no longer stay in the air.
 - **Floating materials:** damp dirt and clay used to hang in mid-air when undercut. Now damp dirt drops (and rarely slides, so it holds steep slopes); clay holds if anything solid is beside it (overhangs work) and drops otherwise.
 - **Mud** now runs sideways like a thick liquid.
 - **Drying:** mud dried, and damp dirt dried, all at once on a global timer (whole areas flipped in one frame), and only in awake chunks. Now drying happens gradually on random cells across the whole world, so it never keeps chunks awake.
@@ -39,8 +41,8 @@ Two builds:
 
 ## Questions for Law
 
-- Digging clay or mud puts plain dirt in the bucket, so poured material comes out as loose dirt. Should the bucket keep clay as clay?
-- Do damp dirt, clay and mud read clearly enough at a glance?
+- Do clay and mud read clearly enough at a glance?
+- Is an 8-cell clay overhang the right reach?
 
 ## Known bugs
 

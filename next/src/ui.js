@@ -1,4 +1,4 @@
-import { BUCKET_CAPACITY, WATER_CAPACITY } from './sim.js';
+import { BUCKET_CAPACITY, CLAY, LOOSE, WATER_CAPACITY, loadCount, loadTop } from './sim.js';
 
 const element = (id) => document.getElementById(id);
 
@@ -9,6 +9,10 @@ export function createUI({ onReset, onToolChange }) {
   const bucketNumber = element('bn');
   const bucketCapacity = element('bc');
   const bucketFill = element('fill');
+  const clayFill = element('cfill');
+  const dirtNumber = element('dn');
+  const clayNumber = element('cn');
+  const pourLabel = element('pourLabel');
   const waterNumber = element('wn');
   const waterFill = element('wfill');
   const waterCapacity = element('wc');
@@ -51,8 +55,15 @@ export function createUI({ onReset, onToolChange }) {
   function update(world, fps, awakeChunks) {
     if (world.bucket !== shownBucket) {
       shownBucket = world.bucket;
+      const dirt = loadCount(world, LOOSE);
+      const clay = loadCount(world, CLAY);
       bucketNumber.textContent = world.bucket;
-      bucketFill.style.width = (world.bucket / BUCKET_CAPACITY * 100) + '%';
+      dirtNumber.textContent = dirt;
+      clayNumber.textContent = clay;
+      bucketFill.style.width = (dirt / BUCKET_CAPACITY * 100) + '%';
+      clayFill.style.width = (clay / BUCKET_CAPACITY * 100) + '%';
+      const next = loadTop(world);
+      pourLabel.textContent = next === CLAY ? 'Pour clay' : next === LOOSE ? 'Pour dirt' : 'Pour';
     }
     if (world.waterBucket !== shownWater) {
       shownWater = world.waterBucket;

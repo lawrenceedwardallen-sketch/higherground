@@ -22,6 +22,7 @@ const ABSORB_CHANCE = 0.3;
 const DAMP_SLIDE_CHANCE = 0.12;
 const MUD_FLOW_CHANCE = 0.12;
 const WATER_FLOW_CHANCE = 0.22;
+export const MAX_CLAY_SPAN = 8;
 
 export function isSolid(type) {
   return type !== EMPTY && type !== WATER;
@@ -86,8 +87,12 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     tick: 0,
     randomState: (seed >>> 0) || 1,
     bucket: 0,
+    // What's in the bucket, in the order it went in: runs of [material, count].
+    // Pouring takes from the top, so you pour back what you dug last.
+    load: [],
     waterBucket: 0,
     wetness: new Uint8Array(width * height),
+    support: new Uint8Array(width * height),
     moved: 0,
     won: false,
     stableGoalSteps: 0,
@@ -179,6 +184,7 @@ function moveCell(world, from, to, changedChunks) {
   world.cells[to] = world.cells[from];
   world.shade[to] = world.shade[from];
   world.wetness[to] = world.wetness[from];
+  world.support[to] = world.support[from];
   world.cells[from] = EMPTY;
   world.wetness[from] = 0;
   touchCell(world, x1, y1);
@@ -240,12 +246,32 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       if (random(world) < MUD_FLOW_CHANCE) flowSideways(world, x, index, changedChunks);
       return;
     case CLAY: {
-      // Clay sticks to anything solid beside it, so it can overhang.
-      // It only drops when nothing holds it from below or either side.
-      if (y + 1 >= world.height || world.cells[index + world.width] !== EMPTY) return;
-      const leftHeld = x > 0 && isSolid(world.cells[index - 1]);
-      const rightHeld = x + 1 < world.width && isSolid(world.cells[index + 1]);
-      if (!leftHeld && !rightHeld) moveCell(world, index, index + world.width, changedChunks);
+      // Clay sticks to what's beside it, so it can overhang, but only so far:
+      // each clay cell's support is 0 if something solid is under it, else one
+      // more than its best-supported side neighbour. Past MAX_CLAY_SPAN it drops.
+      const below = y + 1 < world.height ? world.cells[index + world.width] : STONE;
+      let support = 0;
+      if (below === EMPTY || below === WATER) {
+        let best = 255;
+        for (const side of [-1, 1]) {
+          const nx = x + side;
+          if (nx < 0 || nx >= world.width) continue;
+          const t = world.cells[index + side];
+          if (!isSolid(t)) continue;
+          const v = t === CLAY ? world.support[index + side] : 0;
+          if (v < best) best = v;
+        }
+        support = Math.min(255, best + 1);
+      }
+      if (support > MAX_CLAY_SPAN) {
+        world.support[index] = 0;
+        moveCell(world, index, index + world.width, changedChunks);
+        return;
+      }
+      if (world.support[index] !== support) {
+        world.support[index] = support;
+        changedChunks.add(chunkIndex);
+      }
       return;
     }
     case PACKED:
@@ -349,6 +375,7 @@ export function dig(world, x, y) {
       }
       if (material === LOOSE || material === PACKED || material === GRASS || material === DAMP || material === CLAY || material === MUD) {
         world.cells[index] = EMPTY;
+        loadPush(world, material === CLAY || material === MUD ? CLAY : LOOSE);
         world.bucket += 1;
         world.moved += 1;
         count += 1;
@@ -401,26 +428,40 @@ export function pourWater(world, x, y) {
   return placed;
 }
 
-// Water seeps through already-wet earth into drier earth below or beside
-// it, so a puddle wets a patch of ground instead of turning one spot to mud.
-function seep(world, start) {
-  let index = start;
-  for (let hop = 0; hop < 4 && world.wetness[index] >= 2; hop += 1) {
-    const x = index % world.width;
-    const y = Math.floor(index / world.width);
-    const options = [];
-    if (y + 1 < world.height) options.push(index + world.width, index + world.width);
-    if (x > 0) options.push(index - 1);
-    if (x + 1 < world.width) options.push(index + 1);
-    const next = options[Math.floor(random(world) * options.length)];
-    if (!absorbs(world.cells[next]) || world.wetness[next] >= world.wetness[index]) break;
-    index = next;
-  }
-  return index;
+// Earth that water turns into clay.
+function becomesClay(type) {
+  return type === LOOSE || type === PACKED || type === GRASS || type === DAMP;
 }
 
-// Water soaks into neighbouring dirt: a little makes damp dirt, more makes
-// clay, too much makes mud. The water cell is used up.
+// From a cell the water touches, find the nearest earth to turn into clay,
+// passing through clay (water soaks through clay). Prefers going down.
+// Returns -1 if there's no earth within reach.
+function findEarth(world, start) {
+  if (becomesClay(world.cells[start])) return start;
+  if (world.cells[start] !== CLAY) return -1;
+  const queue = [start];
+  const seen = new Set(queue);
+  for (let head = 0; head < queue.length && head < 60; head += 1) {
+    const index = queue[head];
+    const x = index % world.width;
+    const y = Math.floor(index / world.width);
+    const next = [];
+    if (y + 1 < world.height) next.push(index + world.width);
+    if (x > 0) next.push(index - 1);
+    if (x + 1 < world.width) next.push(index + 1);
+    for (const n of next) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      if (becomesClay(world.cells[n])) return n;
+      if (world.cells[n] === CLAY) queue.push(n);
+    }
+  }
+  return -1;
+}
+
+// One water cell turns one cell of earth into clay (1:1), soaking through
+// clay to reach earth below or beside it. Water that touches clay with no
+// earth within reach turns that clay to mud instead.
 function reactWater(world, x, y, index, changedChunks) {
   if (random(world) >= ABSORB_CHANCE) return false;
   const neighbors = [
@@ -429,20 +470,50 @@ function reactWater(world, x, y, index, changedChunks) {
     x + 1 < world.width ? index + 1 : -1,
     y > 0 ? index - world.width : -1,
   ];
-  for (let near of neighbors) {
-    if (near < 0 || !absorbs(world.cells[near])) continue;
-    near = seep(world, near);
-    const wet = Math.min(255, world.wetness[near] + 1);
-    world.wetness[near] = wet;
+  for (const near of neighbors) {
+    if (near < 0) continue;
+    const type = world.cells[near];
+    if (!becomesClay(type) && type !== CLAY) continue;
+    let target = findEarth(world, near);
+    let result = CLAY;
+    if (target < 0) { target = near; result = MUD; }
     world.cells[index] = EMPTY;
     world.wetness[index] = 0;
-    world.cells[near] = wet < 2 ? DAMP : wet < 4 ? CLAY : MUD;
+    world.cells[target] = result;
+    world.support[target] = 0;
     touchCell(world, x, y);
-    touchCell(world, near % world.width, Math.floor(near / world.width));
+    touchCell(world, target % world.width, Math.floor(target / world.width));
     changedChunks.add(Math.floor(y / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE));
     return true;
   }
   return false;
+}
+
+function loadPush(world, type) {
+  const top = world.load[world.load.length - 1];
+  if (top && top[0] === type) top[1] += 1;
+  else world.load.push([type, 1]);
+}
+
+function loadPop(world) {
+  const top = world.load[world.load.length - 1];
+  if (!top) return EMPTY;
+  top[1] -= 1;
+  if (top[1] <= 0) world.load.pop();
+  world.bucket -= 1;
+  return top[0];
+}
+
+// What the next pour will put down.
+export function loadTop(world) {
+  const top = world.load[world.load.length - 1];
+  return top ? top[0] : EMPTY;
+}
+
+export function loadCount(world, type) {
+  let n = 0;
+  for (const [t, c] of world.load) if (t === type) n += c;
+  return n;
 }
 
 export function pour(world, x, y) {
@@ -456,9 +527,10 @@ export function pour(world, x, y) {
     if (cellX < 0 || cellX >= world.width || cellY < 0 || cellY >= world.height) continue;
     const index = cellY * world.width + cellX;
     if (world.cells[index] !== EMPTY) continue;
-    world.cells[index] = LOOSE;
+    world.cells[index] = loadPop(world);
     world.shade[index] = Math.floor(random(world) * 256);
-    world.bucket -= 1;
+    world.wetness[index] = 0;
+    world.support[index] = 0;
     placed += 1;
     touchCell(world, cellX, cellY);
   }

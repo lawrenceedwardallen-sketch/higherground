@@ -48,15 +48,42 @@ test('the pond keeps its water', () => {
   assert.equal(S.countAwakeChunks(w), 0, 'a still pond sleeps');
 });
 
-test('water turns dirt damp, then clay, then mud', () => {
+test('one water makes one clay, soaking through clay to the dirt below', () => {
   const w = emptyWorld();
-  put(w, 48, 94, S.LOOSE);
-  for (const x of [47, 49]) { put(w, x, 94, S.STONE); put(w, x, 93, S.STONE); }
+  for (let y = 80; y < 95; y += 1) put(w, 48, y, S.LOOSE);
+  for (let y = 80; y < 95; y += 1) for (const x of [47, 49]) put(w, x, y, S.STONE);
+  for (const x of [47, 49]) put(w, x, 79, S.STONE);
   // Add water one cell at a time and step only until it soaks in.
-  const feed = (n) => { for (let i = 0; i < n; i += 1) { put(w, 48, 93, S.WATER); let guard = 0; while (at(w, 48, 93) === S.WATER && guard < 500) { S.stepWorld(w); guard += 1; } } };
-  feed(1); assert.equal(at(w, 48, 94), S.DAMP);
-  feed(1); assert.equal(at(w, 48, 94), S.CLAY);
-  feed(2); assert.equal(at(w, 48, 94), S.MUD);
+  const feed = (n) => { for (let i = 0; i < n; i += 1) { put(w, 48, 79, S.WATER); let guard = 0; while (at(w, 48, 79) === S.WATER && guard < 500) { S.stepWorld(w); guard += 1; } } };
+  feed(5);
+  assert.equal(count(w, [S.CLAY]), 5, '5 water made 5 clay');
+  assert.equal(at(w, 48, 80), S.CLAY);
+  assert.equal(at(w, 48, 84), S.CLAY);
+  assert.equal(at(w, 48, 85), S.LOOSE);
+});
+
+test('water on clay with no dirt left makes mud', () => {
+  const w = emptyWorld();
+  put(w, 48, 94, S.CLAY);
+  for (const x of [47, 49]) { put(w, x, 94, S.STONE); put(w, x, 93, S.STONE); }
+  put(w, 48, 93, S.WATER);
+  steps(w, 200);
+  assert.equal(at(w, 48, 94), S.MUD);
+});
+
+test('dug clay comes back out as clay, last in first out', () => {
+  const w = emptyWorld();
+  for (let x = 30; x < 40; x += 1) put(w, x, 94, S.LOOSE);
+  for (let x = 60; x < 70; x += 1) put(w, x, 94, S.CLAY);
+  S.dig(w, 35, 94);
+  S.dig(w, 65, 94);
+  assert.equal(S.loadTop(w), S.CLAY);
+  assert.ok(S.loadCount(w, S.CLAY) > 0 && S.loadCount(w, S.LOOSE) > 0);
+  const clayCount = S.loadCount(w, S.CLAY);
+  const before = count(w, [S.CLAY]);
+  for (let i = 0; i < 20 && S.loadTop(w) === S.CLAY; i += 1) S.pour(w, 20, 50);
+  assert.equal(count(w, [S.CLAY]) - before, clayCount, 'poured all the clay as clay');
+  assert.equal(S.loadTop(w), S.LOOSE, 'dirt comes out next');
 });
 
 test('water soaks into natural ground', () => {
@@ -66,7 +93,8 @@ test('water soaks into natural ground', () => {
   w.waterBucket = 200;
   for (let i = 0; i < 20; i += 1) { S.pourWater(w, x, y - 4); S.stepWorld(w); }
   steps(w, 300);
-  assert.ok(count(w, [S.DAMP, S.CLAY, S.MUD]) > 20, 'ground got wet: ' + count(w, [S.DAMP, S.CLAY, S.MUD]));
+  const placed = 200 - w.waterBucket;
+  assert.ok(count(w, [S.CLAY]) >= placed * 0.9, 'clay ' + count(w, [S.CLAY]) + ' from ' + placed + ' water');
 });
 
 test('mud dries back into clay', () => {
@@ -94,6 +122,13 @@ test('clay overhangs stay up; loose clay falls', () => {
   assert.equal(at(w, 21, 70), S.CLAY, 'clay beside a wall holds');
   assert.equal(at(w, 22, 70), S.CLAY, 'clay beside clay holds');
   assert.equal(at(w, 60, 40), S.EMPTY, 'lone clay fell');
+  put(w, 70, 30, S.CLAY); put(w, 71, 30, S.CLAY);
+  steps(w, 100);
+  assert.equal(at(w, 70, 30), S.EMPTY, 'a floating pair of clay fell');
+  for (let x = 21; x < 21 + S.MAX_CLAY_SPAN + 4; x += 1) put(w, x, 75, S.CLAY);
+  steps(w, 200);
+  assert.equal(at(w, 21 + S.MAX_CLAY_SPAN - 1, 75), S.CLAY, 'a ledge holds out to the span limit');
+  assert.equal(at(w, 21 + S.MAX_CLAY_SPAN + 2, 75), S.EMPTY, 'beyond it, clay drops');
 });
 
 test('the goal counts clay as well as dirt', () => {

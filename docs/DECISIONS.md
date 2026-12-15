@@ -4,6 +4,9 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | Water makes clay 1:1: each water cell turns one cell of earth into clay, soaking through clay to reach earth. Water on clay with no earth in reach makes mud. Damp dirt is no longer made by water. | Law: needs much more clay per water. |
+| 2026-12-15 | The bucket keeps what you dig: dug clay (and mud) pours back out as clay. Last in, first out; the Pour button shows what comes next. | Law: dug clay must stay clay. |
+| 2026-12-15 | Clay overhangs reach up to 8 cells from support; beyond that, clay drops. | Stops floating clay clusters while keeping ledges. |
 | 2026-12-15 | Two builds: the root is the last approved build, `next/` is work in progress. | Law always has a working build and a clear test link. |
 | 2026-12-15 | Touch: the tool acts above the finger. Ring at the aim point, a 48 px line from the ring's bottom edge to the fingertip; the gap grows with the ring at higher zoom. A magnifier was tried and rejected. | Law: the finger must sit at the tip of the line, never on the ring. |
 | 2026-12-15 | Claude is the main builder. Codex gets only small, fully specified tasks. | Codex's first run ignored the repo rules and needed cleanup. |
