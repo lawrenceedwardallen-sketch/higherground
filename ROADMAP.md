@@ -27,17 +27,17 @@ Done when:
 - [ ] `node tests/sim.test.mjs` runs headless and checks that dirt is conserved (pour then settle loses no grains) and that sleeping chunks wake when disturbed.
 - [ ] Everything the prototype did still works: dig, pour, bucket limit, cave-ins, stone, goal flag, sound.
 
-## M2: Water and clay (not started)
+## M2: Water and clay (in progress)
 
 Goal: the first material reactions, the heart of the game.
 
 Done when:
 
-- [ ] Water: a new tool (bucket) pours water that flows, pools and spreads.
-- [ ] Reactions 1–3 from `docs/design-materials.md`: dirt + a little water becomes damp dirt (holds steeper slopes); more water makes clay (holds overhangs, doesn't slide); too much water makes mud (runny), which dries back to clay.
-- [ ] Each state is clearly different at a glance.
-- [ ] Water is gathered (dug from a pond or river) into its own carry limit, separate from dirt.
-- [ ] Tool switching stays one tap; the toolbar shows dig, pour and water.
+- [x] Water: a new tool (bucket) pours water that flows, pools and spreads.
+- [x] Reactions 1–3 from `docs/design-materials.md`: dirt + a little water becomes damp dirt (holds steeper slopes); more water makes clay (holds overhangs, doesn't slide); too much water makes mud (runny), which dries back to clay.
+- [x] Each state is clearly different at a glance.
+- [x] Water is gathered (dug from a pond or river) into its own carry limit, separate from dirt.
+- [x] Tool switching stays one tap; the toolbar shows dig, pour and water.
 - [ ] Tests for each reaction.
 
 ## M3: Villagers and the first real level (not started)
