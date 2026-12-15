@@ -1,10 +1,14 @@
-import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE } from './sim.js';
+import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD } from './sim.js';
 
 const PALETTE = {
   [LOOSE]: [156, 108, 64, 20],
   [PACKED]: [110, 75, 45, 14],
   [GRASS]: [96, 142, 66, 16],
   [STONE]: [132, 129, 124, 18],
+  [WATER]: [63, 151, 204, 8],
+  [DAMP]: [91, 69, 51, 12],
+  [CLAY]: [169, 91, 67, 11],
+  [MUD]: [109, 91, 75, 10],
 };
 
 export function createRenderer(canvas) {
@@ -73,7 +77,7 @@ function paintDirtyChunks(renderer, world) {
           pixels[pixelIndex + 2] = sky[2];
         } else {
           const color = PALETTE[material] || PALETTE[PACKED];
-          const variation = (world.shade[cellIndex] / 255 - 0.5) * 2 * color[3];
+          const variation = material === WATER ? 0 : (world.shade[cellIndex] / 255 - 0.5) * 2 * color[3];
           pixels[pixelIndex] = (color[0] + variation) * depth;
           pixels[pixelIndex + 1] = (color[1] + variation) * depth;
           pixels[pixelIndex + 2] = (color[2] + variation) * depth;
@@ -141,16 +145,18 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
 
   if (pointer && (pointer.down || (pointer.over && !pointer.touch))) {
     const radius = (tool === 'dig' ? 4.5 : 2.5) * camera.scale;
+    const aimX = pointer.touch && pointer.down ? pointer.aimX : pointer.x;
+    const aimY = pointer.touch && pointer.down ? pointer.aimY : pointer.y;
     ctx.lineWidth = 2;
     ctx.strokeStyle = tool === 'dig' ? 'rgba(255,246,228,.95)' : 'rgba(217,160,94,1)';
     ctx.beginPath();
-    ctx.arc(pointer.x, pointer.y, radius + 3, 0, Math.PI * 2);
+    ctx.arc(aimX, aimY, radius + 3, 0, Math.PI * 2);
     ctx.stroke();
     if (pointer.touch && pointer.down) {
       ctx.strokeStyle = 'rgba(255,246,228,.35)';
       ctx.beginPath();
-      ctx.moveTo(pointer.x, pointer.y + radius + 5);
-      ctx.lineTo(pointer.x, pointer.y + 56);
+      ctx.moveTo(aimX, aimY + radius + 5);
+      ctx.lineTo(pointer.x, pointer.y);
       ctx.stroke();
     }
   }
