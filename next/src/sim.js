@@ -1452,10 +1452,14 @@ export function pour(world, x, y, material = LOOSE) {
   return placed;
 }
 
+export const GOAL_NEAR = 4;
 export function goalReached(world) {
   let supportedGrains = 0;
   const row = world.goalY * world.width;
-  for (let x = 0; x < world.width; x += 1) {
+  // Only built ground at the flag counts (within GOAL_NEAR cells of it).
+  const lo = Math.max(0, world.goalX - GOAL_NEAR);
+  const hi = Math.min(world.width - 1, world.goalX + GOAL_NEAR);
+  for (let x = lo; x <= hi; x += 1) {
     const built = world.cells[row + x];
     if ((built === LOOSE || built === DAMP || built === CLAY || built === MUD || built === ADOBE
       || built === BRICK || built === BLOCK || built === RUBBLE)

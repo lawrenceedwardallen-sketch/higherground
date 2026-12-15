@@ -110,7 +110,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
         goal.textContent = phase === 'build' ? 'Keep the wolves away from the village' : 'Hold them off!';
       } else if (type === 'height') {
         stormTimer.textContent = 'You reached the flag';
-        goal.textContent = 'Build a mound up to the flag';
+        goal.textContent = 'Build up to the flag';
       } else {
         if (phase === 'rain') stormTimer.textContent = (world.lightning ? 'Lightning · ' : 'Storm · ') + left + 's';
         else if (phase === 'settle') stormTimer.textContent = 'The rain has stopped…';

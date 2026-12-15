@@ -88,7 +88,12 @@ function resetWorld(sameSite = false) {
   heightHeld = 0;
   heightDone = false;
   Object.assign(camera, createCamera(world, width, height));
-  focusOnVillagers();
+  // Height levels open on the flag; the others on the villagers.
+  if (level.type === 'height') {
+    camera.x = world.goalX;
+    camera.y = world.goalY + 12;
+    resizeCamera(camera, world, width, height);
+  } else focusOnVillagers();
   ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint, level.type || 'survival');
 }
 
