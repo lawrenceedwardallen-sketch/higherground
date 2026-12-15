@@ -21,7 +21,7 @@ The owner and creative director is Law. He makes the design calls. Agents build.
 
 - **One milestone per session.** Do the current milestone, nothing beyond it. If you finish early, polish and test that milestone; do not start the next one.
 - **Stop at "done when".** Every item on the milestone's list must be true before you call it done.
-- **Two builds, two links.** The repo root (`/index.html`) is the last build Law approved. `next/` is the work in progress; all new work goes there. Never edit the root build unless Law approves a milestone and asks you to promote `next/` to the root.
+- **Two builds, two links.** The repo root (`/index.html`) is the last build Law approved. `next/` is the work in progress; all new work goes there. Never edit the root build unless Law approves a milestone; then promote by copying `next/index.html` and `next/src/` to the root.
   - Approved: https://lawrenceedwardallen-sketch.github.io/higherground/
   - In progress: https://lawrenceedwardallen-sketch.github.io/higherground/next/
 - **Never leave `main` broken.** `main` is deployed to GitHub Pages and Law playtests it on his phone. Every commit on `main` must load and play, and `node tests/sim.test.mjs` must pass.
@@ -68,7 +68,7 @@ Update the milestone's status in `ROADMAP.md`. Add any new design or technical d
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The last approved build (currently the original prototype) |
+| `index.html`, `src/` | The last approved build (a copy of `next/` at approval) |
 | `next/` | The work-in-progress build: `next/index.html` and its modules in `next/src/` |
 | `tests/sim.test.mjs` | Node tests for the simulation |
 | `preview/m1/` | Old link; redirects to `next/` |

@@ -1,0 +1,299 @@
+import { toolRingRadius, touchAim } from './input.js';
+import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED } from './sim.js';
+
+const PALETTE = {
+  [LOOSE]: [156, 108, 64, 20],
+  [PACKED]: [110, 75, 45, 14],
+  [SEALED]: [110, 75, 45, 14],
+  [GRASS]: [96, 142, 66, 16],
+  [STONE]: [132, 129, 124, 18],
+  [WATER]: [63, 151, 204, 8],
+  // Wet states must read at a glance: damp is dark brown, clay is
+  // terracotta, mud is a cool grey-brown.
+  [DAMP]: [66, 42, 26, 10],
+  [CLAY]: [196, 104, 60, 12],
+  [MUD]: [78, 70, 68, 8],
+};
+
+export function createRenderer(canvas) {
+  const context = canvas.getContext('2d', { alpha: false });
+  const worldCanvas = document.createElement('canvas');
+  const worldContext = worldCanvas.getContext('2d', { alpha: false });
+  return {
+    canvas,
+    context,
+    worldCanvas,
+    worldContext,
+    width: 0,
+    height: 0,
+    dpr: 1,
+  };
+}
+
+export function resizeRenderer(renderer, width, height) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (renderer.width === width && renderer.height === height && renderer.dpr === dpr) return;
+  renderer.width = width;
+  renderer.height = height;
+  renderer.dpr = dpr;
+  renderer.canvas.width = Math.round(width * dpr);
+  renderer.canvas.height = Math.round(height * dpr);
+  renderer.worldContext.imageSmoothingEnabled = false;
+}
+
+function skyColor(worldY, surfaceY) {
+  const t = Math.max(0, Math.min(1, worldY / Math.max(1, surfaceY)));
+  return [157 + 88 * t, 192 + 33 * t, 220 - 36 * t];
+}
+
+// The world is painted at SUB pixels per cell. Each chunk's grid of
+// materials is smoothed with two passes of EPX (a classic pixel-art
+// upscaler that rounds corners and turns stair-steps into clean diagonals),
+// then coloured with fine grain, water depth, a water surface line and a
+// light rim on top edges. The simulation itself is unchanged.
+export const SUB = 4;
+const MARGIN = 2;
+const WATER_SHALLOW = [70, 160, 210];
+const WATER_DEEP = [26, 88, 142];
+const WATER_SURFACE = [190, 230, 246];
+
+function epx(src, w, h) {
+  const w2 = w * 2;
+  const out = new Uint8Array(w2 * h * 2);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const p = src[y * w + x];
+      const a = y > 0 ? src[(y - 1) * w + x] : p;
+      const b = x + 1 < w ? src[y * w + x + 1] : p;
+      const c = x > 0 ? src[y * w + x - 1] : p;
+      const d = y + 1 < h ? src[(y + 1) * w + x] : p;
+      const o = (y * 2) * w2 + x * 2;
+      out[o] = (c === a && c !== d && a !== b) ? a : p;
+      out[o + 1] = (a === b && a !== c && b !== d) ? b : p;
+      out[o + w2] = (d === c && d !== b && c !== a) ? c : p;
+      out[o + w2 + 1] = (b === d && b !== a && d !== c) ? d : p;
+    }
+  }
+  return out;
+}
+
+// Cheap, stable noise for fine grain texture.
+function grain(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  return ((h ^ (h >>> 16)) & 255) / 127.5 - 1;
+}
+
+function waterDepth(world, x, y) {
+  let depth = 0;
+  for (let yy = y - 1; yy >= 0 && depth < 14 && world.cells[yy * world.width + x] === WATER; yy -= 1) depth += 1;
+  return depth;
+}
+
+function paintChunk(renderer, world, chunkX, chunkY) {
+  const startX = chunkX * CHUNK_SIZE;
+  const startY = chunkY * CHUNK_SIZE;
+  const cw = Math.min(CHUNK_SIZE, world.width - startX);
+  const ch = Math.min(CHUNK_SIZE, world.height - startY);
+  const gw = cw + MARGIN * 2;
+  const gh = ch + MARGIN * 2;
+  const grid = new Uint8Array(gw * gh);
+  for (let j = 0; j < gh; j += 1) {
+    const y = Math.max(0, Math.min(world.height - 1, startY - MARGIN + j));
+    for (let i = 0; i < gw; i += 1) {
+      const x = Math.max(0, Math.min(world.width - 1, startX - MARGIN + i));
+      grid[j * gw + i] = world.cells[y * world.width + x];
+    }
+  }
+  const fine = epx(epx(grid, gw, gh), gw * 2, gh * 2);
+  const fw = gw * SUB;
+  const off = MARGIN * SUB;
+
+  // Water depth per cell column, for shading.
+  const depth = new Uint8Array(cw * ch);
+  for (let x = 0; x < cw; x += 1) {
+    let d = waterDepth(world, startX + x, startY);
+    for (let y = 0; y < ch; y += 1) {
+      if (world.cells[(startY + y) * world.width + startX + x] === WATER) { depth[y * cw + x] = d; d += 1; }
+      else d = 0;
+    }
+  }
+
+  const pw = cw * SUB;
+  const ph = ch * SUB;
+  const image = renderer.worldContext.createImageData(pw, ph);
+  const px = image.data;
+  for (let sy = 0; sy < ph; sy += 1) {
+    const worldY = startY + sy / SUB;
+    const cellY = startY + (sy >> 2);
+    const sky = skyColor(worldY, world.surfaceY);
+    const dark = 1.12 - 0.38 * (worldY / world.height);
+    const row = (sy + off) * fw + off;
+    for (let sx = 0; sx < pw; sx += 1) {
+      const m = fine[row + sx];
+      const o = (sy * pw + sx) * 4;
+      let r; let g; let b;
+      if (m === EMPTY) {
+        [r, g, b] = sky;
+      } else if (m === WATER) {
+        const cell = (sy >> 2) * cw + (sx >> 2);
+        const t = Math.min(1, depth[cell] / 20);
+        if (fine[row + sx - fw] === EMPTY || fine[row + sx - fw * 2] === EMPTY) {
+          [r, g, b] = WATER_SURFACE;
+        } else {
+          const n = grain(startX * SUB + sx, startY * SUB + sy) * 3;
+          r = WATER_SHALLOW[0] + (WATER_DEEP[0] - WATER_SHALLOW[0]) * t + n;
+          g = WATER_SHALLOW[1] + (WATER_DEEP[1] - WATER_SHALLOW[1]) * t + n;
+          b = WATER_SHALLOW[2] + (WATER_DEEP[2] - WATER_SHALLOW[2]) * t + n;
+        }
+      } else {
+        const color = PALETTE[m] || PALETTE[PACKED];
+        const cellX = startX + (sx >> 2);
+        const coarse = (world.shade[cellY * world.width + Math.min(world.width - 1, cellX)] / 255 - 0.5) * 0.6;
+        const v = (coarse + grain(startX * SUB + sx, startY * SUB + sy) * 0.9) * color[3];
+        // A soft light on top edges: brighter where open air is just above.
+        let lift = 1;
+        if (fine[row + sx - fw] === EMPTY) lift = 1.22;
+        else if (fine[row + sx - fw * 2] === EMPTY) lift = 1.1;
+        r = (color[0] + v) * dark * lift;
+        g = (color[1] + v) * dark * lift;
+        b = (color[2] + v) * dark * lift;
+      }
+      px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
+    }
+  }
+  renderer.worldContext.putImageData(image, startX * SUB, startY * SUB);
+}
+
+function paintDirtyChunks(renderer, world) {
+  const w = world.width * SUB;
+  const h = world.height * SUB;
+  if (renderer.worldCanvas.width !== w || renderer.worldCanvas.height !== h) {
+    renderer.worldCanvas.width = w;
+    renderer.worldCanvas.height = h;
+    for (const chunk of world.chunks) chunk.dirty = true;
+  }
+  for (let chunkIndex = 0; chunkIndex < world.chunks.length; chunkIndex += 1) {
+    const chunk = world.chunks[chunkIndex];
+    if (!chunk.dirty) continue;
+    chunk.dirty = false;
+    paintChunk(renderer, world, chunkIndex % world.chunkColumns, Math.floor(chunkIndex / world.chunkColumns));
+  }
+}
+
+// Still water is simulated as still; life comes from the drawing. Along
+// every water surface in view, soft highlights drift and the surface line
+// rises and falls slightly, like a light breeze on a pond.
+function drawWaterLife(renderer, world, camera, left, top, t) {
+  const ctx = renderer.context;
+  const s = camera.scale;
+  const x0 = Math.max(0, Math.floor(left));
+  const x1 = Math.min(world.width - 1, Math.ceil(left + renderer.width / s));
+  const y0 = Math.max(1, Math.floor(top));
+  const y1 = Math.min(world.height - 1, Math.ceil(top + renderer.height / s));
+  for (let y = y0; y <= y1; y += 1) {
+    const row = y * world.width;
+    for (let x = x0; x <= x1; x += 1) {
+      if (world.cells[row + x] !== WATER || world.cells[row - world.width + x] !== EMPTY) continue;
+      const sx = (x - left) * s;
+      const sy = (y - top) * s;
+      const wave = Math.sin(t * 1.6 + x * 0.45) + 0.6 * Math.sin(t * 2.7 - x * 0.23);
+      // The surface line bobs a little.
+      ctx.fillStyle = 'rgba(205,236,248,' + (0.55 + 0.25 * wave / 1.6).toFixed(3) + ')';
+      ctx.fillRect(sx, sy + wave * 0.45 * (s / 3), s + 0.5, Math.max(1, s * 0.35));
+      // Drifting glints just under the surface.
+      const glint = Math.sin(t * 0.9 - x * 0.7) * Math.sin(t * 1.3 + x * 0.17);
+      if (glint > 0.55) {
+        ctx.fillStyle = 'rgba(235,248,255,' + ((glint - 0.55) * 1.4).toFixed(3) + ')';
+        ctx.fillRect(sx, sy + s * 0.9, s * 1.6, Math.max(1, s * 0.25));
+      }
+    }
+  }
+}
+
+function drawGoal(renderer, world, camera, left, top) {
+  const ctx = renderer.context;
+  const y = (world.goalY - top) * camera.scale;
+  if (y < -2 || y > renderer.height + 2) return;
+  ctx.setLineDash([6, 6]);
+  ctx.strokeStyle = 'rgba(255,250,240,.75)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(renderer.width, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const x = (world.goalX - left) * camera.scale;
+  ctx.strokeStyle = '#fbf3e4';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, y - 34);
+  ctx.stroke();
+  ctx.fillStyle = world.won ? '#f2c14e' : '#d94f30';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 34);
+  ctx.lineTo(x + 22, y - 27);
+  ctx.lineTo(x, y - 20);
+  ctx.fill();
+}
+
+export function renderFrame(renderer, world, camera, pointer, tool) {
+  paintDirtyChunks(renderer, world);
+  const ctx = renderer.context;
+  const width = renderer.width;
+  const height = renderer.height;
+  const left = camera.x - width / camera.scale / 2;
+  const top = camera.y - height / camera.scale / 2;
+  ctx.setTransform(renderer.dpr, 0, 0, renderer.dpr, 0, 0);
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, '#9dc0dc');
+  sky.addColorStop(1, '#f5d7a0');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(
+    renderer.worldCanvas,
+    left * SUB,
+    top * SUB,
+    width / camera.scale * SUB,
+    height / camera.scale * SUB,
+    0,
+    0,
+    width,
+    height,
+  );
+  drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
+  drawGoal(renderer, world, camera, left, top);
+
+  if (!pointer) return;
+  if (pointer.down || (pointer.over && !pointer.touch)) {
+    // Ring at the aim point. On touch the ring sits above the finger and a
+    // line runs from the ring's bottom edge to the fingertip.
+    const touching = pointer.touch && pointer.down;
+    const ring = toolRingRadius(tool, camera);
+    const aim = touching ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ringColor(tool);
+    ctx.beginPath();
+    ctx.arc(aim.x, aim.y, ring, 0, Math.PI * 2);
+    ctx.stroke();
+    if (touching) {
+      ctx.strokeStyle = 'rgba(255,246,228,.6)';
+      ctx.beginPath();
+      ctx.moveTo(aim.x, aim.y + ring);
+      ctx.lineTo(pointer.x, pointer.y);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,246,228,.8)';
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function ringColor(tool) {
+  if (tool === 'dig') return 'rgba(255,246,228,.95)';
+  if (tool === 'water') return 'rgba(140,200,240,1)';
+  return 'rgba(217,160,94,1)';
+}

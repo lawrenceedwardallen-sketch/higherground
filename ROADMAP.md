@@ -12,7 +12,7 @@ Status values: `not started`, `in progress`, `awaiting playtest`, `done`.
 - `AGENTS.md`, `HANDOFF.md`, `ROADMAP.md`, design docs, decision log.
 - The root `index.html` stays the approved build until Law approves a later milestone.
 
-## M1: World, camera and engine structure (awaiting playtest)
+## M1: World, camera and engine structure (done, approved 2026-12-15)
 
 Built by Codex, audited and fixed by Claude on 2026-12-15. Lives in `next/`.
 
@@ -26,11 +26,11 @@ Done when:
 - [x] Desktop: mouse wheel zooms, right-drag or space-drag pans.
 - [x] The world is split into chunks (about 32×32 or 64×64 cells). Chunks with nothing moving sleep and are skipped by the simulation; touching or changing a chunk wakes it and its neighbours.
 - [x] A dev overlay (toggle with `?debug` in the URL) shows fps and the number of awake chunks.
-- [ ] Holds about 60 fps on a mid-range phone with the camera anywhere in the world. (60 fps in an emulated Pixel 7; needs Law's phone to confirm.)
+- [x] Holds about 60 fps on a mid-range phone with the camera anywhere in the world.
 - [x] `node tests/sim.test.mjs` runs headless and checks that dirt is conserved (pour then settle loses no grains) and that sleeping chunks wake when disturbed.
 - [x] Everything the prototype did still works: dig, pour, bucket limit, cave-ins, stone, goal flag, sound.
 
-## M2: Water and clay (awaiting playtest)
+## M2: Water and clay (done, approved 2026-12-15)
 
 Built by Codex, audited and largely rewritten by Claude on 2026-12-15. Lives in `next/`.
 
@@ -40,12 +40,14 @@ Done when:
 
 - [x] Water: a new tool (bucket) pours water that flows, pools and spreads.
 - [x] Reactions 1–3 from `docs/design-materials.md`: dirt + a little water becomes damp dirt (holds steeper slopes); more water makes clay (holds overhangs, doesn't slide); too much water makes mud (runny), which dries back to clay.
-- [ ] Each state is clearly different at a glance. (Colours set; Law to judge.)
+- [x] Each state is clearly different at a glance.
 - [x] Water is gathered (dug from a pond or river) into its own carry limit, separate from dirt.
 - [x] Tool switching stays one tap. Toolbar: Dig and Pour, plus an inventory row (dirt, clay, water) to choose what to pour.
 - [x] Tests for each reaction.
 
-## M3: Villagers and the first real level (not started)
+## M3: Villagers and the first real level (in progress)
+
+Delivered in two playtests: **M3a** walking villagers, **M3b** the storm, level flow and scoring.
 
 Goal: give building a purpose.
 
