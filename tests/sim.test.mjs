@@ -55,8 +55,18 @@ test('water turns dirt damp, then clay, then mud', () => {
   // Add water one cell at a time and step only until it soaks in.
   const feed = (n) => { for (let i = 0; i < n; i += 1) { put(w, 48, 93, S.WATER); let guard = 0; while (at(w, 48, 93) === S.WATER && guard < 500) { S.stepWorld(w); guard += 1; } } };
   feed(1); assert.equal(at(w, 48, 94), S.DAMP);
-  feed(2); assert.equal(at(w, 48, 94), S.CLAY);
-  feed(4); assert.equal(at(w, 48, 94), S.MUD);
+  feed(1); assert.equal(at(w, 48, 94), S.CLAY);
+  feed(2); assert.equal(at(w, 48, 94), S.MUD);
+});
+
+test('water soaks into natural ground', () => {
+  const w = S.createWorld({ width: 200, height: 300, pond: false });
+  const x = 50;
+  let y = 0; while (at(w, x, y) === S.EMPTY) y += 1;
+  w.waterBucket = 200;
+  for (let i = 0; i < 20; i += 1) { S.pourWater(w, x, y - 4); S.stepWorld(w); }
+  steps(w, 300);
+  assert.ok(count(w, [S.DAMP, S.CLAY, S.MUD]) > 20, 'ground got wet: ' + count(w, [S.DAMP, S.CLAY, S.MUD]));
 });
 
 test('mud dries back into clay', () => {

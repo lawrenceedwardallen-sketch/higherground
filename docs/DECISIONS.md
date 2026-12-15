@@ -7,7 +7,7 @@ Settled decisions. Don't change one without Law. Newest first.
 | 2026-12-15 | Two builds: the root is the last approved build, `next/` is work in progress. | Law always has a working build and a clear test link. |
 | 2026-12-15 | Touch: the tool acts above the finger. Ring at the aim point, a 48 px line from the ring's bottom edge to the fingertip; the gap grows with the ring at higher zoom. A magnifier was tried and rejected. | Law: the finger must sit at the tip of the line, never on the ring. |
 | 2026-12-15 | Claude is the main builder. Codex gets only small, fully specified tasks. | Codex's first run ignored the repo rules and needed cleanup. |
-| 2026-12-15 | Packed earth, grass and stone don't absorb water; loose dirt, damp dirt and clay do. | Ponds must hold water to be a resource. |
+| 2026-12-15 | All earth absorbs water; stone doesn't. Ponds are lined with stone. | Water must visibly change the ground, and ponds must hold water. |
 | 2026-12-15 | The water tool decides per stroke: start on water to fill, elsewhere to pour. | Pouring beside water kept scooping it back up. |
 | 2026-12-14 | Commits go to `main`, which deploys to GitHub Pages; `main` must always play. | Law playtests from one phone link. |
 | 2026-12-14 | Three modes: Story, Sandbox, Endless raid. | Story is played once; the endless modes give replay value. |

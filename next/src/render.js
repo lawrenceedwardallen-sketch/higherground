@@ -9,7 +9,7 @@ const PALETTE = {
   [WATER]: [63, 151, 204, 8],
   // Wet states must read at a glance: damp is dark brown, clay is
   // terracotta, mud is a cool grey-brown.
-  [DAMP]: [96, 62, 38, 12],
+  [DAMP]: [66, 42, 26, 10],
   [CLAY]: [196, 104, 60, 12],
   [MUD]: [78, 70, 68, 8],
 };

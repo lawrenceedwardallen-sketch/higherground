@@ -27,10 +27,10 @@ export function isSolid(type) {
   return type !== EMPTY && type !== WATER;
 }
 
-// Materials that soak up water. Packed earth, grass and stone hold water,
-// which is why ponds keep their water.
+// Materials that soak up water: any earth that isn't already mud.
+// Stone doesn't, which is why the pond (lined with stone) keeps its water.
 function absorbs(type) {
-  return type === LOOSE || type === DAMP || type === CLAY;
+  return type === LOOSE || type === PACKED || type === GRASS || type === DAMP || type === CLAY;
 }
 
 function random(world) {
@@ -103,11 +103,12 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
   return world;
 }
 
-// A pond in a bowl of packed earth. The ground around it is levelled so the
-// water sits flush with the rim and can't spill out.
+// A pond in a stone-lined bowl. The ground around it is levelled so the
+// water sits flush with the rim and can't spill out, and the stone lining
+// stops the pond soaking into the earth around it.
 function seedPond(world) {
   const left = Math.max(6, Math.floor(world.width * 0.4));
-  const right = Math.min(world.width - 6, left + 34);
+  const right = Math.min(world.width - 6, left + 60);
   const level = world.surfaceY;
   const centre = (left + right) / 2;
   const radius = (right - left) / 2;
@@ -124,11 +125,24 @@ function seedPond(world) {
     }
     if (x < left || x >= right) continue;
     const t = (x + 0.5 - centre) / radius;
-    const depth = Math.max(2, Math.round(9 * Math.sqrt(Math.max(0, 1 - t * t))));
+    const depth = Math.max(2, Math.round(14 * Math.sqrt(Math.max(0, 1 - t * t))));
     for (let y = level; y < level + depth; y += 1) {
       const index = y * world.width + x;
       world.cells[index] = WATER;
       world.shade[index] = 90 + Math.floor(random(world) * 100);
+    }
+  }
+  // Line the bowl: every earth cell touching the water becomes stone.
+  for (let x = left - 1; x <= right; x += 1) {
+    for (let y = level; y < level + 16; y += 1) {
+      const index = y * world.width + x;
+      if (world.cells[index] !== WATER) continue;
+      for (const near of [index - 1, index + 1, index + world.width]) {
+        if (world.cells[near] !== WATER && world.cells[near] !== EMPTY) {
+          world.cells[near] = STONE;
+          world.shade[near] = Math.floor(random(world) * 256);
+        }
+      }
     }
   }
 }
@@ -265,7 +279,7 @@ function randomTicks(world) {
     if (touchesWater(world, x, y, index)) continue;
     if (material === MUD && random(world) < MUD_DRY_CHANCE) {
       world.cells[index] = CLAY;
-      world.wetness[index] = 4;
+      world.wetness[index] = 2;
       touchCell(world, x, y);
     } else if (material === DAMP && random(world) < DAMP_DRY_CHANCE) {
       world.cells[index] = LOOSE;
@@ -387,6 +401,24 @@ export function pourWater(world, x, y) {
   return placed;
 }
 
+// Water seeps through already-wet earth into drier earth below or beside
+// it, so a puddle wets a patch of ground instead of turning one spot to mud.
+function seep(world, start) {
+  let index = start;
+  for (let hop = 0; hop < 4 && world.wetness[index] >= 2; hop += 1) {
+    const x = index % world.width;
+    const y = Math.floor(index / world.width);
+    const options = [];
+    if (y + 1 < world.height) options.push(index + world.width, index + world.width);
+    if (x > 0) options.push(index - 1);
+    if (x + 1 < world.width) options.push(index + 1);
+    const next = options[Math.floor(random(world) * options.length)];
+    if (!absorbs(world.cells[next]) || world.wetness[next] >= world.wetness[index]) break;
+    index = next;
+  }
+  return index;
+}
+
 // Water soaks into neighbouring dirt: a little makes damp dirt, more makes
 // clay, too much makes mud. The water cell is used up.
 function reactWater(world, x, y, index, changedChunks) {
@@ -397,13 +429,14 @@ function reactWater(world, x, y, index, changedChunks) {
     x + 1 < world.width ? index + 1 : -1,
     y > 0 ? index - world.width : -1,
   ];
-  for (const near of neighbors) {
+  for (let near of neighbors) {
     if (near < 0 || !absorbs(world.cells[near])) continue;
+    near = seep(world, near);
     const wet = Math.min(255, world.wetness[near] + 1);
     world.wetness[near] = wet;
     world.cells[index] = EMPTY;
     world.wetness[index] = 0;
-    world.cells[near] = wet < 3 ? DAMP : wet < 7 ? CLAY : MUD;
+    world.cells[near] = wet < 2 ? DAMP : wet < 4 ? CLAY : MUD;
     touchCell(world, x, y);
     touchCell(world, near % world.width, Math.floor(near / world.width));
     changedChunks.add(Math.floor(y / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE));
