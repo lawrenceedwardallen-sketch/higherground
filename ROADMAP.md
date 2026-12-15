@@ -83,15 +83,15 @@ Done when:
 - [x] Eras 1–2 playable start to finish, each ending with a raid (The Wolves, The Pack).
 - [x] Simple title screen and level select.
 
-## M6: Visual pass (partly done: smoothing, grain and water look pulled forward on 2026-12-15)
+## M6: Visual pass (awaiting playtest)
 
 Done when:
 
-- [ ] Materials drawn with textures, not flat colours.
+- [x] Materials drawn with textures, not flat colours (grain, coursed brick, dressed stone joints, mortar joints, rubble, see-through glass).
 - [x] Smooth edges on solid regions.
-- [ ] Simple lighting: shadow inside holes, rim light on edges, warm sky.
-- [ ] Parallax background layers.
-- [ ] Still 60 fps.
+- [x] Simple lighting: dark earth inside holes and caves, a rim light on top edges. Warm sky gradient.
+- [x] Parallax background layers (two hill layers).
+- [ ] Still 60 fps: holds 60 headless unthrottled; about 2 fps lower than before under 4× throttling in storms. Check on Law's phone.
 
 ## M7: Stone and structural stability (awaiting playtest)
 

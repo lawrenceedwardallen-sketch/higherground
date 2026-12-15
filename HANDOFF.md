@@ -98,9 +98,20 @@ World state that levels set (villagers, wolves, flags, storm/raid flags) is rese
 - Balance harness idea: a headless run of `createWorld` + `spawnGroups` + `stepStorm` with a seeded rng, with and without rods; numbers in the decision log.
 - Tests: `tests/lightning.test.mjs` (cell, wet ground, fork, wind and dry, reach), `tests/villagers.test.mjs` (wading).
 
+## Also built this session (Law: "do all that stuff"): the full batch
+
+Law asked for everything at once, so this session broke the one-milestone rule at his request; each piece was pushed separately and `main` played after each.
+
+- **Wading fix, then a regression fix:** wading first measured only water below the feet, so villagers survived deep floods standing on the bottom (pushed in zl, fixed in zm with a test).
+- **Era 2 (clay), 5 levels.** **Game shell (M5):** title screen, level select by era, era unlocks (`ERAS` in `levels.js`), village population, Menu button. **Mortar and glass (M9):** limestone, lime, paste, mortar binding (`world.bound`), sand, kiln glass, lightning glass; `tests/mortar.test.mjs`. **Eras 3 to 5, 15 levels**, with `goal.materials` and `weather.quakeAt`. **Sandbox (M8):** `SANDBOX` and `SANDBOX_DISASTERS` in `levels.js`, `world.unlimited`. **Visual pass (M6):** caves, transparent sky, parallax hills.
+- Story is now 25 levels (eras 1 to 5). Eras 6 (mortar) and 7 (glass) have unlocks defined but no levels yet.
+- **Tuning harness** (not in the repo; worth adding as `tools/`): headless runs of each level with and without a "decent player" build, using `createWorld`, `spawnGroups`, `stepStorm`/`stepRaid`, a seeded rng, and builds made with `setCell`. Numbers are in the decision log. Lessons: a mound in a narrow valley raises the flood by displacement; brick domes hold water but can't span past brick's reach; harness builds must not bury villagers.
+- **Test runner:** run every suite and stop on failure (a plain `for` loop piped to `grep` hid a failing test once this session):
+  `for t in tests/*.test.mjs; do node $t || exit 1; done`
+
 ## Next
 
-Law playtests M7 and lightning in Free build (and era 1 and M4). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
+Law playtests everything on `next/`: the title screen, eras 1 to 5, Sandbox, Free build (stone, mortar, glass, quakes, lightning). Check frame rate in storms on his phone after the visual pass. Then: eras 6 and 7 levels (mortar, glass), endless raid (M11), app wrap (M12). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).
 
 Older note: Law playtests era 1 and M4. Open questions: should fire hurt villagers? Should wildfire be this fast? Era 2 levels (clay) and era 3/4 levels for adobe and brick. Then M4 (fire, adobe, brick). Open: rain erosion of loose dirt; lightning (parked).
 

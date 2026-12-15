@@ -36,7 +36,9 @@ const PALETTE = {
 export function createRenderer(canvas) {
   const context = canvas.getContext('2d', { alpha: false });
   const worldCanvas = document.createElement('canvas');
-  const worldContext = worldCanvas.getContext('2d', { alpha: false });
+  // Sky in the world image is transparent, so the sky and distant hills
+  // drawn behind it show through.
+  const worldContext = worldCanvas.getContext('2d');
   return {
     canvas,
     context,
@@ -163,8 +165,22 @@ function paintChunk(renderer, world, chunkX, chunkY) {
       const m = fine[row + sx];
       const o = (sy * pw + sx) * 4;
       let r; let g; let b;
+      let alpha = 255;
       if (m === EMPTY) {
-        [r, g, b] = sky;
+        const cellX = Math.min(world.width - 1, startX + (sx >> 2));
+        const below = cellY - world.groundTop[cellX];
+        if (below > 0) {
+          // A hole in the ground: dark earth behind it, darker deeper down,
+          // with a faint texture so caves read as caves.
+          const k = Math.min(1, below / 60);
+          const n = grain((startX * SUB + sx) >> 1, (startY * SUB + sy) >> 1) * 5;
+          r = 74 - 34 * k + n; g = 52 - 24 * k + n; b = 34 - 14 * k + n;
+          // Lighter just under the opening, like light spilling in.
+          if (below < 4) { const lift = (4 - below) * 6; r += lift; g += lift; b += lift * 0.7; }
+        } else {
+          alpha = 0;
+          [r, g, b] = sky;
+        }
       } else if (m === WATER) {
         const cell = (sy >> 2) * cw + (sx >> 2);
         const t = Math.min(1, depth[cell] / 20);
@@ -232,7 +248,7 @@ function paintChunk(renderer, world, chunkX, chunkY) {
           b = b * (1 - k * 0.7);
         }
       }
-      px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
+      px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = alpha;
     }
   }
   renderer.worldContext.putImageData(image, startX * SUB, startY * SUB);
@@ -716,6 +732,37 @@ function drawGoal(renderer, world, camera, left, top) {
   ctx.fill();
 }
 
+// Distant hills behind the world, in two hazy layers that drift slower than
+// the camera (parallax), so the scene has depth.
+const HILL_LAYERS = [
+  { depth: 0.25, rise: 64, color: 'rgb(184,198,200)', waves: [[0.011, 16], [0.027, 7], [0.061, 2]] },
+  { depth: 0.5, rise: 30, color: 'rgb(156,174,146)', waves: [[0.017, 11], [0.041, 5], [0.093, 1.5]] },
+];
+function drawHills(ctx, world, camera, width, height, top) {
+  const s = camera.scale;
+  for (const layer of HILL_LAYERS) {
+    // The layer's horizon: the world's ground line, raised, and pulled
+    // toward the middle of the screen the farther away the layer is.
+    const groundScreen = (world.surfaceY - top) * s;
+    const horizon = groundScreen - layer.rise;
+    ctx.fillStyle = layer.color;
+    // The hills stop a little below the ground line: the terrain covers
+    // them there, and past the bottom of the world there's only sky.
+    const floor = Math.min(height + 12, groundScreen + 80);
+    ctx.beginPath();
+    ctx.moveTo(-12, floor);
+    for (let sx = -12; sx <= width + 12; sx += 6) {
+      const wx = camera.x * layer.depth + (sx - width / 2) / s;
+      let h = 0;
+      for (const [f, a] of layer.waves) h += Math.sin(wx * f + f * 1000) * a;
+      ctx.lineTo(sx, horizon - h * 2.4);
+    }
+    ctx.lineTo(width + 12, floor);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 export function renderFrame(renderer, world, camera, pointer, tool, storm, material = 0) {
   const viewW = renderer.width / camera.scale;
   const viewH = renderer.height / camera.scale;
@@ -740,6 +787,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
   sky.addColorStop(1, '#f5d7a0');
   ctx.fillStyle = sky;
   ctx.fillRect(-12, -12, width + 24, height + 24);
+  drawHills(ctx, world, camera, width, height, top);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(
     renderer.worldCanvas,
