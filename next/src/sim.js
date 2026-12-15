@@ -253,9 +253,9 @@ function fall(world, x, y, index, changedChunks, slideChance) {
 }
 
 // Water levels out: it moves sideways only toward somewhere it can drop,
-// looking up to WATER_REACH cells along its row. Water with nowhere lower
+// looking up to WATER_REACH cells along its row (wide enough to level a pond). Water with nowhere lower
 // to go stays still, so a resting pond is calm instead of jittering.
-const WATER_REACH = 8;
+const WATER_REACH = 48;
 function flowToLower(world, x, y, index, changedChunks) {
   if (y + 1 >= world.height) return false;
   const first = random(world) < 0.5 ? -1 : 1;

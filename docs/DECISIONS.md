@@ -4,7 +4,7 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
-| 2026-12-15 | Water moves sideways only toward a place it can drop (looking up to 8 cells along its row); otherwise it rests. Replaces random sideways wandering. | Law: the water jittered. Resting water also lets chunks sleep. |
+| 2026-12-15 | Water moves sideways only toward a place it can drop (looking up to 48 cells along its row, enough to level a pond); otherwise it rests. Life on still water is drawn, not simulated: a gently bobbing surface line and drifting glints. | Law: random wandering jittered; fully still water looked dead. |
 | 2026-12-15 | Look test (pulled from M6): the world is painted at 4 pixels per cell, smoothed with two passes of EPX, with fine grain, water darkening with depth, a bright water surface and a light rim on top edges. Simulation unchanged. | Law: dirt and water felt too pixelated. |
 | 2026-12-15 | Natural ground (packed earth, grass, pond lining) follows the same reach rule as clay, with a reach of 5. Past it, ground caves in as loose dirt. Replaces the old slow random cave-ins. | Law: dug-out roofs hung on too long; "dig under your own stuff and it collapses" should be a readable rule. |
 | 2026-12-15 | Dirt and clay sink through water. Dirt that touches water becomes clay 1:1 either way round. Clay underwater can't stick, so it sinks. Clay with no dirt to soak into holds water instead of turning to mud. | Law: dirt poured into water must feel like water poured on dirt. |

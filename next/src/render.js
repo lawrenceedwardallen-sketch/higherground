@@ -181,6 +181,36 @@ function paintDirtyChunks(renderer, world) {
   }
 }
 
+// Still water is simulated as still; life comes from the drawing. Along
+// every water surface in view, soft highlights drift and the surface line
+// rises and falls slightly, like a light breeze on a pond.
+function drawWaterLife(renderer, world, camera, left, top, t) {
+  const ctx = renderer.context;
+  const s = camera.scale;
+  const x0 = Math.max(0, Math.floor(left));
+  const x1 = Math.min(world.width - 1, Math.ceil(left + renderer.width / s));
+  const y0 = Math.max(1, Math.floor(top));
+  const y1 = Math.min(world.height - 1, Math.ceil(top + renderer.height / s));
+  for (let y = y0; y <= y1; y += 1) {
+    const row = y * world.width;
+    for (let x = x0; x <= x1; x += 1) {
+      if (world.cells[row + x] !== WATER || world.cells[row - world.width + x] !== EMPTY) continue;
+      const sx = (x - left) * s;
+      const sy = (y - top) * s;
+      const wave = Math.sin(t * 1.6 + x * 0.45) + 0.6 * Math.sin(t * 2.7 - x * 0.23);
+      // The surface line bobs a little.
+      ctx.fillStyle = 'rgba(205,236,248,' + (0.55 + 0.25 * wave / 1.6).toFixed(3) + ')';
+      ctx.fillRect(sx, sy + wave * 0.45 * (s / 3), s + 0.5, Math.max(1, s * 0.35));
+      // Drifting glints just under the surface.
+      const glint = Math.sin(t * 0.9 - x * 0.7) * Math.sin(t * 1.3 + x * 0.17);
+      if (glint > 0.55) {
+        ctx.fillStyle = 'rgba(235,248,255,' + ((glint - 0.55) * 1.4).toFixed(3) + ')';
+        ctx.fillRect(sx, sy + s * 0.9, s * 1.6, Math.max(1, s * 0.25));
+      }
+    }
+  }
+}
+
 function drawGoal(renderer, world, camera, left, top) {
   const ctx = renderer.context;
   const y = (world.goalY - top) * camera.scale;
@@ -233,6 +263,7 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
     width,
     height,
   );
+  drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
   drawGoal(renderer, world, camera, left, top);
 
   if (!pointer) return;
