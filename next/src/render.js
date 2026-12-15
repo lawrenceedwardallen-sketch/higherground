@@ -178,9 +178,10 @@ function paintChunk(renderer, world, chunkX, chunkY) {
 }
 
 // Repaint dirty chunks: only those on screen (others wait until scrolled
-// to), and at most PAINT_BUDGET a frame, so a storm that dirties dozens of
-// chunks spreads the work over a few frames instead of stalling one.
-const PAINT_BUDGET = 10;
+// to), spending at most PAINT_MS of each frame, so a storm that dirties
+// dozens of chunks spreads the work over a few frames instead of stalling
+// one, but a zoomed-out view still keeps up.
+const PAINT_MS = 7;
 let paintCursor = 0;
 function paintDirtyChunks(renderer, world, view) {
   const w = world.width * SUB;
@@ -198,8 +199,9 @@ function paintDirtyChunks(renderer, world, view) {
   const cy1 = Math.min(world.chunkRows - 1, Math.floor(view.y1 / CHUNK_SIZE) + 1);
   const cols = cx1 - cx0 + 1;
   const total = cols * (cy1 - cy0 + 1);
-  let painted = 0;
-  for (let k = 0; k < total && (all || painted < PAINT_BUDGET); k += 1) {
+  const started = performance.now();
+  let over = false;
+  for (let k = 0; k < total && (all || !over); k += 1) {
     const n = (paintCursor + k) % total;
     const chunkX = cx0 + (n % cols);
     const chunkY = cy0 + Math.floor(n / cols);
@@ -207,8 +209,7 @@ function paintDirtyChunks(renderer, world, view) {
     if (!chunk.dirty) continue;
     chunk.dirty = false;
     paintChunk(renderer, world, chunkX, chunkY);
-    painted += 1;
-    if (!all && painted >= PAINT_BUDGET) { paintCursor = (n + 1) % total; break; }
+    if (!all && performance.now() - started > PAINT_MS) { over = true; paintCursor = (n + 1) % total; break; }
   }
   if (all) {
     for (let i = 0; i < world.chunks.length; i += 1) {
