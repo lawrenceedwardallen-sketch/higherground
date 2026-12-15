@@ -128,5 +128,15 @@ test('spawns standing on dry ground', () => {
   for (const v of list) assert.ok(S.isSolid(w.cells[(v.y + 1) * w.width + v.x]), 'standing on ground');
 });
 
+test('a puddle on a brick floor is wading, not swimming: nobody drowns in it', () => {
+  const w = flat();
+  const v = V.createVillager(w, 50, rng);
+  const floor = v.y + 1;
+  for (let x = 30; x < 70; x += 1) { set(w, x, floor, S.BRICK); set(w, x, v.y, S.WATER); }
+  walk(w, v, V.SWIM_LIMIT + 120);
+  assert.equal(w.villagers.length, 1, 'still here after more than the swim limit');
+  assert.equal(w.lost || 0, 0);
+});
+
 if (failures) { console.log(failures + ' failed'); process.exit(1); }
 console.log('all passed');

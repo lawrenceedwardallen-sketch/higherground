@@ -88,6 +88,16 @@ World state that levels set (villagers, wolves, flags, storm/raid flags) is rese
 - Measured on a Free build site: untouched 8/8 one run and 3/8 the next (luck); with three 45-tall stone spires around the village, 8/8 and 7/8.
 - Tests: `tests/lightning.test.mjs`.
 
+## Also built this session: lightning difficulty knobs
+
+- `createStorm(rate, seconds, bolts, weather)`; the weather knobs are documented above it in `storm.js`. Levels set `bolts` and `weather` beside `rain` and `seconds`; `main.js` passes them through.
+- Storm cell (`storm.cloud`, `cloudSpan`): drawn as a dark cloud bank at the top of the view, lit by strikes; a small cloud icon at the screen edge points to it when it's off screen.
+- `onWetGround` in `sim.js`; fork uses `strikeTarget(..., avoid)`; `fireWeather` in `stepFire` applies `world.wind` and `world.dry` (set at storm start, reset when it's scored).
+- Free build: the Lightning button cycles gentle, wild, brutal (`LIGHTNING_PRESETS`); its label says which comes next.
+- Wading fix in `villagers.js` (see the decision log).
+- Balance harness idea: a headless run of `createWorld` + `spawnGroups` + `stepStorm` with a seeded rng, with and without rods; numbers in the decision log.
+- Tests: `tests/lightning.test.mjs` (cell, wet ground, fork, wind and dry, reach), `tests/villagers.test.mjs` (wading).
+
 ## Next
 
 Law playtests M7 and lightning in Free build (and era 1 and M4). Next options: stone-era levels with quakes, mortar and lime (M9), or M5 (progression, title screen).

@@ -50,7 +50,7 @@ Ideas to fold in:
 Disasters get harder level by level and era by era. Knobs to turn:
 
 - **Rain:** ratchet the rain rate (drops a tick) and storm length up at higher difficulty. Flooding is nonlinear (the valley drains into the low ground), so small steps matter: retune with headless runs, as for era 1.
-- **Lightning** (ideas, not built yet), from gentle to brutal:
+- **Lightning** (built as level knobs; see `createStorm` in `next/src/storm.js` and `LIGHTNING_PRESETS` in `levels.js`), from gentle to brutal:
   1. More strikes a second, and a longer reach (bolts seek tall things from farther away).
   2. **Storm cell:** strikes come from a dark cloud that drifts across the map, so danger sweeps over the village instead of landing at random. Readable: you see it coming.
   3. **Wet ground conducts:** a strike also kills anyone standing on wet ground (clay, damp dirt, puddles) within a few cells. Ties lightning to the rain ratchet: the wetter the storm, the deadlier each bolt.

@@ -9,7 +9,7 @@ import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
-import { FREE_BUILD, LEVELS, LIGHTNING_STORM, groundProfile, loadProgress, saveProgress } from './levels.js';
+import { FREE_BUILD, LEVELS, LIGHTNING_PRESETS, groundProfile, loadProgress, saveProgress } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
@@ -40,7 +40,8 @@ function buildWorld(level, seed) {
 }
 
 let world = buildWorld(levelAt(levelIndex), siteSeed);
-const storm = createStorm(levelAt(levelIndex).rain, levelAt(levelIndex).seconds, levelAt(levelIndex).bolts);
+const storm = createStorm(levelAt(levelIndex).rain, levelAt(levelIndex).seconds, levelAt(levelIndex).bolts, levelAt(levelIndex).weather);
+let presetIndex = 0;
 let flashesSeen = 0;
 const raid = createRaid();
 const quake = createQuake();
@@ -80,7 +81,7 @@ function resetWorld(sameSite = false) {
   if (!sameSite && !level.ground) siteSeed = (Math.random() * 0xffffffff) >>> 0;
   if (level.ground) siteSeed = 1000 + levelIndex;
   Object.assign(world, buildWorld(level, siteSeed));
-  Object.assign(storm, createStorm(level.rain, level.seconds, level.bolts || 0));
+  Object.assign(storm, createStorm(level.rain, level.seconds, level.bolts || 0, level.weather));
   world.lightning = (level.bolts || 0) > 0;
   Object.assign(raid, createRaid(level.wolves || 0, level.every || 4, level.den || 0.02));
   Object.assign(quake, createQuake());
@@ -148,13 +149,17 @@ const ui = createUI({
     if ((levelAt(levelIndex).type || 'survival') === 'raid') startRaid(world, raid);
     else startStorm(world, storm);
   },
-  // Free build: a lightning storm (lighter rain, frequent strikes) on demand.
+  // Free build: lightning storms on demand.
+  // Each press uses the next preset (gentle, wild, brutal, then round again).
   onLightning: () => {
     audio.unlock();
-    Object.assign(storm, createStorm(LIGHTNING_STORM.rain, LIGHTNING_STORM.seconds, LIGHTNING_STORM.bolts));
+    const preset = LIGHTNING_PRESETS[presetIndex];
+    presetIndex = (presetIndex + 1) % LIGHTNING_PRESETS.length;
+    Object.assign(storm, createStorm(preset.rain, preset.seconds, preset.bolts, preset.weather));
     world.lightning = true;
     startStorm(world, storm);
   },
+  lightningLabel: () => 'Lightning: ' + LIGHTNING_PRESETS[presetIndex].name,
   onQuake: () => {
     audio.unlock();
     startQuake(world, quake);

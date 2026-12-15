@@ -77,8 +77,15 @@ export const LEVELS = [
 // Free build after the story: a random site, heavy rain.
 export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Cut stone from the rocks with the Pick, then pour it as blocks. Spans hold far, but try an Earthquake.', ground: null, ponds: null, rocks: [{ at: 0.2, width: 30, height: 14 }, { at: 0.8, width: 22, height: 10 }], villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
 
-// Free build's lightning storm: a drizzle that won't flood, and a strike every two seconds or so.
-export const LIGHTNING_STORM = { rain: 0.8, seconds: 30, bolts: 0.5 };
+// Lightning storms in Free build, from gentle to brutal. The Lightning
+// button cycles through these. Story levels set the same fields on the level
+// itself: rain, seconds, bolts and weather (see createStorm in storm.js for
+// what each weather knob does). Rain can ratchet up with difficulty too.
+export const LIGHTNING_PRESETS = [
+  { name: 'gentle', rain: 0.8, seconds: 30, bolts: 0.5, weather: {} },
+  { name: 'wild', rain: 1.4, seconds: 30, bolts: 0.9, weather: { reach: 28, cell: { width: 140, sweeps: 1 }, wet: 6, fork: 0.25, dry: 1.3 } },
+  { name: 'brutal', rain: 2, seconds: 30, bolts: 1.1, weather: { reach: 32, cell: { width: 110, sweeps: 2, from: 'right' }, wet: 8, fork: 0.5, wind: -1, dry: 2 } },
+];
 
 // Smooth (smoothstep) curve through the level's ground points.
 export function groundProfile(points) {

@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LOOSE, STONE, WATER, invCount } from './sim.js';
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, onToolChange }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -92,7 +92,12 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
 
   let shownType = '';
   function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival', quakeReady = false) {
-    if (quakeReady !== shownQuake) { shownQuake = quakeReady; quakeButton.hidden = !quakeReady; boltButton.hidden = !quakeReady; }
+    if (quakeReady !== shownQuake) {
+      shownQuake = quakeReady;
+      quakeButton.hidden = !quakeReady;
+      boltButton.hidden = !quakeReady;
+      boltButton.textContent = lightningLabel();
+    }
     if (phase !== shownPhase || left !== shownLeft || type !== shownType) {
       shownPhase = phase;
       shownLeft = left;

@@ -190,8 +190,21 @@ function stepVillager(world, v, rng) {
   v.stuck = 0;
   v.dug = 0;
 
+  // Shallow water (2 cells or less over solid ground, like a puddle on a
+  // brick floor) is wading, not swimming: stand on the bottom, get wet, but
+  // don't tire out.
+  v.wading = false;
+  {
+    let yy = cell(world, v.x, v.y) === WATER ? v.y : v.y + 1;
+    let depth = 0;
+    while (depth < 3 && cell(world, v.x, yy) === WATER) { depth += 1; yy += 1; }
+    if (depth > 0 && depth <= 2 && solidAt(world, v.x, yy)) {
+      v.wading = true;
+      v.y = yy - 1;
+    }
+  }
   // In water: float up to the surface and paddle; tire out eventually.
-  if (cell(world, v.x, v.y) === WATER || cell(world, v.x, v.y + 1) === WATER) {
+  if (!v.wading && (cell(world, v.x, v.y) === WATER || cell(world, v.x, v.y + 1) === WATER)) {
     if (v.state === 'fall' && v.fallen > SAFE_FALL * 2) { lose(world, v, 'fall'); return; }
     v.swim += 1;
     v.state = 'swim';

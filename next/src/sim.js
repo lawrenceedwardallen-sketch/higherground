@@ -181,6 +181,9 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     // shakes, so pieces snap off cleanly instead of sagging a cell at a time.
     quake: 0,
     lightning: false,
+    // Fire weather (see fireWeather): set by storms.
+    wind: 0,
+    dry: 1,
     shaking: false,
     // The original ground surface in each column; deeper ground is stronger.
     groundTop: new Int16Array(width),
@@ -850,21 +853,34 @@ export function columnTop(world, x) {
 
 // Where a bolt aimed at column x0 lands. Creatures count as tall as their
 // heads: { x, y, creature } (creature is the villager or wolf hit, or null).
-export function strikeTarget(world, x0, creatures = []) {
+// reach: how far the bolt looks for something tall. avoid: { x, r } to skip
+// columns near an earlier strike (for a forked bolt's second branch).
+export function strikeTarget(world, x0, creatures = [], reach = LIGHTNING_REACH, avoid = null) {
   let best = null;
-  const lo = Math.max(0, x0 - LIGHTNING_REACH);
-  const hi = Math.min(world.width - 1, x0 + LIGHTNING_REACH);
+  const lo = Math.max(0, x0 - reach);
+  const hi = Math.min(world.width - 1, x0 + reach);
+  const skip = (x) => avoid && Math.abs(x - avoid.x) <= avoid.r;
   for (let x = lo; x <= hi; x += 1) {
+    if (skip(x)) continue;
     const y = columnTop(world, x);
     if (y < 0) continue;
     if (!best || y < best.y || (y === best.y && Math.abs(x - x0) < Math.abs(best.x - x0))) best = { x, y, creature: null };
   }
   for (const c of creatures) {
-    if (c.x < lo || c.x > hi) continue;
+    if (c.x < lo || c.x > hi || skip(c.x)) continue;
     const head = c.y - (c.height || 4) + 1;
     if (!best || head < best.y) best = { x: c.x, y: head, creature: c };
   }
   return best;
+}
+
+// Wet ground conducts a strike outward: is a creature standing at (x, y)
+// on wet ground (clay, mud, damp dirt) or in a puddle?
+export function onWetGround(world, x, y) {
+  const at = (yy) => (yy >= 0 && yy < world.height ? world.cells[yy * world.width + x] : EMPTY);
+  const feet = at(y);
+  const under = at(y + 1);
+  return feet === WATER || under === WATER || under === CLAY || under === MUD || under === DAMP;
 }
 
 // The bolt's effect on the ground where it lands: grass catches fire, clay
@@ -1018,6 +1034,15 @@ function turnInto(world, index, type) {
   touchCell(world, x, y);
 }
 
+// Weather for wildfires, set by the storm: dry (a multiplier on how fast
+// fire spreads) and wind (-1 blowing left, 1 blowing right, 0 still).
+// Downwind fire spreads three times as fast; upwind, a quarter as fast.
+function fireWeather(world, dx) {
+  let k = world.dry || 1;
+  if (world.wind && dx) k *= dx === world.wind ? 3 : 0.25;
+  return k;
+}
+
 function stepFire(world, x, y, index, chunkIndex, changedChunks) {
   changedChunks.add(chunkIndex);
   const around = neighbours8(world, x, y);
@@ -1034,7 +1059,7 @@ function stepFire(world, x, y, index, chunkIndex, changedChunks) {
   }
   for (const n of around) {
     const t = world.cells[n];
-    if (t === GRASS && random(world) < FIRE_SPREAD && exposed(world, n)) heatCell(world, n, IGNITE_HEAT);
+    if (t === GRASS && random(world) < FIRE_SPREAD * fireWeather(world, n % world.width - x) && exposed(world, n)) heatCell(world, n, IGNITE_HEAT);
     else if (t === CLAY || t === ADOBE || t === BRICK) heatCell(world, n, FIRE_BAKE);
   }
   if (world.heat[index] > 0) world.heat[index] -= 1;

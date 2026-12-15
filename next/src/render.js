@@ -466,7 +466,7 @@ function drawRain(renderer, world, camera, left, top, storm) {
     const y = (d.y - top) * s;
     if (x < -10 || x > renderer.width + 10 || y < -20 || y > renderer.height + 10) continue;
     ctx.moveTo(x, y);
-    ctx.lineTo(x - s * 0.6, y - s * 3.5);
+    ctx.lineTo(x - s * (0.6 + (world.wind || 0) * 1.6), y - s * 3.5);
   }
   ctx.stroke();
 }
@@ -484,7 +484,48 @@ function boltRandom(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// The storm cell: a dark cloud bank along the top of the view over the part
+// of the map where strikes can land, lit from inside by recent strikes. When
+// it's off screen, a small cloud at the edge shows which way it is.
+function drawCloud(renderer, world, camera, left, top, storm) {
+  const cloud = storm && storm.cloud;
+  if (!cloud || storm.phase !== 'rain') return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  const x0 = (cloud.x - cloud.width / 2 - left) * s;
+  const x1 = (cloud.x + cloud.width / 2 - left) * s;
+  const lit = storm.flashes.some((f) => f.t < 6) ? 1 : 0;
+  const now = performance.now() / 1000;
+  if (x1 < 0 || x0 > renderer.width) {
+    const right = x0 > renderer.width;
+    const ex = right ? renderer.width - 34 : 34;
+    ctx.fillStyle = 'rgba(46,50,64,.85)';
+    for (const [ox, oy, r] of [[-10, 4, 11], [0, -3, 14], [11, 4, 10]]) { ctx.beginPath(); ctx.arc(ex + ox, 170 + oy, r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#ffe680';
+    ctx.beginPath();
+    ctx.moveTo(ex + 1, 176); ctx.lineTo(ex - 5, 188); ctx.lineTo(ex, 188); ctx.lineTo(ex - 3, 198); ctx.lineTo(ex + 6, 184); ctx.lineTo(ex + 1, 184); ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  const grad = ctx.createLinearGradient(0, 0, 0, 260);
+  grad.addColorStop(0, 'rgba(34,38,52,.92)');
+  grad.addColorStop(0.6, 'rgba(46,50,66,.75)');
+  grad.addColorStop(1, 'rgba(46,50,66,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x0, 0, x1 - x0, 260);
+  // Lumpy underside.
+  ctx.fillStyle = lit ? 'rgba(120,124,150,.85)' : 'rgba(46,50,66,.75)';
+  const step = 26;
+  for (let x = x0 - step; x < x1 + step; x += step) {
+    const k = Math.sin(x * 0.07 + now * 0.6) * 6;
+    ctx.beginPath();
+    ctx.arc(x, 150 + k, 24 + Math.sin(x * 0.13) * 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawLightning(renderer, world, camera, left, top, storm) {
+  drawCloud(renderer, world, camera, left, top, storm);
   if (!storm || !storm.flashes || !storm.flashes.length) return;
   const ctx = renderer.context;
   const s = camera.scale;
