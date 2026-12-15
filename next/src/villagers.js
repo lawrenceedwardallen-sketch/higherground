@@ -289,6 +289,8 @@ function stepVillager(world, v, rng) {
   v.fx += v.dir * (world.storm ? RUN_SPEED : WALK_SPEED);
   const nx = Math.round(v.fx);
   if (nx === v.x) return;
+  // At home, a villager with a house keeps to it.
+  if (v.leash && (nx <= v.leash.x0 || nx >= v.leash.x1)) { turn(v); return; }
 
   // On land, villagers are wary of water and fire and turn back from them.
   if (v.state === 'walk' && (cell(world, nx, v.y) === WATER || cell(world, nx, v.y + 1) === WATER

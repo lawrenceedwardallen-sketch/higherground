@@ -340,6 +340,18 @@ export const LEVELS = [
 // Free build after the story: a random site, heavy rain.
 export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Everything unlocked. Grey rock picks into stone blocks; burn the pale rock to lime, wet it into mortar to bind stone; melt sand in a brick kiln for glass.', ground: null, ponds: null, rocks: [{ at: 0.2, width: 30, height: 14 }, { at: 0.8, width: 22, height: 10, kind: 'limestone' }], sands: [{ at: 0.92, width: 44, depth: 6 }], villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
 
+// Home: the village's own map. Gentle ground with a wide flat middle to
+// build on, a pond, stone and limestone outcrops and a sand bed to quarry.
+export const HOME = {
+  type: 'home', name: 'Home',
+  hint: 'Your village. Build houses (House tool) and everyone who fits moves in. Building spends your stockpile; erasing gives materials back. Saved villagers come here.',
+  ground: [[0, 14], [0.12, 10], [0.25, 4], [0.75, 4], [0.88, 10], [1, 14]],
+  ponds: [{ at: 0.2, width: 44, depth: 12 }],
+  rocks: [{ at: 0.86, width: 36, height: 16 }, { at: 0.08, width: 26, height: 12, kind: 'limestone' }],
+  sands: [{ at: 0.32, width: 30, depth: 5 }],
+  villagers: [], rain: 6, seconds: 25,
+};
+
 // The Build Lab: flat ground, a pond, nothing to protect. Only the
 // drag-to-build tools (see lab.js), unlimited, with the Test menu.
 export const BUILD_LAB = {

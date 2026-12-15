@@ -189,11 +189,15 @@
     #menu { pointer-events: auto; margin: 4px 0 0 6px; height: 32px; padding: 0 12px; border: 1.5px solid rgba(255,246,228,.7); border-radius: 16px; background: rgba(33,23,14,.45); color: var(--ink); font-size: 12px; font-weight: 700; }
     /* Build Lab. */
     #labMats, #labTools { display: none; }
-    body.lab #inv, body.lab #tools, body.lab #reset { display: none; }
+    body.lab #inv, body.lab #tools, body.lab #reset, body.lab #skip { display: none; }
     body.lab #labMats { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 98px); display: flex; gap: 4px; }
     body.lab #labTools { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 16px); display: flex; gap: 6px; }
     #labMats .slot { max-width: none; height: 44px; padding: 4px; grid-template-rows: auto; column-gap: 3px; }
     #labMats .slot b { font-size: 10px; letter-spacing: -.3px; }
+    #labMats .slot .ct { display: none; grid-column: 1 / 3; font-size: 10px; font-weight: 800; line-height: 1; text-align: center; }
+    body.home #labMats .slot { height: 50px; grid-template-rows: auto auto; row-gap: 1px; }
+    body.home #labMats .slot .ct { display: block; }
+    #tHome { background: #6aa84f; color: #fff; }
     #labMats .slot i { width: 7px; height: 7px; }
     #labMats .slot i { grid-row: auto; }
     #labTools .tool { flex: 1 1 0; width: auto; min-width: 0; height: 70px; padding: 0; gap: 3px; font-size: 10.5px; border-radius: 16px; }
@@ -212,7 +216,7 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-16b</p></div>
+    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-16d</p></div>
     <div id="stormBox"><button id="storm">Bring the storm</button><br><button id="quake" hidden>Earthquake</button><br><button id="bolt" hidden>Lightning storm</button><button id="disasters" hidden>Disasters ▾</button><button id="undo" class="labtop" hidden>Undo</button><button id="clear" class="labtop" hidden>Clear all</button><div id="dpanel" hidden></div><p id="stormTimer" hidden></p></div>
   </div>
   <div id="inv" role="group" aria-label="What you're carrying. Tap one to pour it.">
@@ -274,6 +278,7 @@
     <button id="tPlay">Play</button>
     <button class="alt" id="tLevels">Levels</button>
     <button class="alt" id="tFree">Free build</button>
+    <button id="tHome">Home</button>
     <button class="alt" id="tLab">Build lab</button>
     <button class="alt" id="tSandbox">Sandbox</button>
     <button class="alt" id="tNew">New game</button>
@@ -285,7 +290,7 @@
     <button class="back" id="lBack">Back</button>
   </div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-16b", "./src/audio.js": "./src/audio.js?v=2026-12-16b", "./src/camera.js": "./src/camera.js?v=2026-12-16b", "./src/input.js": "./src/input.js?v=2026-12-16b", "./src/platform.js": "./src/platform.js?v=2026-12-16b", "./src/render.js": "./src/render.js?v=2026-12-16b", "./src/sim.js": "./src/sim.js?v=2026-12-16b", "./src/ui.js": "./src/ui.js?v=2026-12-16b", "./src/villagers.js": "./src/villagers.js?v=2026-12-16b", "./src/storm.js": "./src/storm.js?v=2026-12-16b", "./src/levels.js": "./src/levels.js?v=2026-12-16b", "./src/raid.js": "./src/raid.js?v=2026-12-16b", "./src/quake.js": "./src/quake.js?v=2026-12-16b", "./src/lab.js": "./src/lab.js?v=2026-12-16b", "./src/houses.js": "./src/houses.js?v=2026-12-16b"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-16b"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-16d", "./src/audio.js": "./src/audio.js?v=2026-12-16d", "./src/camera.js": "./src/camera.js?v=2026-12-16d", "./src/input.js": "./src/input.js?v=2026-12-16d", "./src/platform.js": "./src/platform.js?v=2026-12-16d", "./src/render.js": "./src/render.js?v=2026-12-16d", "./src/sim.js": "./src/sim.js?v=2026-12-16d", "./src/ui.js": "./src/ui.js?v=2026-12-16d", "./src/villagers.js": "./src/villagers.js?v=2026-12-16d", "./src/storm.js": "./src/storm.js?v=2026-12-16d", "./src/levels.js": "./src/levels.js?v=2026-12-16d", "./src/raid.js": "./src/raid.js?v=2026-12-16d", "./src/quake.js": "./src/quake.js?v=2026-12-16d", "./src/lab.js": "./src/lab.js?v=2026-12-16d", "./src/houses.js": "./src/houses.js?v=2026-12-16d", "./src/home.js": "./src/home.js?v=2026-12-16d"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-16d"></script>
 </body>
 </html>

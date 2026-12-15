@@ -5,13 +5,14 @@ import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pick, pour, stepWorld, torch, BLOCK_H, BLOCK_W, STONE, WATER } from './sim.js';
 import { createQuake, startQuake, stepQuake } from './quake.js';
 import { findHouses } from './houses.js';
+import { FOUNDERS, HOME_KEY, START_STOCK, housesKey, refundKey, restoreHome, serializeHome, settleVillagers, stockKey } from './home.js';
 import { LAB, build as labBuild, erase as labErase, fireAll, shapeCells, snapPoint, undo as labUndo, weakCells } from './lab.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
-import { BUILD_LAB, ERAS, FREE_BUILD, LEVELS, SANDBOX, SANDBOX_DISASTERS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
+import { BUILD_LAB, ERAS, FREE_BUILD, HOME, LEVELS, SANDBOX, SANDBOX_DISASTERS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
@@ -23,10 +24,15 @@ let levelIndex = Math.min(progress.level, LEVELS.length);
 const FREE_INDEX = LEVELS.length;
 const SANDBOX_INDEX = LEVELS.length + 1;
 const LAB_INDEX = LEVELS.length + 2;
-const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : i === FREE_INDEX ? FREE_BUILD : i === LAB_INDEX ? BUILD_LAB : SANDBOX);
+const HOME_INDEX = LEVELS.length + 3;
+const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : i === FREE_INDEX ? FREE_BUILD : i === LAB_INDEX ? BUILD_LAB : i === HOME_INDEX ? HOME : SANDBOX);
 // Sandbox and the Build Lab: unlimited, no scores, disasters on demand.
 const inSandbox = () => levelIndex === SANDBOX_INDEX || levelIndex === LAB_INDEX;
-const inLab = () => levelIndex === LAB_INDEX;
+// The Build Lab and home share the building tools; home spends a stockpile.
+const inHome = () => levelIndex === HOME_INDEX;
+const inLab = () => levelIndex === LAB_INDEX || inHome();
+// Home state: the stockpile, villagers' furnishings, and saving.
+const home = { stock: { ...START_STOCK }, props: [], dirty: false, key: '', saveTick: 0 };
 // Build Lab state: the touch in progress, the shape waiting to be built
 // (adjust it, then tap it or ✓), and the undo stack.
 let labDrag = null;
@@ -120,7 +126,8 @@ function resetWorld(sameSite = false) {
   } else focusOnVillagers();
   ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint, level.type || 'survival');
   world.unlimited = inSandbox();
-  ui.setLab(inLab());
+  ui.setLab(inLab(), inHome());
+  if (inHome()) openHome();
   labDrag = null;
   labPending = null;
   labUndoStack.length = 0;
@@ -137,6 +144,7 @@ function skipLevel() {
 
 // Which challenge is running, for the UI: its phase and seconds or wolves left.
 function challengeStatus() {
+  if (inHome()) return { type: 'home', phase: 'build', left: 0 };
   if (inSandbox()) {
     if (raid.phase === 'raid') return { type: 'raid', phase: 'raid', left: wolvesLeft(raid) + world.wolves.length };
     return { type: inLab() ? 'lab' : 'sandbox', phase: storm.phase === 'done' ? 'build' : storm.phase, left: secondsLeft(storm) };
@@ -200,12 +208,78 @@ function showTitle() {
   const next = Math.min(progress.level, FREE_INDEX);
   const fresh = progress.level === 0 && !progress.stars.length;
   const label = fresh ? 'Play' : next < LEVELS.length ? 'Continue: ' + (next + 1) + '. ' + LEVELS[next].name : 'Free build';
-  ui.showTitle(villagePopulation(progress), label, eras.filter(Boolean));
+  ui.showTitle(villageSize(), label, eras.filter(Boolean));
 }
 
 function playLevel(index) {
-  levelIndex = Math.max(0, Math.min(index, LAB_INDEX));
+  levelIndex = Math.max(0, Math.min(index, HOME_INDEX));
   resetWorld(false);
+}
+
+// --- Home -----------------------------------------------------------------
+const STOCK_NAMES = { 1: 'dirt', 7: 'clay', 11: 'brick', 16: 'stone', 23: 'glass', wood: 'wood' };
+const stockName = (key) => STOCK_NAMES[key] || 'material';
+
+function villageSize() {
+  return FOUNDERS + villagePopulation(progress);
+}
+
+// Load the saved home over the freshly generated map, then move everyone in.
+function openHome() {
+  home.stock = { ...START_STOCK };
+  home.props = [];
+  let saved = null;
+  try { saved = localStorage.getItem(HOME_KEY); } catch { saved = null; }
+  if (saved) {
+    const restored = restoreHome(world, saved);
+    if (restored) { home.stock = restored.stock; home.props = restored.props; }
+  }
+  // Deliveries from finished levels wait in the progress save until you come home.
+  if (progress.delivery) {
+    for (const [key, n] of Object.entries(progress.delivery)) home.stock[key] = (home.stock[key] || 0) + n;
+    progress.delivery = null;
+    saveProgress(progress);
+    home.dirty = true;
+  }
+  world.props = home.props;
+  world.houses = findHouses(world);
+  home.key = housesKey(world.houses);
+  world.villagers = settleVillagers(world, world.houses, villageSize());
+  home.dirty = home.dirty || !saved;
+  updateHomeStatus();
+  focusOnVillagers();
+}
+
+function updateHomeStatus() {
+  const total = Math.min(villageSize(), 60);
+  const housed = world.villagers.filter((v) => v.house >= 0).length;
+  world.homeStatus = 'Village ' + villageSize() + ' · housed ' + housed + (total - housed > 0 ? ' · ' + (total - housed) + ' need a home' : '');
+  progress.home = { housed, total: villageSize() };
+}
+
+function saveHome() {
+  if (!inHome()) return;
+  try { localStorage.setItem(HOME_KEY, serializeHome(world, home)); } catch { /* storage full or blocked */ }
+  saveProgress(progress);
+  home.dirty = false;
+}
+
+// Every half second at home: notice new or changed houses and move people
+// in; save now and then if something changed.
+function tendHome() {
+  world.houses = findHouses(world);
+  const key = housesKey(world.houses);
+  if (key !== home.key) {
+    const before = world.villagers.filter((v) => v.house >= 0).length;
+    home.key = key;
+    world.villagers = settleVillagers(world, world.houses, villageSize());
+    const after = world.villagers.filter((v) => v.house >= 0).length;
+    if (after > before) { audio.chime(); ui.showToast((after - before) + (after - before === 1 ? ' villager moved in!' : ' villagers moved in!')); }
+    updateHomeStatus();
+    home.dirty = true;
+  }
+  home.saveTick += 1;
+  if (home.dirty && home.saveTick % 6 === 0) saveHome();
 }
 
 // Sandbox disasters, by name (see SANDBOX_DISASTERS in levels.js).
@@ -238,7 +312,15 @@ const ui = createUI({
   onFree: () => { audio.unlock(); playLevel(FREE_INDEX); },
   onSandbox: () => { audio.unlock(); playLevel(SANDBOX_INDEX); },
   onLab: () => { audio.unlock(); playLevel(LAB_INDEX); },
-  onUndo: () => { if (labPending) { labPending = null; return; } labUndo(world, labUndoStack.pop()); },
+  onUndo: () => {
+    if (labPending) { labPending = null; return; }
+    const record = labUndoStack.pop();
+    labUndo(world, record);
+    if (record && record.stock && inHome()) {
+      for (const [key, n] of record.stock) home.stock[key] = Math.max(0, (home.stock[key] || 0) - n);
+      home.dirty = true;
+    }
+  },
   onConfirm: () => commitPending(),
   onCancel: () => { labPending = null; },
   hasPending: () => !!labPending,
@@ -253,7 +335,8 @@ const ui = createUI({
     showTitle();
   },
   disasterNames: Object.keys(SANDBOX_DISASTERS),
-  onMenu: () => showTitle(),
+  onMenu: () => { if (inHome()) saveHome(); showTitle(); },
+  onHome: () => { audio.unlock(); playLevel(HOME_INDEX); },
   onReset: () => resetWorld(false),
   onRetry: () => resetWorld(true),
   onNext: nextLevel,
@@ -315,12 +398,46 @@ function pendingBox() {
   return { x0, y0, x1, y1 };
 }
 
+// At home, what a pending shape would cost: { key, count } (count of cells
+// that would actually be filled; back walls are free).
+function pendingCost(p) {
+  const material = ui.getLabMaterial();
+  const cells = shapeCells(p.shape, p.a, p.b, world, material);
+  const costs = new Map();
+  for (const [x, y, special] of cells) {
+    if (special === 'back' || material === 250) continue;
+    const c = world.cells[y * world.width + x];
+    if (c !== 0 && c !== 5) continue;
+    const key = stockKey(special || material);
+    costs.set(key, (costs.get(key) || 0) + 1);
+  }
+  return costs;
+}
+
 function commitPending() {
   if (!labPending) return;
   const p = labPending;
+  if (inHome() && p.shape !== 'erase') {
+    for (const [key, n] of pendingCost(p)) {
+      if ((home.stock[key] || 0) < n) {
+        ui.showToast('Not enough ' + stockName(key) + ': this needs ' + n + ', you have ' + (home.stock[key] || 0) + '. Erase ground or old builds to gather more.');
+        return;
+      }
+    }
+  }
   labPending = null;
   const cells = shapeCells(p.shape, p.a, p.b, world, ui.getLabMaterial());
+  const costs = inHome() && p.shape !== 'erase' ? pendingCost(p) : null;
   const record = p.shape === 'erase' ? labErase(world, cells) : labBuild(world, cells, ui.getLabMaterial());
+  if (record && inHome()) {
+    // Spend for a build; refund what an erase cleared.
+    const delta = new Map();
+    if (costs) for (const [key, n] of costs) delta.set(key, -n);
+    if (p.shape === 'erase') for (const c of record.old) { const key = refundKey(c); if (key !== null) delta.set(key, (delta.get(key) || 0) + 1); }
+    for (const [key, n] of delta) home.stock[key] = Math.max(0, (home.stock[key] || 0) + n);
+    record.stock = delta;
+    home.dirty = true;
+  }
   if (record) {
     labUndoStack.push(record);
     if (labUndoStack.length > LAB.maxUndo) labUndoStack.shift();
@@ -336,7 +453,7 @@ function applyLabTool(pointer, tool) {
     const aim = pointer.touch ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
     const p = screenToWorld(camera, width, height, aim.x, aim.y);
     // The first touch fires every connected clay cell; holding keeps heating.
-    if (!labTorchStarted) { labTorchStarted = true; if (fireAll(world, p.x, p.y)) audio.play('torch', 40); }
+    if (!labTorchStarted) { labTorchStarted = true; if (fireAll(world, p.x, p.y)) { audio.play('torch', 40); home.dirty = true; } }
     audio.play('torch', torch(world, p.x, p.y));
     ui.hideHint();
     return;
@@ -478,7 +595,11 @@ function frame(now) {
     }
   }
   // Houses (Build Lab and home): found every half second.
-  if (inLab() && houseTick % 30 === 0) world.houses = findHouses(world);
+  if (houseTick % 30 === 0) {
+    if (inHome()) tendHome();
+    else if (inLab()) world.houses = findHouses(world);
+  }
+  if (inHome()) ui.setStock(home.stock, labPending ? pendingCost(labPending) : null);
   houseTick += 1;
   audio.rumble(world.quake);
   // Thunder with each new strike.

@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LIME, LOOSE, SAND, STONE, WATER, invCount } from './sim
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone', [LIME]: 'lime', [SAND]: 'sand' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [], onNewGame = () => {}, onLab = () => {}, onUndo = () => {}, onClear = () => {}, onConfirm = () => {}, onCancel = () => {}, hasPending = () => false }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [], onNewGame = () => {}, onLab = () => {}, onUndo = () => {}, onClear = () => {}, onConfirm = () => {}, onCancel = () => {}, hasPending = () => false, onHome = () => {} }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -131,16 +131,16 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       shownPhase = phase;
       shownLeft = left;
       shownType = type;
-      stormButton.hidden = phase !== 'build' || type === 'height' || type === 'sandbox' || type === 'lab';
+      stormButton.hidden = phase !== 'build' || type === 'height' || type === 'sandbox' || type === 'lab' || type === 'home';
       stormButton.textContent = type === 'raid' ? 'Let them come' : 'Bring the storm';
       stormTimer.hidden = phase === 'build';
       if (type === 'raid') {
         stormTimer.textContent = phase === 'done' ? 'The wolves are gone' : 'Wolves · ' + left + ' to go';
         goal.textContent = phase === 'build' ? 'Keep the wolves away from the village' : 'Hold them off!';
-      } else if (type === 'sandbox' || type === 'lab') {
+      } else if (type === 'sandbox' || type === 'lab' || type === 'home') {
         stormTimer.hidden = phase === 'build';
         stormTimer.textContent = phase === 'rain' ? (world.lightning ? 'Lightning · ' : 'Storm · ') + left + 's' : 'Settling…';
-        if (type !== 'lab') goal.textContent = 'Sandbox: build anything, break anything';
+        if (type === 'sandbox') goal.textContent = 'Sandbox: build anything, break anything';
       } else if (type === 'height') {
         stormTimer.textContent = 'You reached the flag';
         goal.textContent = 'Build up to the flag';
@@ -226,6 +226,26 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
     if (labShape === 'erase' || labShape === 'torch') labShapeButtons[0].click();
   });
   element('tLab').addEventListener('click', () => { hideScreens(); onLab(); });
+  element('tHome').addEventListener('click', () => { hideScreens(); onHome(); });
+  // Home: stock counts on the material buttons, and the cost on Build ✓.
+  const STOCK_OF = { 1: 1, 7: 7, 11: 11, 16: 16, 23: 23, 24: 'wood', 25: 'wood', 250: 'wood' };
+  let shownStock = '';
+  function setStock(stock, cost) {
+    const key = JSON.stringify(stock) + JSON.stringify(cost ? [...cost] : null);
+    if (key === shownStock) return;
+    shownStock = key;
+    for (const b of labMatButtons) {
+      let ct = b.querySelector('.ct');
+      if (!ct) { ct = document.createElement('span'); ct.className = 'ct'; b.append(ct); }
+      const k = STOCK_OF[b.dataset.m];
+      ct.textContent = k === undefined ? '' : String(stock[k] || 0);
+    }
+    const ok = element('labOk');
+    if (cost && cost.size) {
+      const names = { 1: 'dirt', 7: 'clay', 11: 'brick', 16: 'stone', 23: 'glass', wood: 'wood' };
+      ok.textContent = 'Build ✓ · ' + [...cost].map(([k, n]) => n + ' ' + names[k]).join(', ');
+    } else ok.textContent = 'Build ✓';
+  }
   element('undo').addEventListener('click', () => onUndo());
   element('labOk').addEventListener('click', () => onConfirm());
   element('labNo').addEventListener('click', () => onCancel());
@@ -236,11 +256,14 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
     if (on !== shownPending) { shownPending = on; pendingBar.hidden = !on; }
   }
   element('clear').addEventListener('click', () => onClear());
-  function setLab(on) {
+  let homeOn = false;
+  function setLab(on, isHome = false) {
     labOn = on;
+    homeOn = on && isHome;
     document.body.classList.toggle('lab', on);
+    document.body.classList.toggle('home', homeOn);
     element('undo').hidden = !on;
-    element('clear').hidden = !on;
+    element('clear').hidden = !on || homeOn;
     element('disasters').textContent = on ? 'Test ▾' : 'Disasters ▾';
   }
 
@@ -315,6 +338,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
 
   return {
     setLab,
+    setStock,
     isLab: () => labOn,
     getLabShape: () => labShape,
     getLabMaterial: () => labMaterial,
