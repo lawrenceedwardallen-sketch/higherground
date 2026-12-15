@@ -42,7 +42,7 @@ Done when:
 - [x] Reactions 1–3 from `docs/design-materials.md`: dirt + a little water becomes damp dirt (holds steeper slopes); more water makes clay (holds overhangs, doesn't slide); too much water makes mud (runny), which dries back to clay.
 - [ ] Each state is clearly different at a glance. (Colours set; Law to judge.)
 - [x] Water is gathered (dug from a pond or river) into its own carry limit, separate from dirt.
-- [x] Tool switching stays one tap; the toolbar shows dig, pour and water.
+- [x] Tool switching stays one tap. Toolbar: Dig and Pour, plus an inventory row (dirt, clay, water) to choose what to pour.
 - [x] Tests for each reaction.
 
 ## M3: Villagers and the first real level (not started)

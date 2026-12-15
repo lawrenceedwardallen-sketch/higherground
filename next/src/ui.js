@@ -1,21 +1,19 @@
-import { BUCKET_CAPACITY, CLAY, LOOSE, WATER_CAPACITY, loadCount, loadTop } from './sim.js';
+import { CAPACITY, CLAY, LOOSE, WATER, invCount } from './sim.js';
 
 const element = (id) => document.getElementById(id);
+const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water' };
 
 export function createUI({ onReset, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
-  const waterButton = element('tWater');
-  const bucketNumber = element('bn');
-  const bucketCapacity = element('bc');
-  const bucketFill = element('fill');
-  const clayFill = element('cfill');
-  const dirtNumber = element('dn');
-  const clayNumber = element('cn');
   const pourLabel = element('pourLabel');
-  const waterNumber = element('wn');
-  const waterFill = element('wfill');
-  const waterCapacity = element('wc');
+  const slots = Array.from(document.querySelectorAll('#inv .slot')).map((button) => ({
+    button,
+    material: Number(button.dataset.m),
+    count: button.querySelector('span'),
+    fill: button.querySelector('u'),
+    shown: -1,
+  }));
   const hint = element('hint');
   const toastElement = element('toast');
   const winElement = element('win');
@@ -23,22 +21,26 @@ export function createUI({ onReset, onToolChange }) {
   const debugElement = element('debug');
   const debugEnabled = new URLSearchParams(location.search).has('debug');
   let tool = 'dig';
-  let shownBucket = -1;
-  let shownWater = -1;
+  let material = LOOSE;
   let lastToast = '';
   let toastTime = 0;
   let toastTimer;
 
-  bucketCapacity.textContent = BUCKET_CAPACITY;
-  waterCapacity.textContent = WATER_CAPACITY;
   debugElement.hidden = !debugEnabled;
 
   function setTool(nextTool) {
     tool = nextTool;
     digButton.classList.toggle('on', tool === 'dig');
     pourButton.classList.toggle('on', tool === 'pour');
-    waterButton.classList.toggle('on', tool === 'water');
     onToolChange();
+  }
+
+  // Picking a material selects it for pouring and switches to Pour.
+  function setMaterial(next) {
+    material = next;
+    for (const slot of slots) slot.button.classList.toggle('on', slot.material === material);
+    pourLabel.textContent = 'Pour ' + NAMES[material];
+    setTool('pour');
   }
 
   function showToast(message) {
@@ -53,22 +55,13 @@ export function createUI({ onReset, onToolChange }) {
   }
 
   function update(world, fps, awakeChunks) {
-    if (world.bucket !== shownBucket) {
-      shownBucket = world.bucket;
-      const dirt = loadCount(world, LOOSE);
-      const clay = loadCount(world, CLAY);
-      bucketNumber.textContent = world.bucket;
-      dirtNumber.textContent = dirt;
-      clayNumber.textContent = clay;
-      bucketFill.style.width = (dirt / BUCKET_CAPACITY * 100) + '%';
-      clayFill.style.width = (clay / BUCKET_CAPACITY * 100) + '%';
-      const next = loadTop(world);
-      pourLabel.textContent = next === CLAY ? 'Pour clay' : next === LOOSE ? 'Pour dirt' : 'Pour';
-    }
-    if (world.waterBucket !== shownWater) {
-      shownWater = world.waterBucket;
-      waterNumber.textContent = world.waterBucket;
-      waterFill.style.width = (world.waterBucket / WATER_CAPACITY * 100) + '%';
+    for (const slot of slots) {
+      const n = invCount(world, slot.material);
+      if (n === slot.shown) continue;
+      slot.shown = n;
+      slot.count.textContent = n;
+      slot.fill.style.width = (n / CAPACITY * 100) + '%';
+      slot.button.classList.toggle('empty', n === 0);
     }
     if (debugEnabled) {
       debugElement.textContent = fps + ' fps · ' + awakeChunks + ' awake chunks';
@@ -77,18 +70,26 @@ export function createUI({ onReset, onToolChange }) {
 
   digButton.addEventListener('click', () => setTool('dig'));
   pourButton.addEventListener('click', () => setTool('pour'));
-  waterButton.addEventListener('click', () => setTool('water'));
+  for (const slot of slots) slot.button.addEventListener('click', () => setMaterial(slot.material));
   element('reset').addEventListener('click', onReset);
   element('again').addEventListener('click', onReset);
   element('keep').addEventListener('click', () => { winElement.style.display = 'none'; });
   window.addEventListener('keydown', (event) => {
-    if (event.key === '1' || event.key.toLowerCase() === 'd') setTool('dig');
-    if (event.key === '2' || event.key.toLowerCase() === 'p') setTool('pour');
-    if (event.key === '3' || event.key.toLowerCase() === 'w') setTool('water');
+    const key = event.key.toLowerCase();
+    if (key === 'd') setTool('dig');
+    if (key === 'p') setTool('pour');
+    if (key === '1') setMaterial(LOOSE);
+    if (key === '2') setMaterial(CLAY);
+    if (key === '3') setMaterial(WATER);
   });
+
+  setMaterial(LOOSE);
+  setTool('dig');
 
   return {
     getTool: () => tool,
+    getMaterial: () => material,
+    name: (m) => NAMES[m],
     update,
     showToast,
     hideHint() { hint.style.opacity = '0'; },

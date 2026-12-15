@@ -71,7 +71,7 @@ The player grows along three axes, and each one does a different job:
 | Tool levels | Existing actions feel better: bigger scoops, faster digging | Every level must be visible and audible, never just a stat |
 | Carrying capacity | How much you can build in one go | Tie each tier to what it lets you build (a full wall layer), never to saving trips |
 
-Tool switching stays one tap within thumb reach. The toolbar starts with dig and pour and grows only as tools unlock.
+Tool switching stays one tap within thumb reach. The toolbar starts with Dig and Pour and grows only as tools unlock. An inventory row shows every material carried (dirt, clay, water so far); tapping one picks it for pouring.
 
 ## Business model
 

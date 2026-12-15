@@ -22,20 +22,21 @@ function emptyWorld() {
 
 test('dirt is conserved through dig, pour and settling', () => {
   const w = S.createWorld({ width: 200, height: 300, pond: false });
-  const before = count(w, EARTH) + w.bucket;
+  const carried = () => w.inv[S.LOOSE] + w.inv[S.CLAY];
+  const before = count(w, EARTH) + carried();
   for (let i = 0; i < 40; i += 1) S.dig(w, 100, w.surfaceY + 4);
-  assert.ok(w.bucket > 0, 'dig filled the bucket');
-  for (let i = 0; i < 60; i += 1) S.pour(w, 60, w.surfaceY - 30);
+  assert.ok(carried() > 0, 'dig filled the inventory');
+  for (let i = 0; i < 60; i += 1) S.pour(w, 60, w.surfaceY - 30, S.LOOSE);
   steps(w, 1500);
-  assert.equal(count(w, EARTH) + w.bucket, before);
+  assert.equal(count(w, EARTH) + carried(), before);
 });
 
 test('a settled world goes to sleep, and pouring wakes it', () => {
   const w = S.createWorld({ width: 200, height: 300, pond: false });
   steps(w, 400);
   assert.equal(S.countAwakeChunks(w), 0, 'all chunks asleep');
-  w.bucket = 50;
-  S.pour(w, 100, w.surfaceY - 30);
+  w.inv[S.LOOSE] = 50;
+  S.pour(w, 100, w.surfaceY - 30, S.LOOSE);
   assert.ok(S.countAwakeChunks(w) > 0, 'pouring woke chunks');
 });
 
@@ -71,29 +72,38 @@ test('water on clay with no dirt left makes mud', () => {
   assert.equal(at(w, 48, 94), S.MUD);
 });
 
-test('dug clay comes back out as clay, last in first out', () => {
+test('digging keeps dirt, clay and water apart, and you pour the one you pick', () => {
   const w = emptyWorld();
   for (let x = 30; x < 40; x += 1) put(w, x, 94, S.LOOSE);
   for (let x = 60; x < 70; x += 1) put(w, x, 94, S.CLAY);
-  S.dig(w, 35, 94);
-  S.dig(w, 65, 94);
-  assert.equal(S.loadTop(w), S.CLAY);
-  assert.ok(S.loadCount(w, S.CLAY) > 0 && S.loadCount(w, S.LOOSE) > 0);
-  const clayCount = S.loadCount(w, S.CLAY);
+  for (let x = 80; x < 90; x += 1) put(w, x, 94, S.WATER);
+  S.dig(w, 35, 94); S.dig(w, 65, 94); S.dig(w, 85, 94);
+  const clay = S.invCount(w, S.CLAY);
+  assert.ok(S.invCount(w, S.LOOSE) > 0 && clay > 0 && S.invCount(w, S.WATER) > 0);
   const before = count(w, [S.CLAY]);
-  for (let i = 0; i < 20 && S.loadTop(w) === S.CLAY; i += 1) S.pour(w, 20, 50);
-  assert.equal(count(w, [S.CLAY]) - before, clayCount, 'poured all the clay as clay');
-  assert.equal(S.loadTop(w), S.LOOSE, 'dirt comes out next');
+  for (let i = 0; i < 20 && S.invCount(w, S.CLAY) > 0; i += 1) S.pour(w, 20, 50, S.CLAY);
+  assert.equal(count(w, [S.CLAY]) - before, clay, 'poured all the clay as clay');
+  assert.ok(S.invCount(w, S.LOOSE) > 0, 'dirt untouched');
+});
+
+test('each material has its own carry limit', () => {
+  const w = emptyWorld();
+  w.inv[S.LOOSE] = S.CAPACITY;
+  for (let x = 30; x < 40; x += 1) { put(w, x, 94, S.LOOSE); put(w, x, 93, S.CLAY); }
+  const r = S.dig(w, 35, 94);
+  assert.ok(r.full, 'dirt is full');
+  assert.equal(S.invCount(w, S.LOOSE), S.CAPACITY);
+  assert.ok(S.invCount(w, S.CLAY) > 0, 'clay still collected');
 });
 
 test('water soaks into natural ground', () => {
   const w = S.createWorld({ width: 200, height: 300, pond: false });
   const x = 50;
   let y = 0; while (at(w, x, y) === S.EMPTY) y += 1;
-  w.waterBucket = 200;
-  for (let i = 0; i < 20; i += 1) { S.pourWater(w, x, y - 4); S.stepWorld(w); }
+  w.inv[S.WATER] = 200;
+  for (let i = 0; i < 20; i += 1) { S.pour(w, x, y - 4, S.WATER); S.stepWorld(w); }
   steps(w, 300);
-  const placed = 200 - w.waterBucket;
+  const placed = 200 - w.inv[S.WATER];
   assert.ok(count(w, [S.CLAY]) >= placed * 0.9, 'clay ' + count(w, [S.CLAY]) + ' from ' + placed + ' water');
 });
 
@@ -141,9 +151,9 @@ test('the goal counts clay as well as dirt', () => {
 
 test('a full world steps fast enough', () => {
   const w = S.createWorld({ width: 450, height: 650 });
-  w.bucket = 1200;
+  w.inv[S.LOOSE] = 1200;
   const t = performance.now();
-  for (let i = 0; i < 300; i += 1) { S.pour(w, 120 + (i % 60), w.surfaceY - 40); S.stepWorld(w); }
+  for (let i = 0; i < 300; i += 1) { S.pour(w, 120 + (i % 60), w.surfaceY - 40, S.LOOSE); S.stepWorld(w); }
   const ms = (performance.now() - t) / 300;
   assert.ok(ms < 4, 'step took ' + ms.toFixed(2) + ' ms (budget 4 ms; 3 steps per frame)');
 });

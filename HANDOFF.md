@@ -23,12 +23,11 @@ Two builds:
 - **Cache-busting:** phones were running cached old code. `next/index.html` now versions every module URL (see `AGENTS.md`).
 - **Pond:** it drained into its own banks within seconds, leaving no water to gather. Now it sits in a bigger, levelled, stone-lined bowl. All earth (loose, packed, grass, damp, clay) soaks up water; stone doesn't.
 - **Water makes clay 1:1** (Law's call): each water cell turns one cell of earth into clay, soaking through clay to reach earth below. Water on clay with no earth in reach makes mud. Damp dirt is no longer made by water.
-- **The bucket keeps clay:** dug clay or mud pours back out as clay, last in first out. The bucket shows dirt and clay counts; the Pour button says what comes out next.
+- **Inventory** (Law's call): Dig scoops up dirt, clay (mud counts as clay) and water into separate counts, each capped at 1,200. An inventory row above the tools shows all three; tapping one selects it and switches to Pour. The Pour button names the material. The separate Water tool is gone.
 - **Clay span:** clay holds overhangs up to 8 cells out from support, then drops. Floating clay clusters no longer stay in the air.
 - **Floating materials:** damp dirt and clay used to hang in mid-air when undercut. Now damp dirt drops (and rarely slides, so it holds steep slopes); clay holds if anything solid is beside it (overhangs work) and drops otherwise.
 - **Mud** now runs sideways like a thick liquid.
 - **Drying:** mud dried, and damp dirt dried, all at once on a global timer (whole areas flipped in one frame), and only in awake chunks. Now drying happens gradually on random cells across the whole world, so it never keeps chunks awake.
-- **Water tool:** used to scoop and pour in the same stroke, so pouring next to water scooped it back up. Now each stroke decides once: start on water to fill the bucket, start anywhere else to pour.
 - Clearer colours for damp dirt, clay and mud; a water meter; water makes a pouring sound; the goal counts clay and mud as well as dirt.
 - Added `tests/sim.test.mjs` (9 tests: conservation, sleeping, pond, reactions, drying, falling, overhangs, goal, speed). All pass.
 - Tightened `AGENTS.md`: two builds, cache-version bump, commit message rules, mandatory handoff.

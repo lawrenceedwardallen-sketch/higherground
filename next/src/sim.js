@@ -8,8 +8,8 @@ export const DAMP = 6;
 export const CLAY = 7;
 export const MUD = 8;
 export const CHUNK_SIZE = 32;
-export const BUCKET_CAPACITY = 1200;
-export const WATER_CAPACITY = 1200;
+// How much of each material the player can carry.
+export const CAPACITY = 1200;
 
 const CAVE_IN_CHANCE = 0.0004;
 const SLEEP_AFTER_STEPS = 24;
@@ -86,11 +86,8 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     })),
     tick: 0,
     randomState: (seed >>> 0) || 1,
-    bucket: 0,
-    // What's in the bucket, in the order it went in: runs of [material, count].
-    // Pouring takes from the top, so you pour back what you dug last.
-    load: [],
-    waterBucket: 0,
+    // What the player is carrying: material -> count.
+    inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0 },
     wetness: new Uint8Array(width * height),
     support: new Uint8Array(width * height),
     moved: 0,
@@ -354,10 +351,20 @@ export function stepWorld(world) {
   }
 }
 
+// What a dug cell goes into the inventory as.
+function carriedAs(material) {
+  if (material === LOOSE || material === PACKED || material === GRASS || material === DAMP) return LOOSE;
+  if (material === CLAY || material === MUD) return CLAY;
+  if (material === WATER) return WATER;
+  return EMPTY;
+}
+
+// Scoop up dirt, clay and water under the tool. Each material has its own
+// carry limit; a full one is left in the ground.
 export function dig(world, x, y) {
-  if (world.bucket >= BUCKET_CAPACITY) return { count: 0, stone: false };
   let count = 0;
   let stone = false;
+  let full = false;
   const centerX = Math.round(x);
   const centerY = Math.round(y);
   const radius = 4.5;
@@ -373,59 +380,22 @@ export function dig(world, x, y) {
         stone = true;
         continue;
       }
-      if (material === LOOSE || material === PACKED || material === GRASS || material === DAMP || material === CLAY || material === MUD) {
-        world.cells[index] = EMPTY;
-        loadPush(world, material === CLAY || material === MUD ? CLAY : LOOSE);
-        world.bucket += 1;
-        world.moved += 1;
-        count += 1;
-        touchCell(world, cellX, cellY);
+      const kind = carriedAs(material);
+      if (kind === EMPTY) continue;
+      if (world.inv[kind] >= CAPACITY) {
+        full = true;
+        continue;
       }
-    }
-  }
-  return { count, stone };
-}
-
-export function gatherWater(world, x, y) {
-  if (world.waterBucket >= WATER_CAPACITY) return 0;
-  let gathered = 0;
-  const centerX = Math.round(x);
-  const centerY = Math.round(y);
-  for (let dy = -5; dy <= 5 && gathered < 16; dy += 1) {
-    for (let dx = -5; dx <= 5 && gathered < 16; dx += 1) {
-      if (dx * dx + dy * dy > 25) continue;
-      const cx = centerX + dx;
-      const cy = centerY + dy;
-      if (cx < 0 || cx >= world.width || cy < 0 || cy >= world.height) continue;
-      const index = cy * world.width + cx;
-      if (world.cells[index] !== WATER) continue;
       world.cells[index] = EMPTY;
-      world.waterBucket += 1;
-      gathered += 1;
-      touchCell(world, cx, cy);
+      world.wetness[index] = 0;
+      world.support[index] = 0;
+      world.inv[kind] += 1;
+      if (kind !== WATER) world.moved += 1;
+      count += 1;
+      touchCell(world, cellX, cellY);
     }
   }
-  return gathered;
-}
-
-export function pourWater(world, x, y) {
-  if (world.waterBucket <= 0) return 0;
-  let placed = 0;
-  const cx = Math.round(x);
-  const cy = Math.round(y);
-  for (let i = 0; i < 14 && world.waterBucket > 0; i += 1) {
-    const px = cx + Math.round(random(world) * 4 - 2);
-    const py = cy + Math.round(random(world) * 2 - 1);
-    if (px < 0 || px >= world.width || py < 0 || py >= world.height) continue;
-    const index = py * world.width + px;
-    if (world.cells[index] !== EMPTY) continue;
-    world.cells[index] = WATER;
-    world.shade[index] = 90 + Math.floor(random(world) * 100);
-    world.waterBucket -= 1;
-    placed += 1;
-    touchCell(world, px, py);
-  }
-  return placed;
+  return { count, stone, full };
 }
 
 // Earth that water turns into clay.
@@ -489,48 +459,27 @@ function reactWater(world, x, y, index, changedChunks) {
   return false;
 }
 
-function loadPush(world, type) {
-  const top = world.load[world.load.length - 1];
-  if (top && top[0] === type) top[1] += 1;
-  else world.load.push([type, 1]);
+export function invCount(world, material) {
+  return world.inv[material] || 0;
 }
 
-function loadPop(world) {
-  const top = world.load[world.load.length - 1];
-  if (!top) return EMPTY;
-  top[1] -= 1;
-  if (top[1] <= 0) world.load.pop();
-  world.bucket -= 1;
-  return top[0];
-}
-
-// What the next pour will put down.
-export function loadTop(world) {
-  const top = world.load[world.load.length - 1];
-  return top ? top[0] : EMPTY;
-}
-
-export function loadCount(world, type) {
-  let n = 0;
-  for (const [t, c] of world.load) if (t === type) n += c;
-  return n;
-}
-
-export function pour(world, x, y) {
-  if (world.bucket <= 0) return 0;
+// Pour the chosen material (LOOSE, CLAY or WATER) from the inventory.
+export function pour(world, x, y, material = LOOSE) {
+  if (!world.inv[material]) return 0;
   let placed = 0;
   const centerX = Math.round(x);
   const centerY = Math.round(y);
-  for (let i = 0; i < 14 && world.bucket > 0; i += 1) {
+  for (let i = 0; i < 14 && world.inv[material] > 0; i += 1) {
     const cellX = centerX + Math.round(random(world) * 4 - 2);
     const cellY = centerY + Math.round(random(world) * 2 - 1);
     if (cellX < 0 || cellX >= world.width || cellY < 0 || cellY >= world.height) continue;
     const index = cellY * world.width + cellX;
     if (world.cells[index] !== EMPTY) continue;
-    world.cells[index] = loadPop(world);
-    world.shade[index] = Math.floor(random(world) * 256);
+    world.cells[index] = material;
+    world.shade[index] = material === WATER ? 90 + Math.floor(random(world) * 100) : Math.floor(random(world) * 256);
     world.wetness[index] = 0;
     world.support[index] = 0;
+    world.inv[material] -= 1;
     placed += 1;
     touchCell(world, cellX, cellY);
   }

@@ -2,7 +2,7 @@ import { createCamera, defaultWorldSize, resizeCamera, screenToWorld } from './c
 import { createAudio } from './audio.js';
 import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
-import { countAwakeChunks, createWorld, dig, gatherWater, goalReached, pour, pourWater, stepWorld, BUCKET_CAPACITY, WATER, WATER_CAPACITY } from './sim.js';
+import { countAwakeChunks, createWorld, dig, goalReached, invCount, pour, stepWorld, WATER } from './sim.js';
 import { createUI } from './ui.js';
 import { vibrate } from './platform.js';
 
@@ -63,45 +63,21 @@ function resize() {
 window.addEventListener('resize', resize);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
-// The water tool decides per stroke: a stroke that starts on water scoops it
-// up; a stroke that starts anywhere else pours.
-let strokeActive = false;
-let waterStroke = 'pour';
-
-function waterNear(x, y) {
-  const cx = Math.round(x);
-  const cy = Math.round(y);
-  for (let dy = -4; dy <= 4; dy += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      const px = cx + dx;
-      const py = cy + dy;
-      if (px < 0 || py < 0 || px >= world.width || py >= world.height) continue;
-      if (world.cells[py * world.width + px] === WATER) return true;
-    }
-  }
-  return false;
-}
-
 function applyTool() {
   const pointer = input.getAction();
+  const tool = ui.getTool();
   if (!pointer) {
-    strokeActive = false;
-    audio.play(ui.getTool(), 0);
+    audio.play(tool, 0);
     return;
   }
-  const tool = ui.getTool();
   const aim = pointer.touch ? touchAim(pointer.x, pointer.y, tool, camera) : pointer;
   const position = screenToWorld(camera, width, height, aim.x, aim.y);
-  if (!strokeActive) {
-    strokeActive = true;
-    waterStroke = waterNear(position.x, position.y) ? 'gather' : 'pour';
-  }
   let count = 0;
   if (tool === 'dig') {
     const result = dig(world, position.x, position.y);
     count = result.count;
     if (result.stone && !count) ui.showToast('Solid stone. You’ll need a pickaxe.');
-    if (world.bucket >= BUCKET_CAPACITY && !count) ui.showToast('Bucket full. Tap Pour.');
+    else if (result.full && !count) ui.showToast('Can’t carry any more of that.');
     if (count) {
       const now = performance.now();
       if (now - lastVibration > 90) {
@@ -109,18 +85,13 @@ function applyTool() {
         lastVibration = now;
       }
     }
-  } else if (tool === 'pour') {
-    count = pour(world, position.x, position.y);
-    if (world.bucket <= 0 && !count) ui.showToast('Bucket empty. Tap Dig.');
-  } else if (waterStroke === 'gather') {
-    count = gatherWater(world, position.x, position.y);
-    if (world.waterBucket >= WATER_CAPACITY && !count) ui.showToast('Water bucket full. Drag somewhere dry to pour.');
   } else {
-    count = pourWater(world, position.x, position.y);
-    if (world.waterBucket <= 0 && !count) ui.showToast('Water bucket empty. Drag on the pond to fill it.');
+    const material = ui.getMaterial();
+    count = pour(world, position.x, position.y, material);
+    if (!count && invCount(world, material) === 0) ui.showToast('No ' + ui.name(material) + ' left. Dig some up.');
   }
   if (count) ui.hideHint();
-  audio.play(tool, count);
+  audio.play(tool === 'pour' && ui.getMaterial() === WATER ? 'water' : tool, count);
 }
 
 function updateWinState() {
