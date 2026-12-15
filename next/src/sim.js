@@ -127,6 +127,15 @@ function random(world) {
 
 // Mark a cell's chunk for repainting. The renderer smooths each cell using
 // its neighbours, so a cell on a chunk edge also dirties the chunk next door.
+// Set or clear the back wall at a cell.
+export function setBack(world, x, y, material) {
+  if (x < 0 || y < 0 || x >= world.width || y >= world.height) return;
+  const i = y * world.width + x;
+  if (world.back[i] === material) return;
+  world.back[i] = material;
+  markCellDirty(world, x, y);
+}
+
 function markCellDirty(world, x, y) {
   const chunkX = Math.floor(x / CHUNK_SIZE);
   const chunkY = Math.floor(y / CHUNK_SIZE);
@@ -193,6 +202,10 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     // Stone, brick and adobe bound by set mortar (1) reach farther and stand
     // up to earthquakes. Moves with the cell.
     bound: new Uint8Array(width * height),
+    // Back walls: a background layer behind empty space (0 for none, else
+    // the material it's made of, for its look). No physics; houses are
+    // rooms of air with back wall behind every cell (see houses.js).
+    back: new Uint8Array(width * height),
     capacity: CAPACITY,
     wetness: new Uint8Array(width * height),
     support: new Uint8Array(width * height),

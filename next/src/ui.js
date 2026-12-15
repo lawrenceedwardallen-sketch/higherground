@@ -106,8 +106,15 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   let shownLeft = -1;
 
   let shownType = '';
+  let shownHouses = '';
   function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival', quakeReady = false, sandbox = false) {
     updatePending();
+    if (type === 'lab' || type === 'home') {
+      const houses = world.houses || [];
+      const room = houses.reduce((a, h) => a + h.capacity, 0);
+      const text = world.homeStatus || (houses.length ? 'Houses: ' + houses.length + ' · room for ' + room : 'Sketch it, adjust it, tap it to build');
+      if (text !== shownHouses) { shownHouses = text; goal.textContent = text; }
+    }
     if (sandbox !== shownSandbox) {
       shownSandbox = sandbox;
       disastersButton.hidden = !sandbox;
@@ -133,7 +140,7 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       } else if (type === 'sandbox' || type === 'lab') {
         stormTimer.hidden = phase === 'build';
         stormTimer.textContent = phase === 'rain' ? (world.lightning ? 'Lightning · ' : 'Storm · ') + left + 's' : 'Settling…';
-        goal.textContent = type === 'lab' ? 'Sketch it, adjust it, tap it to build' : 'Sandbox: build anything, break anything';
+        if (type !== 'lab') goal.textContent = 'Sandbox: build anything, break anything';
       } else if (type === 'height') {
         stormTimer.textContent = 'You reached the flag';
         goal.textContent = 'Build up to the flag';

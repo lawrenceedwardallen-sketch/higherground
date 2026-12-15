@@ -168,7 +168,19 @@ function paintChunk(renderer, world, chunkX, chunkY) {
       const o = (sy * pw + sx) * 4;
       let r; let g; let b;
       let alpha = 255;
-      if (m === EMPTY) {
+      const backWall = m === EMPTY ? world.back[cellY * world.width + Math.min(world.width - 1, startX + (sx >> 2))] : 0;
+      if (backWall) {
+        // A back wall: the material's colour, darkened and flattened, with
+        // its own pattern, so rooms read as indoors.
+        const pal = PALETTE[backWall] || PALETTE[BRICK];
+        const gx = startX * SUB + sx;
+        const gy = startY * SUB + sy;
+        const n = grain(gx >> 1, gy >> 1) * 6;
+        r = pal[0] * 0.52 + n; g = pal[1] * 0.52 + n; b = pal[2] * 0.55 + n;
+        if (backWall === PLATFORM || backWall === DOOR) {
+          if (gx % 12 === 0) { r *= 0.75; g *= 0.75; b *= 0.75; }
+        } else if (gy % 8 === 0 || (gx + (Math.floor(gy / 8) % 2) * 8) % 16 === 0) { r *= 0.8; g *= 0.8; b *= 0.8; }
+      } else if (m === EMPTY) {
         const cellX = Math.min(world.width - 1, startX + (sx >> 2));
         const below = cellY - world.groundTop[cellX];
         if (below > 0) {
@@ -617,6 +629,35 @@ function drawLightning(renderer, world, camera, left, top, storm) {
   }
 }
 
+// A badge over each finished house: a little roof and how many it holds
+// (and how many live there, when known).
+function drawHouses(renderer, world, camera, left, top) {
+  if (!world.houses || !world.houses.length) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  ctx.font = '800 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const h of world.houses) {
+    const x = ((h.x0 + h.x1 + 1) / 2 - left) * s;
+    const y = (h.y0 - top) * s - 22 - (h.roofRise || 0) * s;
+    if (x < -40 || x > renderer.width + 40 || y < -40 || y > renderer.height + 40) continue;
+    const label = h.residents !== undefined ? h.residents + '/' + h.capacity : String(h.capacity);
+    const wdt = 24 + label.length * 7;
+    ctx.fillStyle = 'rgba(33,23,14,.78)';
+    ctx.beginPath();
+    ctx.roundRect(x - wdt / 2, y - 11, wdt, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = '#f2c14e';
+    ctx.beginPath();
+    ctx.moveTo(x - wdt / 2 + 7, y + 1); ctx.lineTo(x - wdt / 2 + 13, y - 5); ctx.lineTo(x - wdt / 2 + 19, y + 1);
+    ctx.lineTo(x - wdt / 2 + 17, y + 1); ctx.lineTo(x - wdt / 2 + 17, y + 6); ctx.lineTo(x - wdt / 2 + 9, y + 6); ctx.lineTo(x - wdt / 2 + 9, y + 1);
+    ctx.fill();
+    ctx.fillStyle = '#fff6e4';
+    ctx.fillText(label, x + 7, y + 1);
+  }
+}
+
 // Grey smoke rising where a wolf burned.
 function drawPuffs(renderer, world, camera, left, top) {
   if (!world.puffs || !world.puffs.length) return;
@@ -821,6 +862,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
   drawAngels(renderer, world, camera, left, top);
   drawWolves(renderer, world, camera, left, top);
   drawPuffs(renderer, world, camera, left, top);
+  drawHouses(renderer, world, camera, left, top);
 
   if (ghost) drawGhost(ctx, ghost, camera, left, top);
   if (!pointer) return;
@@ -865,7 +907,7 @@ export function renderFrame(renderer, world, camera, pointer, tool, storm, mater
 
 // Build Lab preview: the cells a drag will fill (or clear), drawn as a
 // translucent tint of the material with a bright outline per cell group.
-const GHOST_COLORS = { 1: '156,108,64', 7: '196,104,60', 11: '168,64,44', 16: '200,192,176', 23: '196,232,240', 24: '132,86,48', 25: '176,128,78' };
+const GHOST_COLORS = { 250: '92,65,40', 1: '156,108,64', 7: '196,104,60', 11: '168,64,44', 16: '200,192,176', 23: '196,232,240', 24: '132,86,48', 25: '176,128,78' };
 function drawGhost(ctx, ghost, camera, left, top) {
   const s = camera.scale;
   const rgb = ghost.erase ? '230,70,60' : (GHOST_COLORS[ghost.material] || '240,230,210');
@@ -874,6 +916,11 @@ function drawGhost(ctx, ghost, camera, left, top) {
   const weak = ghost.weak;
   const isWeak = (x, y) => weak && weak.has(y * ghost.width + x);
   for (const [x, y, special] of ghost.cells) if (!special && !isWeak(x, y)) ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
+  ctx.fill();
+  // A house's back wall, faintly.
+  ctx.fillStyle = 'rgba(92,65,40,.25)';
+  ctx.beginPath();
+  for (const [x, y, special] of ghost.cells) if (special === 'back') ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
   ctx.fill();
   // Cells that won't hold (past the material's reach): red, so you can add
   // a post or pick a stronger material before building.
@@ -886,7 +933,7 @@ function drawGhost(ctx, ghost, camera, left, top) {
   // Doors in a room preview show in wood.
   ctx.fillStyle = 'rgba(132,86,48,.7)';
   ctx.beginPath();
-  for (const [x, y, special] of ghost.cells) if (special) ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
+  for (const [x, y, special] of ghost.cells) if (special && special !== 'back') ctx.rect((x - left) * s, (y - top) * s, s + 0.5, s + 0.5);
   ctx.fill();
   ctx.strokeStyle = ghost.erase ? 'rgba(255,200,190,.9)' : 'rgba(255,250,240,.85)';
   ctx.lineWidth = 1;

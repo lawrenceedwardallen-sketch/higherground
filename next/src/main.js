@@ -4,6 +4,7 @@ import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
 import { countAwakeChunks, createWorld, dig, invCount, pick, pour, stepWorld, torch, BLOCK_H, BLOCK_W, STONE, WATER } from './sim.js';
 import { createQuake, startQuake, stepQuake } from './quake.js';
+import { findHouses } from './houses.js';
 import { LAB, build as labBuild, erase as labErase, fireAll, shapeCells, snapPoint, undo as labUndo, weakCells } from './lab.js';
 import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
@@ -31,6 +32,7 @@ const inLab = () => levelIndex === LAB_INDEX;
 let labDrag = null;
 let labPending = null;
 let labTorchStarted = false;
+let houseTick = 0;
 const labUndoStack = [];
 let siteSeed = (Math.random() * 0xffffffff) >>> 0;
 
@@ -475,6 +477,9 @@ function frame(now) {
       if (result) recordResult(result);
     }
   }
+  // Houses (Build Lab and home): found every half second.
+  if (inLab() && houseTick % 30 === 0) world.houses = findHouses(world);
+  houseTick += 1;
   audio.rumble(world.quake);
   // Thunder with each new strike.
   if (storm.flashes.length && storm.flashes[storm.flashes.length - 1] !== flashesSeen) {

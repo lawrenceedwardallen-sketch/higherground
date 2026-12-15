@@ -10,7 +10,7 @@
 //   erase clears a rectangle (any material, ground included)
 // Builds go into empty space or water only, so they never overwrite your
 // work. Everything is undoable.
-import { ADOBE, BLOCK, BRICK, BRICK_HEAT, CLAY, DOOR, EMPTY, GLASS, LOOSE, PLATFORM, WATER, heatCell, isSolid, setCell } from './sim.js';
+import { ADOBE, BLOCK, BRICK, BRICK_HEAT, CLAY, DOOR, EMPTY, GLASS, LOOSE, PLATFORM, WATER, heatCell, isSolid, setBack, setCell } from './sim.js';
 
 // Knobs to tune the feel. Change these and reload.
 export const LAB = {
@@ -45,7 +45,11 @@ export const LAB_MATERIALS = [
   { material: GLASS, name: 'Glass' },
   { material: DOOR, name: 'Door' },
   { material: PLATFORM, name: 'Platform' },
+  { material: 250, name: 'Back wall' },
 ];
+
+// Not a sim material: building with it paints the back-wall layer (wood).
+export const BACKWALL = 250;
 
 const snap = (v) => Math.floor(v / LAB.unit) * LAB.unit;
 
@@ -76,7 +80,7 @@ export function shapeCells(shape, a, b, world, material = BRICK) {
     for (let y = y0; y <= y1; y += 1) {
       for (let x = x0; x <= x1; x += 1) {
         const edge = x < x0 + u || x > x1 - u || y < y0 + u || y > y1 - u;
-        if (!edge) continue;
+        if (!edge) { out.push([x, y, 'back']); continue; }
         const inDoorX = doorLeft ? x < x0 + u : x > x1 - u;
         if (inDoorX && y < floorTop && y >= floorTop - LAB.doorHeight) out.push([x, y, DOOR]);
         else out.push([x, y]);
@@ -197,8 +201,16 @@ function blockShade(x, y) {
 export function build(world, cells, material) {
   const changed = [];
   const old = [];
+  const backs = [];
   for (const [x, y, special] of cells) {
     const i = y * world.width + x;
+    // Back walls: a house's inside, or anything built with the Back wall
+    // material. They go behind whatever is there.
+    if (special === 'back' || material === BACKWALL) {
+      const look = material === BACKWALL ? PLATFORM : material;
+      if (world.back[i] !== look) { backs.push([i, world.back[i]]); setBack(world, x, y, look); }
+      continue;
+    }
     const c = world.cells[i];
     if (c !== EMPTY && c !== WATER) continue;
     const m = special || material;
@@ -207,21 +219,23 @@ export function build(world, cells, material) {
     setCell(world, x, y, m);
     if (m === BLOCK) world.shade[i] = blockShade(x, y);
   }
-  return changed.length ? { changed, old, built: material } : null;
+  return changed.length || backs.length ? { changed, old, built: material, backs } : null;
 }
 
 export function erase(world, cells) {
   const changed = [];
   const old = [];
+  const backs = [];
   for (const [x, y] of cells) {
     const i = y * world.width + x;
+    if (world.back[i]) { backs.push([i, world.back[i]]); setBack(world, x, y, 0); }
     const c = world.cells[i];
     if (c === EMPTY) continue;
     changed.push(i);
     old.push(c);
     setCell(world, x, y, EMPTY);
   }
-  return changed.length ? { changed, old } : null;
+  return changed.length || backs.length ? { changed, old, backs } : null;
 }
 
 // Undo a build or an erase. A build is taken back only where its material
@@ -229,6 +243,7 @@ export function erase(world, cells) {
 // is put back only where the space is still empty.
 export function undo(world, record) {
   if (!record) return;
+  for (const [i, was] of record.backs || []) setBack(world, i % world.width, Math.floor(i / world.width), was);
   for (let k = record.changed.length - 1; k >= 0; k -= 1) {
     const i = record.changed[k];
     const now = world.cells[i];
