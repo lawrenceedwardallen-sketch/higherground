@@ -145,21 +145,73 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
   );
   drawGoal(renderer, world, camera, left, top);
 
-  if (pointer && (pointer.down || (pointer.over && !pointer.touch))) {
-    const radius = (tool === 'dig' ? 4.5 : 2.5) * camera.scale;
-    const aimX = pointer.touch && pointer.down ? pointer.aimX : pointer.x;
-    const aimY = pointer.touch && pointer.down ? pointer.aimY : pointer.y;
+  if (!pointer) return;
+  const toolRadius = tool === 'dig' ? 4.5 : 2.5;
+  if (pointer.touch && pointer.down) {
+    drawLoupe(renderer, world, camera, left, top, pointer.x, pointer.y, toolRadius, tool);
+  } else if (pointer.over && !pointer.touch) {
     ctx.lineWidth = 2;
-    ctx.strokeStyle = tool === 'dig' ? 'rgba(255,246,228,.95)' : 'rgba(217,160,94,1)';
+    ctx.strokeStyle = ringColor(tool);
     ctx.beginPath();
-    ctx.arc(aimX, aimY, radius + 3, 0, Math.PI * 2);
+    ctx.arc(pointer.x, pointer.y, toolRadius * camera.scale + 3, 0, Math.PI * 2);
     ctx.stroke();
-    if (pointer.touch && pointer.down) {
-      ctx.strokeStyle = 'rgba(255,246,228,.35)';
-      ctx.beginPath();
-      ctx.moveTo(aimX, aimY + radius + 5);
-      ctx.lineTo(pointer.x, pointer.y);
-      ctx.stroke();
-    }
   }
+}
+
+function ringColor(tool) {
+  if (tool === 'dig') return 'rgba(255,246,228,.95)';
+  if (tool === 'water') return 'rgba(140,200,240,1)';
+  return 'rgba(217,160,94,1)';
+}
+
+// Magnifier for touch: a bubble above the finger showing, enlarged, the
+// ground under the fingertip, with the tool's reach marked in the middle.
+// The tool itself acts under the fingertip. Required by design; do not remove.
+export const LOUPE_RADIUS = 58;
+export const LOUPE_LIFT = 96;
+const LOUPE_ZOOM = 2;
+
+function drawLoupe(renderer, world, camera, left, top, fingerX, fingerY, toolRadius, tool) {
+  const ctx = renderer.context;
+  const r = LOUPE_RADIUS;
+  let cx = fingerX;
+  let cy = fingerY - LOUPE_LIFT;
+  // Near the top of the screen, move the bubble beside the finger instead.
+  if (cy - r < 8) {
+    cy = Math.max(r + 8, fingerY - 20);
+    cx = fingerX + (fingerX < renderer.width / 2 ? 1 : -1) * LOUPE_LIFT;
+  }
+  cx = Math.max(r + 4, Math.min(renderer.width - r - 4, cx));
+  const worldX = left + fingerX / camera.scale;
+  const worldY = top + fingerY / camera.scale;
+  const scale = Math.min(10, Math.max(6, camera.scale * LOUPE_ZOOM));
+  const half = r / scale;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#c9d9e6';
+  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(renderer.worldCanvas, worldX - half, worldY - half, half * 2, half * 2, cx - r, cy - r, r * 2, r * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ringColor(tool);
+  ctx.beginPath();
+  ctx.arc(cx, cy, toolRadius * scale, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,246,228,.9)';
+  ctx.fillRect(cx - 1, cy - 1, 2, 2);
+  ctx.restore();
+
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(33,23,14,.85)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255,246,228,.9)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+  ctx.stroke();
 }

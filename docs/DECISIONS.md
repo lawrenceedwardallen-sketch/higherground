@@ -5,7 +5,7 @@ Settled decisions. Don't change one without Law. Newest first.
 | Date | Decision | Why |
 | --- | --- | --- |
 | 2026-12-15 | Two builds: the root is the last approved build, `next/` is work in progress. | Law always has a working build and a clear test link. |
-| 2026-12-15 | Touch tools act 64 px above the finger, with a visible ring. Required. | The thumb must never hide the work. |
+| 2026-12-15 | Touch: the tool acts under the fingertip; a magnifier bubble above the finger shows what's under it. Required. Replaces the earlier offset cursor. | Law: the ring should show what's under the fingertip, not move the action. |
 | 2026-12-15 | Claude is the main builder. Codex gets only small, fully specified tasks. | Codex's first run ignored the repo rules and needed cleanup. |
 | 2026-12-15 | Packed earth, grass and stone don't absorb water; loose dirt, damp dirt and clay do. | Ponds must hold water to be a resource. |
 | 2026-12-15 | The water tool decides per stroke: start on water to fill, elsewhere to pour. | Pouring beside water kept scooping it back up. |

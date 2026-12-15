@@ -51,7 +51,7 @@ Update the milestone's status in `ROADMAP.md`. Add any new design or technical d
 - **Simulation is deterministic and testable.** Keep the simulation free of rendering and DOM code so it can run in Node for tests.
 - **Test what you build.** Run `node tests/sim.test.mjs` before every commit. Add a test for every new material rule or reaction.
 - **Browser checks:** open `next/?debug` for an fps and awake-chunk overlay. In debug mode `window.__hg` exposes `world`, `camera` and `screenToWorld` for browser tests.
-- **Touch aim offset is required.** On touch, tools act `TOUCH_AIM_OFFSET` pixels above the finger (`next/src/input.js`) and a ring shows where. Never remove or zero it.
+- **Touch magnifier is required.** On touch, the tool acts right under the fingertip, and a magnifier bubble above the finger shows the ground under it, enlarged, with the tool's reach marked (`drawLoupe` in `next/src/render.js`). Never remove it, and never move the action away from the fingertip.
 - **Local run:** `python3 -m http.server 8000` in the repo root, then open http://localhost:8000/next/.
 
 ## Design rules

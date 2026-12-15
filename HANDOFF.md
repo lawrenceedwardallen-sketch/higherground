@@ -18,7 +18,8 @@ Two builds:
 ## What this session changed
 
 - Moved Codex's build from `preview/m1/` to `next/` (the old link redirects). M2 had been built inside the M1 folder, so there is no separate M1-only build.
-- **Touch aim offset:** tools act 64 px above the finger, with a ring and a guide line. Verified in an emulated phone: digging happens at the ring, not under the finger. Codex had restored it at 56 px just before the audit; the likely reason Law still saw no offset is that phones cached old code. Fixed with a cache-busting import map in `next/index.html` (see `AGENTS.md`).
+- **Touch magnifier:** per Law, the tool acts right under the fingertip, and a bubble 96 px above the finger shows that spot enlarged with the tool's reach marked. It moves beside the finger near the top of the screen. This replaces the offset cursor.
+- **Cache-busting:** phones were running cached old code. `next/index.html` now versions every module URL (see `AGENTS.md`).
 - **Pond:** it drained into its own banks within seconds, leaving no water to gather. Now it sits in a levelled bowl of packed earth; packed earth, grass and stone don't absorb water. Only loose dirt, damp dirt and clay soak it up.
 - **Floating materials:** damp dirt and clay used to hang in mid-air when undercut. Now damp dirt drops (and rarely slides, so it holds steep slopes); clay holds if anything solid is beside it (overhangs work) and drops otherwise.
 - **Mud** now runs sideways like a thick liquid.
@@ -37,7 +38,7 @@ Two builds:
 ## Questions for Law
 
 - Digging clay or mud puts plain dirt in the bucket, so poured material comes out as loose dirt. Should the bucket keep clay as clay?
-- Is the 64 px touch offset the right distance, or should the ring sit higher or lower?
+- Is the magnifier the right size, zoom and height above the finger?
 - Do damp dirt, clay and mud read clearly enough at a glance?
 
 ## Known bugs

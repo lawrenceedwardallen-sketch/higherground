@@ -8,15 +8,10 @@ function midpoint(a, b) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-// Touch only: the tool works this many CSS pixels above the finger, so the
-// player's thumb never hides what they are digging or pouring. Required by
-// design; do not remove.
-export const TOUCH_AIM_OFFSET = 64;
-
-function actionPoint(position, touch) {
-  return touch
-    ? { x: position.x, y: Math.max(0, position.y - TOUCH_AIM_OFFSET) }
-    : position;
+// On touch the tool works right under the fingertip. The renderer draws a
+// magnifier above the finger showing what's underneath (see render.js).
+function actionPoint(position) {
+  return position;
 }
 
 export function createInput({ canvas, camera, world, getViewport, onInteract }) {
