@@ -268,9 +268,13 @@ test('deep underground, a wide tunnel holds', () => {
 test('the goal counts clay as well as dirt', () => {
   const w = emptyWorld();
   w.goalY = 50;
+  w.goalX = 11;
   put(w, 10, 51, S.STONE); put(w, 11, 51, S.STONE);
   put(w, 10, 50, S.CLAY); put(w, 11, 50, S.CLAY);
   assert.ok(S.goalReached(w));
+  // Only near the flag: the same build 10 cells away doesn't count.
+  w.goalX = 22;
+  assert.ok(!S.goalReached(w));
 });
 
 test('a full world steps fast enough', () => {
