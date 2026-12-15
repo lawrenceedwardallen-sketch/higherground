@@ -4,6 +4,7 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-14 | Touch actions target a point 56 CSS pixels above the finger and show a tether to the contact point. | Keeps the active terrain visible above the player's thumb. |
 | 2026-12-14 | Commits go to `main`, which deploys to GitHub Pages; `main` must always play. | Law playtests from one phone link. |
 | 2026-12-14 | Three modes: Story, Sandbox, Endless raid. | Story is played once; the endless modes give replay value. |
 | 2026-12-14 | Each story era ends in a raid. Raids are defended by construction only, no combat. | Keeps "construction is the game". |
