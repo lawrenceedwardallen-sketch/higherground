@@ -2,16 +2,19 @@ import { createCamera, defaultWorldSize, panBy, resizeCamera, screenToWorld } fr
 import { createAudio } from './audio.js';
 import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
-import { countAwakeChunks, createWorld, dig, goalReached, invCount, pour, stepWorld, WATER } from './sim.js';
+import { countAwakeChunks, createWorld, dig, invCount, pour, stepWorld, WATER } from './sim.js';
+import { createStorm, secondsLeft, startStorm, stepStorm } from './storm.js';
 import { createUI } from './ui.js';
-import { spawnVillagers, stepVillagers } from './villagers.js';
+import { seededRandom, spawnVillagers, stepVillagers } from './villagers.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
 const size = defaultWorldSize(window.innerWidth, window.innerHeight);
-let world = createWorld(size);
 const VILLAGERS = 8;
-world.villagers = spawnVillagers(world, VILLAGERS);
+let siteSeed = (Math.random() * 0xffffffff) >>> 0;
+let world = createWorld({ ...size, seed: siteSeed });
+world.villagers = spawnVillagers(world, VILLAGERS, seededRandom(siteSeed));
+const storm = createStorm();
 // The canvas's real on-screen size. Never use 100vh or innerHeight for this:
 // on phones the address bar makes them differ from what's shown, which
 // stretched the picture and put the cursor in the wrong place.
@@ -33,21 +36,22 @@ let lastFrame = performance.now();
 resizeRenderer(renderer, width, height);
 
 // With ?debug in the URL, expose state for browser tests and inspection.
-if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld };
+if (debugEnabled) window.__hg = { get world() { return world; }, camera, screenToWorld, storm };
 
-function resetWorld() {
-  const next = createWorld({
-    width: world.width,
-    height: world.height,
-    seed: (Math.random() * 0xffffffff) >>> 0,
-  });
-  next.villagers = spawnVillagers(next, VILLAGERS);
+// New site, or the same site again ('Try again').
+function resetWorld(sameSite = false) {
+  if (!sameSite) siteSeed = (Math.random() * 0xffffffff) >>> 0;
+  const next = createWorld({ width: world.width, height: world.height, seed: siteSeed });
+  next.villagers = spawnVillagers(next, VILLAGERS, seededRandom(siteSeed));
   Object.assign(world, next);
+  Object.assign(storm, createStorm());
   Object.assign(camera, createCamera(world, width, height));
 }
 
 const ui = createUI({
-  onReset: resetWorld,
+  onReset: () => resetWorld(false),
+  onRetry: () => resetWorld(true),
+  onStorm: () => { audio.unlock(); startStorm(world, storm); },
   onToolChange: audio.unlock,
 });
 
@@ -99,15 +103,6 @@ function applyTool() {
   audio.play(tool === 'pour' && ui.getMaterial() === WATER ? 'water' : tool, count);
 }
 
-function updateWinState() {
-  if (world.won) return;
-  world.stableGoalSteps = goalReached(world) ? world.stableGoalSteps + 1 : 0;
-  if (world.stableGoalSteps > 60) {
-    world.won = true;
-    ui.showWin(world.moved);
-  }
-}
-
 function frame(now) {
   frameCount += 1;
   if (now - fpsStartedAt >= 1000) {
@@ -122,9 +117,10 @@ function frame(now) {
   applyTool();
   for (let i = 0; i < 3; i += 1) stepWorld(world);
   if (stepVillagers(world)) audio.chime();
-  updateWinState();
-  renderFrame(renderer, world, camera, input.getPointer(), ui.getTool());
-  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world));
+  const result = stepStorm(world, storm);
+  if (result) ui.showResult(result);
+  renderFrame(renderer, world, camera, input.getPointer(), ui.getTool(), storm);
+  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), storm.phase, secondsLeft(storm));
   requestAnimationFrame(frame);
 }
 

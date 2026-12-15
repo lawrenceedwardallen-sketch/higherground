@@ -367,6 +367,29 @@ function drawVillagers(renderer, world, camera, left, top, t) {
   }
 }
 
+// Rain: a darker sky while it falls, and a slanted streak per drop.
+function drawRain(renderer, world, camera, left, top, storm) {
+  if (!storm || (storm.phase !== 'rain' && storm.drops.length === 0)) return;
+  const ctx = renderer.context;
+  const s = camera.scale;
+  if (storm.phase === 'rain') {
+    const k = Math.min(1, storm.ticks / 90);
+    ctx.fillStyle = 'rgba(40,52,72,' + (0.28 * k).toFixed(3) + ')';
+    ctx.fillRect(0, 0, renderer.width, renderer.height);
+  }
+  ctx.strokeStyle = 'rgba(200,225,245,.75)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (const d of storm.drops) {
+    const x = (d.x - left) * s;
+    const y = (d.y - top) * s;
+    if (x < -10 || x > renderer.width + 10 || y < -20 || y > renderer.height + 10) continue;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - s * 0.6, y - s * 3.5);
+  }
+  ctx.stroke();
+}
+
 function drawGoal(renderer, world, camera, left, top) {
   const ctx = renderer.context;
   const y = (world.goalY - top) * camera.scale;
@@ -394,7 +417,7 @@ function drawGoal(renderer, world, camera, left, top) {
   ctx.fill();
 }
 
-export function renderFrame(renderer, world, camera, pointer, tool) {
+export function renderFrame(renderer, world, camera, pointer, tool, storm) {
   paintDirtyChunks(renderer, world);
   const ctx = renderer.context;
   const width = renderer.width;
@@ -420,7 +443,7 @@ export function renderFrame(renderer, world, camera, pointer, tool) {
     height,
   );
   drawWaterLife(renderer, world, camera, left, top, performance.now() / 1000);
-  drawGoal(renderer, world, camera, left, top);
+  drawRain(renderer, world, camera, left, top, storm);
   drawVillagers(renderer, world, camera, left, top, performance.now() / 1000);
   drawAngels(renderer, world, camera, left, top);
 

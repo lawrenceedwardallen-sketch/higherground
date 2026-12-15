@@ -54,10 +54,10 @@ Goal: give building a purpose.
 Done when:
 
 - [x] Villagers: simple walkers that walk on any surface, climb one- or two-cell steps, turn at walls, and react (cheer, flee water). (M3a: walking, climbing, falling, wary of water, swim back if they fall in, climb out when buried. Cheering comes with M3b.)
-- [ ] Level flow: calm untimed build phase, then a "Bring the storm" button, then the event, then the score screen, then retry or continue.
+- [x] Level flow: calm untimed build phase, then a "Bring the storm" button, then the event, then the score screen, then retry or continue. (M3b: Try again replays the same site; Keep building closes the score.)
 - [ ] A rainstorm event: rain falls as water, softens clay and erodes loose dirt.
-- [ ] When the storm starts, villagers head for the highest safe ground they can reach.
-- [ ] Stars: one for the minimum number sheltered, two for everyone, three for everyone plus the level's bonus condition.
+- [x] When the storm starts, villagers head for the highest safe ground they can reach.
+- [x] Stars: one for the minimum number sheltered, two for everyone, three for everyone plus the level's bonus condition. (M3b: one star for half, two for all, three for all and nobody got wet.)
 - [x] Lost villagers puff away as small floating angels (quick, comic, no bodies). Causes so far: long falls, tiring out in water, trapped under stone.
 - [ ] A ghost villager can preview the escape route before the storm.
 - [ ] Three short era-1 levels built from simple level data files.

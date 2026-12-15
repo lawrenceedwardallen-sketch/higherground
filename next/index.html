@@ -127,7 +127,7 @@
     }
     #debug {
       position: fixed;
-      top: calc(env(safe-area-inset-top) + 78px);
+      top: calc(env(safe-area-inset-top) + 118px);
       left: 12px;
       padding: 6px 9px;
       border-radius: 8px;
@@ -145,6 +145,10 @@
       background: rgba(33,23,14,.45);
     }
     #win div { max-width: 340px; padding: 24px; border: 2px solid var(--earth); border-radius: 22px; background: #2a1d11; text-align: center; }
+    #stormBox { pointer-events: auto; text-align: right; }
+    #storm { height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #3c4a66; color: #f2f5fb; font-size: 14px; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+    #stormTimer { margin: 6px 0 0; font-size: 15px; font-weight: 800; }
+    #wstars { margin: 0 0 6px; font-size: 34px; letter-spacing: 4px; color: #f2c14e; }
     #win h2 { margin: 0 0 8px; font-size: 30px; line-height: 1.05; }
     #win p { margin: 0 0 18px; font-size: 15px; opacity: .9; }
     #win button { height: 46px; margin: 4px; padding: 0 18px; border: 0; border-radius: 23px; background: var(--earth); color: var(--deep); font-size: 15px; font-weight: 700; }
@@ -158,7 +162,8 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="goal">Build a mound up to the flag</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15t</p></div>
+    <div><h1>Higher Ground</h1><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15u</p></div>
+    <div id="stormBox"><button id="storm">Bring the storm</button><p id="stormTimer" hidden></p></div>
   </div>
   <div id="inv" role="group" aria-label="What you're carrying. Tap one to pour it.">
     <button class="slot on" data-m="1" aria-label="Dirt"><i style="background:#9c6c40"></i><b>Dirt</b><span>0</span><em><u></u></em></button>
@@ -178,12 +183,12 @@
   <button class="edge" id="goLeft" aria-label="Scroll left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="edge" id="goRight" aria-label="Scroll right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   <button id="reset">New site</button>
-  <div id="hint" class="shadow">Dig scoops up dirt, clay or water.<br>Pick one below, then Pour.<br>Water turns dirt into clay. Arrows scroll; pinch to zoom.</div>
+  <div id="hint" class="shadow">Build your villagers some high ground,<br>then Bring the storm.<br>Dig scoops dirt, clay or water; pick one to Pour.</div>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="debug" hidden></div>
-  <div id="win"><div><h2>Mound complete</h2><p id="wtxt"></p><button id="keep">Keep building</button><button class="alt" id="again">New site</button></div></div>
+  <div id="win"><div><p id="wstars"></p><h2 id="wtitle"></h2><p id="wtxt"></p><button id="again">Try again</button><button class="alt" id="keep">Keep building</button></div></div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15t", "./src/audio.js": "./src/audio.js?v=2026-12-15t", "./src/camera.js": "./src/camera.js?v=2026-12-15t", "./src/input.js": "./src/input.js?v=2026-12-15t", "./src/platform.js": "./src/platform.js?v=2026-12-15t", "./src/render.js": "./src/render.js?v=2026-12-15t", "./src/sim.js": "./src/sim.js?v=2026-12-15t", "./src/ui.js": "./src/ui.js?v=2026-12-15t", "./src/villagers.js": "./src/villagers.js?v=2026-12-15t"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-15t"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15u", "./src/audio.js": "./src/audio.js?v=2026-12-15u", "./src/camera.js": "./src/camera.js?v=2026-12-15u", "./src/input.js": "./src/input.js?v=2026-12-15u", "./src/platform.js": "./src/platform.js?v=2026-12-15u", "./src/render.js": "./src/render.js?v=2026-12-15u", "./src/sim.js": "./src/sim.js?v=2026-12-15u", "./src/ui.js": "./src/ui.js?v=2026-12-15u", "./src/villagers.js": "./src/villagers.js?v=2026-12-15u", "./src/storm.js": "./src/storm.js?v=2026-12-15u"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-15u"></script>
 </body>
 </html>

@@ -15,6 +15,7 @@ export const SWIM_LIMIT = 600;      // ticks (10 s) before a swimmer tires out
 export const TRAPPED_LIMIT = 300;   // ticks (5 s) stuck under stone
 export const ANGEL_LIFE = 210;      // ticks an angel takes to float away
 const WALK_SPEED = 0.16;
+const RUN_SPEED = 0.26;
 const DIG_EVERY = 12;               // ticks per cell dug when buried (5 a second)
 export const CAUTION = 6;          // biggest drop a villager will step down on purpose
 const LOOKS = 6;
@@ -42,6 +43,18 @@ function bodyClear(world, x, y) {
 function bodyHasSolid(world, x, y) {
   for (let i = 0; i < BODY; i += 1) if (solidAt(world, x, y - i)) return true;
   return false;
+}
+
+// A small seeded random generator, so 'Try again' gives the same villagers.
+export function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 export function createVillager(world, x, rng = Math.random) {
@@ -175,17 +188,40 @@ function stepVillager(world, v, rng) {
     v.swim = Math.max(0, v.swim - 2);
   }
 
+  // In a storm, head for higher ground: every so often, compare the ground
+  // a little way off on each side and run toward the higher side; at a
+  // local high point, stay put.
+  if (world.storm && v.state === 'walk') {
+    v.seek = (v.seek || 0) - 1;
+    if (v.seek <= 0) {
+      v.seek = 40;
+      const feetTop = v.y + 1;
+      const look = (dx) => {
+        const x = v.x + dx;
+        if (x < 1 || x >= world.width - 1) return Infinity;
+        return surfaceY(world, x, v.y - 30);
+      };
+      let best = feetTop - 1;
+      let dir = 0;
+      for (const dx of [-12, -6, 6, 12]) {
+        const top = look(dx);
+        if (top < best) { best = top; dir = Math.sign(dx); }
+      }
+      if (dir) { v.dir = dir; v.fx = v.x; v.pause = 0; } else { v.pause = 30; }
+    }
+  }
+
   if (v.pause > 0) {
     v.pause -= 1;
     return;
   }
-  if (v.state === 'walk' && rng() < 0.002) {
+  if (v.state === 'walk' && !world.storm && rng() < 0.002) {
     v.pause = 40 + Math.floor(rng() * 80);
     if (rng() < 0.5) v.dir = -v.dir;
     return;
   }
 
-  v.fx += v.dir * WALK_SPEED;
+  v.fx += v.dir * (world.storm ? RUN_SPEED : WALK_SPEED);
   const nx = Math.round(v.fx);
   if (nx === v.x) return;
 

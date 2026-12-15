@@ -506,16 +506,25 @@ function becomesClay(type) {
   return type === LOOSE || type === PACKED || type === GRASS || type === DAMP;
 }
 
+// How far water soaks through clay to reach earth. Ground soaked deeper than
+// this is saturated, so heavy rain pools and floods.
+export const SOAK_DEPTH = 4;
+
 // From a cell the water touches, find the nearest earth to turn into clay,
 // passing through clay (water soaks through clay). Prefers going down.
 // Returns -1 if there's no earth within reach.
 function findEarth(world, start) {
   if (becomesClay(world.cells[start])) return start;
   if (world.cells[start] !== CLAY) return -1;
+  // Breadth-first through clay, at most SOAK_DEPTH cells from where the water
+  // touched. Deeper than that the ground is saturated and water pools.
   const queue = [start];
+  const dist = [0];
   const seen = new Set(queue);
-  for (let head = 0; head < queue.length && head < 60; head += 1) {
+  for (let head = 0; head < queue.length; head += 1) {
     const index = queue[head];
+    const d = dist[head];
+    if (d >= SOAK_DEPTH) continue;
     const x = index % world.width;
     const y = Math.floor(index / world.width);
     const next = [];
@@ -526,7 +535,7 @@ function findEarth(world, start) {
       if (seen.has(n)) continue;
       seen.add(n);
       if (becomesClay(world.cells[n])) return n;
-      if (world.cells[n] === CLAY) queue.push(n);
+      if (world.cells[n] === CLAY) { queue.push(n); dist.push(d + 1); }
     }
   }
   return -1;

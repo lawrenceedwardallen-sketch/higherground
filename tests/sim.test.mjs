@@ -63,6 +63,16 @@ test('one water makes one clay, soaking through clay to the dirt below', () => {
   assert.equal(at(w, 48, 85), S.LOOSE);
 });
 
+test('ground saturates: water stops soaking in past SOAK_DEPTH', () => {
+  const w = emptyWorld();
+  for (let y = 60; y < 95; y += 1) put(w, 48, y, S.LOOSE);
+  for (let y = 55; y < 95; y += 1) for (const x of [47, 49]) put(w, x, y, S.STONE);
+  w.inv[S.WATER] = 20;
+  for (let i = 0; i < 20; i += 1) { put(w, 48, 56, S.WATER); steps(w, 40); }
+  assert.equal(count(w, [S.CLAY]), S.SOAK_DEPTH + 1, 'only the top cells turned to clay');
+  assert.ok(count(w, [S.WATER]) > 0, 'the rest pooled');
+});
+
 test('water on clay with no dirt left just sits', () => {
   const w = emptyWorld();
   put(w, 48, 94, S.CLAY);
@@ -105,7 +115,9 @@ test('water soaks into natural ground', () => {
   for (let i = 0; i < 20; i += 1) { S.pour(w, x, y - 4, S.WATER); S.stepWorld(w); }
   steps(w, 300);
   const placed = 200 - w.inv[S.WATER];
-  assert.ok(count(w, [S.CLAY]) >= placed * 0.9, 'clay ' + count(w, [S.CLAY]) + ' from ' + placed + ' water');
+  const clay = count(w, [S.CLAY]);
+  assert.ok(clay > 20, 'ground turned to clay: ' + clay);
+  assert.equal(clay + count(w, [S.WATER]), placed, 'every water either made one clay or is still water');
 });
 
 test('dirt poured into water sinks and turns to clay, 1:1', () => {

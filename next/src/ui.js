@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LOOSE, WATER, invCount } from './sim.js';
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water' };
 
-export function createUI({ onReset, onToolChange }) {
+export function createUI({ onReset, onRetry, onStorm, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const pourLabel = element('pourLabel');
@@ -77,7 +77,23 @@ export function createUI({ onReset, onToolChange }) {
     toastTimer = setTimeout(() => { toastElement.style.opacity = '0'; }, 1300);
   }
 
-  function update(world, fps, awakeChunks) {
+  const stormButton = element('storm');
+  const stormTimer = element('stormTimer');
+  const goal = element('goal');
+  let shownPhase = '';
+  let shownLeft = -1;
+
+  function update(world, fps, awakeChunks, phase = 'build', left = 0) {
+    if (phase !== shownPhase || left !== shownLeft) {
+      shownPhase = phase;
+      shownLeft = left;
+      stormButton.hidden = phase !== 'build';
+      stormTimer.hidden = phase === 'build';
+      if (phase === 'rain') stormTimer.textContent = 'Storm · ' + left + 's';
+      else if (phase === 'settle') stormTimer.textContent = 'The rain has stopped…';
+      else if (phase === 'done') stormTimer.textContent = 'Storm over';
+      goal.textContent = phase === 'build' ? 'Keep your villagers safe from the storm' : 'Get them to high ground!';
+    }
     for (const slot of slots) {
       const n = invCount(world, slot.material);
       if (n === slot.shown) continue;
@@ -100,8 +116,9 @@ export function createUI({ onReset, onToolChange }) {
   pourButton.addEventListener('click', () => setTool('pour'));
   for (const slot of slots) slot.button.addEventListener('click', () => setMaterial(slot.material));
   element('reset').addEventListener('click', onReset);
-  element('again').addEventListener('click', onReset);
+  element('again').addEventListener('click', () => { winElement.style.display = 'none'; onRetry(); });
   element('keep').addEventListener('click', () => { winElement.style.display = 'none'; });
+  stormButton.addEventListener('click', () => { hint.style.opacity = '0'; onStorm(); });
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     if (key === 'd') setTool('dig');
@@ -128,9 +145,17 @@ export function createUI({ onReset, onToolChange }) {
     update,
     showToast,
     hideHint() { hint.style.opacity = '0'; },
-    showWin(moved) {
-      winText.textContent = 'You moved ' + moved.toLocaleString() + ' grains of earth by hand.';
+    showResult(r) {
+      const stars = '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars);
+      element('wstars').textContent = stars;
+      element('wtitle').textContent = r.stars === 3 ? 'Not a drop on them'
+        : r.stars === 2 ? 'Everyone made it'
+          : r.stars === 1 ? 'Most made it' : 'The storm took them';
+      winText.textContent = r.saved + ' of ' + r.total + ' villagers sheltered'
+        + (r.lost ? ' · ' + r.lost + (r.lost === 1 ? ' angel' : ' angels') : '')
+        + (r.stars === 2 ? '. Keep everyone dry for the third star.' : '.');
       winElement.style.display = 'flex';
     },
+
   };
 }

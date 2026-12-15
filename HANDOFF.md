@@ -13,9 +13,17 @@ Update this file at the end of every session. The next session may be a differen
 - **Approved** (root): M1 and M2: big world, camera and arrows, inventory, 1:1 clay, cave-ins, smoothed look, living water.
 - **In progress** (`next/`): M3a. Eight villagers (`next/src/villagers.js`) wander the terrain: walk, pause, climb steps up to 2 cells, turn at taller walls, walk off drops and fall, avoid water (if they fall in, they float and paddle back), and dig their way out when buried (upward, tossing each cell aside; stone traps them). Body is 4 cells tall. They look before stepping: no drops over 6 cells, never into water. Digging out runs at 5 cells a second, throwing dirt 5 to 12 cells down the lower side. Losses: a fall over 24 cells (only when ground gives way), swimming over 10 s with no shore, or 5 s trapped under stone; each becomes a puff, a harp chime and an angel that floats away. Count and losses shown under the title.
 
+## Also built this session: M3b, the storm (awaiting playtest)
+
+- `next/src/storm.js`: "Bring the storm" starts 20 s of rain (drops are particles that land as water cells). Then it waits for the water to settle and swimmers to finish (4 s, at most 14 s) and scores: 1 star for half sheltered, 2 for all, 3 for all and nobody got wet.
+- Ground soaks only `SOAK_DEPTH` = 4 cells deep; beyond that it's saturated, so rain pools and floods low ground.
+- Villagers run for the higher side every so often during the storm and stay put on a high point.
+- Try again replays the same site (seeded world and villagers). The goal flag is gone.
+- Untouched site in a test: 4 of 8 sheltered, 1 star. 60 fps throughout.
+
 ## Next
 
-**M3b:** the storm and level flow. A "Bring the storm" button, rain as real water, villagers running for high ground, stars and angels, three short era-1 levels.
+M3c: three short era-1 levels from level data (hand-made sites and villager placements), then M3 is done. Also open: rain erosion of loose dirt.
 
 ## What this session changed
 
@@ -48,6 +56,9 @@ Update this file at the end of every session. The next session may be a differen
 3. Then **M3: villagers and the first real level.**
 
 ## Questions for Law
+
+- Should building be allowed during the storm, or only before it?
+- Rain turns the top few cells of ground into clay everywhere. Is that the look you want after a storm?
 
 - Do clay and mud read clearly enough at a glance?
 - Is an 8-cell clay reach right, now that diagonals are limited too?
