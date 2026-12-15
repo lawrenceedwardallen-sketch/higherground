@@ -27,6 +27,8 @@ const DROP_SPEED = 2.2;               // cells per tick
 //          at least 8 cells from the first.
 //   wind   -1 or 1: fires spread fast downwind, slowly upwind. 0 = still.
 //   dry    multiplier on how fast fire spreads (1 = normal).
+//   quakeAt seconds into the storm at which an earthquake hits (the storm's
+//          `quake` hook, set by main, starts it).
 export function createStorm(rate = DROPS_PER_TICK, seconds = STORM_SECONDS, bolts = 0, weather = {}) {
   return {
     phase: 'build', ticks: 0, after: 0, drops: [], wet: new Set(), result: null,
@@ -142,6 +144,7 @@ export function stepStorm(world, storm, rng = Math.random) {
     }
     // Lightning: no strikes in the first two seconds, so it doesn't land
     // before the player sees the storm coming.
+    if (storm.weather.quakeAt && storm.ticks === Math.round(storm.weather.quakeAt * 60) && storm.onQuake) storm.onQuake();
     const cloud = storm.cloud;
     if (cloud) {
       cloud.x += cloud.dir * cloud.speed;

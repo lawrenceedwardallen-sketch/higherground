@@ -41,6 +41,7 @@ function buildWorld(level, seed) {
     w.goalX = gx;
     w.goalY = w.groundTop[gx] - level.goal.height;
     w.showGoal = true;
+    w.goalMaterials = level.goal.materials || null;
   }
   return w;
 }
@@ -88,6 +89,7 @@ function resetWorld(sameSite = false) {
   if (level.ground) siteSeed = 1000 + levelIndex;
   Object.assign(world, buildWorld(level, siteSeed));
   Object.assign(storm, createStorm(level.rain, level.seconds, level.bolts || 0, level.weather));
+  storm.onQuake = () => startQuake(world, quake);
   world.lightning = (level.bolts || 0) > 0;
   Object.assign(raid, createRaid(level.wolves || 0, level.every || 4, level.den || 0.02));
   Object.assign(quake, createQuake());

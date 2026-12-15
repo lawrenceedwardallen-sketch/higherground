@@ -118,7 +118,7 @@ Tests: `tests/mortar.test.mjs`.
 ## M10: Era raids (era 1 done early: The Wolves)
 
 - [x] An attacker walker that walks and climbs toward the village (`next/src/raid.js`: wolves).
-- [ ] One raid level at the end of each era; defence by construction only.
+- [x] One raid level at the end of each era; defence by construction only (eras 1 to 5: The Wolves, The Pack, Wolf Winter, The Siege, The Horde).
 
 ## M11: Endless raid mode (not started)
 

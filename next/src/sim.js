@@ -221,6 +221,8 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     storm: false,
     raid: false,
     showGoal: false,
+    // Height levels can require a material at the flag (null: any built ground).
+    goalMaterials: null,
     won: false,
     stableGoalSteps: 0,
     surfaceY: Math.round(height * 0.62),
@@ -1620,8 +1622,10 @@ export function goalReached(world) {
   const hi = Math.min(world.width - 1, world.goalX + GOAL_NEAR);
   for (let x = lo; x <= hi; x += 1) {
     const built = world.cells[row + x];
-    if ((built === LOOSE || built === DAMP || built === CLAY || built === MUD || built === ADOBE
-      || built === BRICK || built === BLOCK || built === RUBBLE)
+    const counts = world.goalMaterials ? world.goalMaterials.includes(built)
+      : (built === LOOSE || built === DAMP || built === CLAY || built === MUD || built === ADOBE
+        || built === BRICK || built === BLOCK || built === RUBBLE);
+    if (counts
       && world.cells[row + x + world.width] !== EMPTY) {
       supportedGrains += 1;
       if (supportedGrains >= 2) return true;
