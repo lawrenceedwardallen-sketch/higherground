@@ -1,9 +1,10 @@
 import { toolRingRadius, touchAim } from './input.js';
-import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD } from './sim.js';
+import { EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED } from './sim.js';
 
 const PALETTE = {
   [LOOSE]: [156, 108, 64, 20],
   [PACKED]: [110, 75, 45, 14],
+  [SEALED]: [110, 75, 45, 14],
   [GRASS]: [96, 142, 66, 16],
   [STONE]: [132, 129, 124, 18],
   [WATER]: [63, 151, 204, 8],

@@ -141,6 +141,38 @@ test('clay overhangs stay up; loose clay falls', () => {
   assert.equal(at(w, 21 + S.MAX_CLAY_SPAN + 2, 75), S.EMPTY, 'beyond it, clay drops');
 });
 
+test('clay cannot build endless diagonals', () => {
+  const w = emptyWorld();
+  // A two-cell-thick staircase rising to the right from the ground.
+  for (let i = 0; i < 30; i += 1) { put(w, 10 + i, 94 - i, S.CLAY); put(w, 10 + i, 93 - i, S.CLAY); }
+  steps(w, 400);
+  let reach = 0;
+  for (let x = 10; x < 40; x += 1) for (let y = 0; y < 94; y += 1) if (at(w, x, y) === S.CLAY && y < 80) reach = Math.max(reach, x - 10);
+  assert.ok(reach <= S.MAX_CLAY_SPAN, 'staircase reached ' + reach + ' cells sideways while high up');
+});
+
+test('a clay pillar stands, and a ledge off it reaches the span', () => {
+  const w = emptyWorld();
+  for (let y = 60; y < 95; y += 1) put(w, 50, y, S.CLAY);
+  for (let x = 51; x < 51 + S.MAX_CLAY_SPAN + 3; x += 1) put(w, x, 60, S.CLAY);
+  steps(w, 300);
+  assert.equal(at(w, 50, 60), S.CLAY, 'pillar stands');
+  assert.equal(at(w, 50 + S.MAX_CLAY_SPAN, 60), S.CLAY, 'ledge holds to the span');
+  assert.equal(at(w, 50 + S.MAX_CLAY_SPAN + 2, 60), S.EMPTY, 'beyond the span it drops');
+});
+
+test('the pond lining digs up as dirt', () => {
+  const w = S.createWorld({ width: 450, height: 650 });
+  let lining = -1;
+  for (let i = 0; i < w.cells.length; i += 1) if (w.cells[i] === S.SEALED) { lining = i; break; }
+  assert.ok(lining >= 0, 'pond has a lining');
+  assert.equal(count(w, [S.STONE]) > 0, true);
+  const x = lining % w.width, y = Math.floor(lining / w.width);
+  const before = S.invCount(w, S.LOOSE);
+  S.dig(w, x, y);
+  assert.ok(S.invCount(w, S.LOOSE) > before, 'lining became dirt in the inventory');
+});
+
 test('the goal counts clay as well as dirt', () => {
   const w = emptyWorld();
   w.goalY = 50;

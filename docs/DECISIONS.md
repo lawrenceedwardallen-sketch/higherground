@@ -6,11 +6,12 @@ Settled decisions. Don't change one without Law. Newest first.
 | --- | --- | --- |
 | 2026-12-15 | Water makes clay 1:1: each water cell turns one cell of earth into clay, soaking through clay to reach earth. Water on clay with no earth in reach makes mud. Damp dirt is no longer made by water. | Law: needs much more clay per water. |
 | 2026-12-15 | Inventory: Dig scoops dirt, clay (mud counts as clay) and water into separate counts, each with its own 1,200 limit. An inventory row shows all three; tapping one selects it and switches to Pour. The separate Water tool is gone. | Law: see everything carried and pick what to pour. |
-| 2026-12-15 | Clay overhangs reach up to 8 cells from support; beyond that, clay drops. | Stops floating clay clusters while keeping ledges. |
+| 2026-12-15 | Clay support is measured in sideways steps from non-clay ground: resting on clay costs nothing, hanging off clay beside it costs one step. Past 8 steps, clay drops. | Stops endless diagonal staircases (Law); pillars stand, ledges reach 8 cells, arches can span about 16. |
+| 2026-12-15 | The pond is lined with sealed earth: looks and digs like packed dirt (dug up, it's ordinary dirt) but doesn't absorb water. | Law: the stone lining looked wrong and stayed behind floating. |
 | 2026-12-15 | Two builds: the root is the last approved build, `next/` is work in progress. | Law always has a working build and a clear test link. |
 | 2026-12-15 | Touch: the tool acts above the finger. Ring at the aim point, a 48 px line from the ring's bottom edge to the fingertip; the gap grows with the ring at higher zoom. A magnifier was tried and rejected. | Law: the finger must sit at the tip of the line, never on the ring. |
 | 2026-12-15 | Claude is the main builder. Codex gets only small, fully specified tasks. | Codex's first run ignored the repo rules and needed cleanup. |
-| 2026-12-15 | All earth absorbs water; stone doesn't. Ponds are lined with stone. | Water must visibly change the ground, and ponds must hold water. |
+| 2026-12-15 | All earth absorbs water; stone and sealed earth don't. | Water must visibly change the ground, and ponds must hold water. |
 | 2026-12-14 | Commits go to `main`, which deploys to GitHub Pages; `main` must always play. | Law playtests from one phone link. |
 | 2026-12-14 | Three modes: Story, Sandbox, Endless raid. | Story is played once; the endless modes give replay value. |
 | 2026-12-14 | Each story era ends in a raid. Raids are defended by construction only, no combat. | Keeps "construction is the game". |

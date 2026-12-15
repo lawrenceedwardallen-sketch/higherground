@@ -7,6 +7,9 @@ export const WATER = 5;
 export const DAMP = 6;
 export const CLAY = 7;
 export const MUD = 8;
+// Packed earth that lines the pond: looks and digs like packed dirt but
+// doesn't absorb water. Dug up, it's ordinary dirt.
+export const SEALED = 9;
 export const CHUNK_SIZE = 32;
 // How much of each material the player can carry.
 export const CAPACITY = 1200;
@@ -29,7 +32,7 @@ export function isSolid(type) {
 }
 
 // Materials that soak up water: any earth that isn't already mud.
-// Stone doesn't, which is why the pond (lined with stone) keeps its water.
+// Stone and sealed earth don't, which is why the pond keeps its water.
 function absorbs(type) {
   return type === LOOSE || type === PACKED || type === GRASS || type === DAMP || type === CLAY;
 }
@@ -105,7 +108,7 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
   return world;
 }
 
-// A pond in a stone-lined bowl. The ground around it is levelled so the
+// A pond in a bowl lined with sealed earth. The ground around it is levelled so the
 // water sits flush with the rim and can't spill out, and the stone lining
 // stops the pond soaking into the earth around it.
 function seedPond(world) {
@@ -134,14 +137,14 @@ function seedPond(world) {
       world.shade[index] = 90 + Math.floor(random(world) * 100);
     }
   }
-  // Line the bowl: every earth cell touching the water becomes stone.
+  // Line the bowl: every earth cell touching the water becomes sealed earth.
   for (let x = left - 1; x <= right; x += 1) {
     for (let y = level; y < level + 16; y += 1) {
       const index = y * world.width + x;
       if (world.cells[index] !== WATER) continue;
       for (const near of [index - 1, index + 1, index + world.width]) {
-        if (world.cells[near] !== WATER && world.cells[near] !== EMPTY) {
-          world.cells[near] = STONE;
+        if (world.cells[near] !== WATER && world.cells[near] !== EMPTY && world.cells[near] !== STONE) {
+          world.cells[near] = SEALED;
           world.shade[near] = Math.floor(random(world) * 256);
         }
       }
@@ -243,26 +246,40 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       if (random(world) < MUD_FLOW_CHANCE) flowSideways(world, x, index, changedChunks);
       return;
     case CLAY: {
-      // Clay sticks to what's beside it, so it can overhang, but only so far:
-      // each clay cell's support is 0 if something solid is under it, else one
-      // more than its best-supported side neighbour. Past MAX_CLAY_SPAN it drops.
-      const below = y + 1 < world.height ? world.cells[index + world.width] : STONE;
-      let support = 0;
-      if (below === EMPTY || below === WATER) {
-        let best = 255;
-        for (const side of [-1, 1]) {
-          const nx = x + side;
-          if (nx < 0 || nx >= world.width) continue;
-          const t = world.cells[index + side];
-          if (!isSolid(t)) continue;
-          const v = t === CLAY ? world.support[index + side] : 0;
-          if (v < best) best = v;
-        }
-        support = Math.min(255, best + 1);
+      // Clay holds by sticking, but only so far from the ground. Each clay
+      // cell's support is its distance, counted in sideways steps, from
+      // something solid that isn't clay. Resting on clay passes that clay's
+      // support straight down (no extra cost); hanging off clay beside it
+      // costs one step. Past MAX_CLAY_SPAN the cell drops. This lets a ledge
+      // reach 8 cells from a wall or pillar, and stops endless diagonals:
+      // every diagonal step is a sideways step.
+      let support = 255;
+      if (y + 1 >= world.height) {
+        support = 0;
+      } else {
+        const below = world.cells[index + world.width];
+        if (below === CLAY) support = world.support[index + world.width];
+        else if (isSolid(below)) support = 0;
+      }
+      for (const side of [-1, 1]) {
+        if (support === 0) break;
+        const nx = x + side;
+        if (nx < 0 || nx >= world.width) continue;
+        const t = world.cells[index + side];
+        if (!isSolid(t)) continue;
+        const v = t === CLAY ? world.support[index + side] + 1 : 1;
+        if (v < support) support = v;
       }
       if (support > MAX_CLAY_SPAN) {
         world.support[index] = 0;
-        moveCell(world, index, index + world.width, changedChunks);
+        if (y + 1 < world.height && world.cells[index + world.width] === EMPTY) {
+          moveCell(world, index, index + world.width, changedChunks);
+        } else {
+          // Resting on unsupported clay: let the whole piece come down by
+          // marking it as needing support again next step.
+          world.support[index] = MAX_CLAY_SPAN + 1;
+          changedChunks.add(chunkIndex);
+        }
         return;
       }
       if (world.support[index] !== support) {
@@ -353,7 +370,7 @@ export function stepWorld(world) {
 
 // What a dug cell goes into the inventory as.
 function carriedAs(material) {
-  if (material === LOOSE || material === PACKED || material === GRASS || material === DAMP) return LOOSE;
+  if (material === LOOSE || material === PACKED || material === GRASS || material === DAMP || material === SEALED) return LOOSE;
   if (material === CLAY || material === MUD) return CLAY;
   if (material === WATER) return WATER;
   return EMPTY;
