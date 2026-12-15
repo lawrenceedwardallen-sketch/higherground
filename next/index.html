@@ -48,9 +48,9 @@
     #top #level { font-size: 15px; font-weight: 800; }
     #skip { pointer-events: auto; margin-top: 4px; height: 32px; padding: 0 12px; border: 1.5px dashed rgba(255,246,228,.7); border-radius: 16px; background: rgba(33,23,14,.45); color: var(--ink); font-size: 12px; font-weight: 700; }
     #inv { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 106px); display: flex; gap: 6px; }
-    .slot { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(25% - 5px); height: 52px; padding: 6px 6px 10px; display: grid; grid-template-columns: 12px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 5px; border: 2px solid rgba(255,246,228,.4); border-radius: 14px; background: rgba(33,23,14,.6); color: var(--ink); font-size: 13px; text-align: left; touch-action: manipulation; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-    .slot i { width: 12px; height: 12px; border-radius: 3px; grid-row: 1 / 3; }
-    .slot b { font-weight: 700; font-size: 12px; line-height: 1.1; }
+    .slot { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(25% - 5px); overflow: hidden; height: 52px; padding: 6px 6px 10px; display: grid; grid-template-columns: 9px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 4px; border: 2px solid rgba(255,246,228,.4); border-radius: 14px; background: rgba(33,23,14,.6); color: var(--ink); font-size: 13px; text-align: left; touch-action: manipulation; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .slot i { width: 9px; height: 9px; border-radius: 3px; grid-row: 1 / 3; }
+    .slot b { font-weight: 700; font-size: 11.5px; line-height: 1.1; letter-spacing: -.2px; }
     .slot span { font-weight: 700; font-size: 12px; line-height: 1.1; font-variant-numeric: tabular-nums; }
     .slot em { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 4px; border-radius: 2px; background: rgba(255,246,228,.2); overflow: hidden; }
     .slot u { display: block; height: 100%; width: 0; background: var(--ink); }
@@ -191,7 +191,7 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15zo</p></div>
+    <div><h1>Higher Ground</h1><p id="level"></p><button id="skip" aria-label="Skip to the next level">Skip level ›</button><button id="menu" aria-label="Back to the title screen">Menu</button><p id="goal">Keep your villagers safe from the storm</p><p id="village">Villagers: <span id="pop">0</span></p><p id="build">build 2026-12-15zp</p></div>
     <div id="stormBox"><button id="storm">Bring the storm</button><br><button id="quake" hidden>Earthquake</button><br><button id="bolt" hidden>Lightning storm</button><p id="stormTimer" hidden></p></div>
   </div>
   <div id="inv" role="group" aria-label="What you're carrying. Tap one to pour it.">
@@ -199,6 +199,8 @@
     <button class="slot" data-m="7" aria-label="Clay"><i style="background:#c4683c"></i><b>Clay</b><span>0</span><em><u></u></em></button>
     <button class="slot" data-m="5" aria-label="Water"><i style="background:#3f97cc"></i><b>Water</b><span>0</span><em><u></u></em></button>
     <button class="slot" data-m="4" aria-label="Stone"><i style="background:#8f8c86"></i><b>Stone</b><span>0</span><em><u></u></em></button>
+    <button class="slot" data-m="19" aria-label="Lime"><i style="background:#f0eee6"></i><b>Lime</b><span>0</span><em><u></u></em></button>
+    <button class="slot" data-m="22" aria-label="Sand"><i style="background:#e2c488"></i><b>Sand</b><span>0</span><em><u></u></em></button>
   </div>
   <div id="tools">
     <button class="tool on" id="tDig" aria-label="Dig tool">
@@ -240,7 +242,7 @@
     <button class="back" id="lBack">Back</button>
   </div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15zo", "./src/audio.js": "./src/audio.js?v=2026-12-15zo", "./src/camera.js": "./src/camera.js?v=2026-12-15zo", "./src/input.js": "./src/input.js?v=2026-12-15zo", "./src/platform.js": "./src/platform.js?v=2026-12-15zo", "./src/render.js": "./src/render.js?v=2026-12-15zo", "./src/sim.js": "./src/sim.js?v=2026-12-15zo", "./src/ui.js": "./src/ui.js?v=2026-12-15zo", "./src/villagers.js": "./src/villagers.js?v=2026-12-15zo", "./src/storm.js": "./src/storm.js?v=2026-12-15zo", "./src/levels.js": "./src/levels.js?v=2026-12-15zo", "./src/raid.js": "./src/raid.js?v=2026-12-15zo", "./src/quake.js": "./src/quake.js?v=2026-12-15zo"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-15zo"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15zp", "./src/audio.js": "./src/audio.js?v=2026-12-15zp", "./src/camera.js": "./src/camera.js?v=2026-12-15zp", "./src/input.js": "./src/input.js?v=2026-12-15zp", "./src/platform.js": "./src/platform.js?v=2026-12-15zp", "./src/render.js": "./src/render.js?v=2026-12-15zp", "./src/sim.js": "./src/sim.js?v=2026-12-15zp", "./src/ui.js": "./src/ui.js?v=2026-12-15zp", "./src/villagers.js": "./src/villagers.js?v=2026-12-15zp", "./src/storm.js": "./src/storm.js?v=2026-12-15zp", "./src/levels.js": "./src/levels.js?v=2026-12-15zp", "./src/raid.js": "./src/raid.js?v=2026-12-15zp", "./src/quake.js": "./src/quake.js?v=2026-12-15zp"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-15zp"></script>
 </body>
 </html>

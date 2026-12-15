@@ -1,5 +1,5 @@
 import { toolRingRadius, touchAim } from './input.js';
-import { BLOCK_H, BLOCK_W, EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, BLOCK, RUBBLE } from './sim.js';
+import { BLOCK_H, BLOCK_W, EMPTY, CHUNK_SIZE, GRASS, LOOSE, PACKED, STONE, WATER, DAMP, CLAY, MUD, SEALED, ADOBE, BRICK, CRACKED, FIRE, ASH, STEAM, BLOCK, RUBBLE, LIMESTONE, LIME, PASTE, MORTAR, SAND, GLASS } from './sim.js';
 
 const PALETTE = {
   [LOOSE]: [156, 108, 64, 20],
@@ -21,6 +21,14 @@ const PALETTE = {
   // Stone era: pale dressed stone, grey broken rubble.
   [BLOCK]: [186, 178, 162, 7],
   [RUBBLE]: [128, 124, 118, 34],
+  // Mortar and glass: cream limestone, white lime, grey paste, pale set
+  // mortar, golden sand, and glass (blended with the sky behind it).
+  [LIMESTONE]: [204, 196, 172, 16],
+  [LIME]: [240, 238, 230, 8],
+  [PASTE]: [152, 152, 148, 10],
+  [MORTAR]: [212, 208, 196, 8],
+  [SAND]: [226, 196, 136, 18],
+  [GLASS]: [196, 232, 240, 4],
   [FIRE]: [255, 150, 40, 30],
   [STEAM]: [226, 232, 238, 6],
 };
@@ -199,8 +207,19 @@ function paintChunk(renderer, world, chunkX, chunkY) {
           const upCell = cellY > 0 ? (cellY - 1) * world.width + cx : -1;
           const jointLeft = lx === 0 && leftCell >= 0 && world.cells[leftCell] === BLOCK && world.shade[leftCell] !== own;
           const jointUp = ly === 0 && upCell >= 0 && world.cells[upCell] === BLOCK && world.shade[upCell] !== own;
-          if (jointLeft || jointUp) { r *= 0.62; g *= 0.62; b *= 0.64; }
+          // Mortar-bound stone has pale mortar joints instead of dark gaps.
+          const boundCell = world.bound[cellY * world.width + cx];
+          if (jointLeft || jointUp) { if (boundCell) { r = 222; g = 218; b = 206; } else { r *= 0.62; g *= 0.62; b *= 0.64; } }
           else if ((lx === 1 && leftCell >= 0 && world.shade[leftCell] !== own) || (ly === 1 && upCell >= 0 && world.shade[upCell] !== own)) { r *= 1.08; g *= 1.08; b *= 1.08; }
+        } else if (m === GLASS) {
+          // See-through: mostly sky, with a cool tint and a glint line.
+          r = sky[0] * 0.55 + r * 0.45; g = sky[1] * 0.55 + g * 0.45; b = sky[2] * 0.55 + b * 0.5;
+          if (((startX * SUB + sx) + (startY * SUB + sy)) % 23 === 0) { r = 250; g = 254; b = 255; }
+        } else if (m === BRICK && world.bound[cellY * world.width + Math.min(world.width - 1, cellX)]) {
+          // Bound brick: lighten its mortar lines a little.
+          const gx = startX * SUB + sx;
+          const gy = startY * SUB + sy;
+          if (gy % 8 === 0 || (gx + (Math.floor(gy / 8) % 2) * 8) % 16 === 0) { r = 214; g = 208; b = 194; }
         } else if (m === RUBBLE && grain(startX * SUB + sx >> 1, startY * SUB + sy >> 1) > 0.55) {
           r *= 0.72; g *= 0.72; b *= 0.72;
         }

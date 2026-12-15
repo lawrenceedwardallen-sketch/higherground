@@ -20,6 +20,13 @@ export const STEAM = 15;    // water boiled by fire or the torch; rises and fade
 // Stone era (M7).
 export const BLOCK = 16;    // cut stone laid as blocks: the strongest reach
 export const RUBBLE = 17;   // broken stone; falls like loose dirt, shovels up as stone
+// Mortar and glass (M9).
+export const LIMESTONE = 18; // pale rock; the torch burns it to lime; picks as stone
+export const LIME = 19;      // white powder; falls like dirt; with water, mortar paste
+export const PASTE = 20;     // wet mortar; sticky like clay; sets into mortar
+export const MORTAR = 21;    // set mortar: binds the stone and brick around it
+export const SAND = 22;      // falls like dirt, doesn't turn to clay; melts to glass in a kiln
+export const GLASS = 23;     // clear, waterproof, brittle
 export const CHUNK_SIZE = 32;
 // How much of each material the player can carry, at most. Each era sets
 // its own limit (world.capacity), growing as the story goes on.
@@ -37,6 +44,8 @@ const MUD_DRY_CHANCE = 0.15;
 const CLAY_DRY_PER_STEP = 1 / (40 * 180);
 const ADOBE_SOFTEN_PER_STEP = 1 / (10 * 180);
 const DAMP_DRY_CHANCE = 0.04;
+// Mortar paste sets in about 4 s.
+const PASTE_SET_PER_STEP = 1 / (4 * 180);
 const ABSORB_CHANCE = 0.3;
 const DAMP_SLIDE_CHANCE = 0.12;
 const MUD_FLOW_CHANCE = 0.12;
@@ -46,6 +55,10 @@ export const MAX_BRICK_SPAN = 16;
 export const MAX_CRACKED_SPAN = 4;
 export const MAX_BLOCK_SPAN = 24;
 export const MAX_STONE_SPAN = 40;
+export const MAX_MORTAR_SPAN = 30;
+export const MAX_GLASS_SPAN = 12;
+// Bound by mortar: half as far again, and earthquakes don't shorten it.
+export const BOUND_REACH = 1.5;
 // Cut stone is laid in blocks BLOCK_W wide and BLOCK_H tall on a fixed
 // grid, so a column of blocks makes a straight pier. (A running bond made
 // piers zigzag.) Two tall, so villagers can climb a block step.
@@ -72,7 +85,8 @@ export function earthSpan(world, x, y) {
 
 // Rigid materials break off and fall as one piece instead of grain by grain.
 export function isRigid(type) {
-  return type === STONE || type === BLOCK || type === BRICK || type === ADOBE || type === CRACKED;
+  return type === STONE || type === BLOCK || type === BRICK || type === ADOBE || type === CRACKED
+    || type === LIMESTONE || type === MORTAR || type === GLASS;
 }
 
 // Loose debris can't hold up stone, brick or adobe: rigid pieces sink
@@ -83,7 +97,7 @@ function debris(type) {
 
 // Too hard for the shovel (and for villagers digging out): needs the pickaxe.
 export function isHard(type) {
-  return type === STONE || type === BLOCK || type === BRICK;
+  return type === STONE || type === BLOCK || type === BRICK || type === LIMESTONE || type === MORTAR || type === GLASS;
 }
 
 export function isSolid(type) {
@@ -147,7 +161,7 @@ function touchCell(world, x, y) {
 // terrain (optional): a function from x (0..1 across the world) to ground
 // height in cells above the base line, for hand-made levels. ponds
 // (optional): [{ at, width, depth }] with at as a fraction of the width.
-export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond = true, terrain = null, ponds = null, rocks = null } = {}) {
+export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond = true, terrain = null, ponds = null, rocks = null, sands = null } = {}) {
   const chunkColumns = Math.ceil(width / CHUNK_SIZE);
   const chunkRows = Math.ceil(height / CHUNK_SIZE);
   const world = {
@@ -165,11 +179,14 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     tick: 0,
     randomState: (seed >>> 0) || 1,
     // What the player is carrying: material -> count.
-    inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0, [STONE]: 0 },
+    inv: { [LOOSE]: 0, [CLAY]: 0, [WATER]: 0, [STONE]: 0, [LIME]: 0, [SAND]: 0 },
     // What the player can carry in this level (unlocked materials) and how
     // much of each. Clay dug before clay is unlocked comes up as dirt;
     // locked materials (water, stone) are left where they are.
-    carry: { [LOOSE]: true, [CLAY]: true, [WATER]: true, [STONE]: true },
+    carry: { [LOOSE]: true, [CLAY]: true, [WATER]: true, [STONE]: true, [LIME]: true, [SAND]: true },
+    // Stone, brick and adobe bound by set mortar (1) reach farther and stand
+    // up to earthquakes. Moves with the cell.
+    bound: new Uint8Array(width * height),
     capacity: CAPACITY,
     wetness: new Uint8Array(width * height),
     support: new Uint8Array(width * height),
@@ -216,6 +233,7 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
   if (ponds) for (const p of ponds) seedPond(world, p);
   else if (pond) seedPond(world);
   if (rocks) for (const r of rocks) seedRock(world, r);
+  if (sands) for (const sd of sands) seedSand(world, sd);
   wakeAround(world, Math.floor(width / 2), world.surfaceY);
   return world;
 }
@@ -267,7 +285,8 @@ function seedPond(world, { at = 0.4, width = 60, depth = 14 } = {}) {
 
 // A stone outcrop: a rounded boulder half buried at the surface, so stone
 // can be quarried without digging down to bedrock.
-export function seedRock(world, { at = 0.5, width = 24, height = 12 } = {}) {
+export function seedRock(world, { at = 0.5, width = 24, height = 12, kind = 'stone' } = {}) {
+  const material = kind === 'limestone' ? LIMESTONE : STONE;
   const cx = Math.round(world.width * at);
   const half = width / 2;
   for (let x = Math.max(0, Math.round(cx - half)); x < Math.min(world.width, Math.round(cx + half)); x += 1) {
@@ -277,8 +296,22 @@ export function seedRock(world, { at = 0.5, width = 24, height = 12 } = {}) {
     const bottom = world.groundTop[x] + Math.round(h * 0.6);
     for (let y = Math.max(0, top); y < Math.min(world.height, bottom); y += 1) {
       const index = y * world.width + x;
-      world.cells[index] = STONE;
+      world.cells[index] = material;
       world.shade[index] = Math.floor(random(world) * 256);
+    }
+  }
+}
+
+// A sand bed: the top few cells of ground across `width` cells turn to sand.
+export function seedSand(world, { at = 0.5, width = 40, depth = 6 } = {}) {
+  const cx = Math.round(world.width * at);
+  for (let x = Math.max(0, cx - width / 2); x < Math.min(world.width, cx + width / 2); x += 1) {
+    const top = world.groundTop[x];
+    const edge = Math.min(x - (cx - width / 2), cx + width / 2 - x);
+    const d = Math.min(depth, 1 + Math.floor(edge / 2));
+    for (let y = top; y < top + d && y < world.height; y += 1) {
+      const index = y * world.width + x;
+      if (world.cells[index] === PACKED || world.cells[index] === GRASS) world.cells[index] = SAND;
     }
   }
 }
@@ -321,6 +354,8 @@ function moveCell(world, from, to, changedChunks) {
   world.support[to] = world.support[from];
   world.fallen[to] = world.fallen[from];
   world.fallen[from] = 0;
+  world.bound[to] = world.bound[from];
+  world.bound[from] = 0;
   world.heat[to] = world.heat[from];
   world.heat[from] = 0;
   world.cells[from] = EMPTY;
@@ -338,6 +373,7 @@ function swapCell(world, a, b, changedChunks) {
   t = shade[a]; shade[a] = shade[b]; shade[b] = t;
   t = wet[a]; wet[a] = wet[b]; wet[b] = t;
   t = sup[a]; sup[a] = sup[b]; sup[b] = t;
+  t = world.bound[a]; world.bound[a] = world.bound[b]; world.bound[b] = t;
   for (const i of [a, b]) {
     const x = i % world.width;
     const y = Math.floor(i / world.width);
@@ -422,7 +458,8 @@ function flowSideways(world, x, index, changedChunks) {
 // Solid materials that hold together: clay, and natural ground.
 function bonded(type) {
   return type === CLAY || type === PACKED || type === GRASS || type === SEALED
-    || type === ADOBE || type === BRICK || type === CRACKED || type === STONE || type === BLOCK;
+    || type === ADOBE || type === BRICK || type === CRACKED || type === STONE || type === BLOCK
+    || type === LIMESTONE || type === PASTE || type === MORTAR || type === GLASS;
 }
 
 // How far a bonded material reaches from support, shortened while the
@@ -435,10 +472,14 @@ function spanOf(world, type, x, y) {
     case BRICK: span = MAX_BRICK_SPAN; break;
     case CRACKED: span = MAX_CRACKED_SPAN; break;
     case BLOCK: span = MAX_BLOCK_SPAN; break;
-    case STONE: span = MAX_STONE_SPAN; break;
+    case STONE: case LIMESTONE: span = MAX_STONE_SPAN; break;
+    case PASTE: span = MAX_CLAY_SPAN; break;
+    case MORTAR: span = MAX_MORTAR_SPAN; break;
+    case GLASS: span = MAX_GLASS_SPAN; break;
     default: span = earthSpan(world, x, y);
   }
-  if (world.shaking) span = Math.max(1, Math.floor(span * QUAKE_SPAN));
+  if (world.bound[y * world.width + x]) return Math.floor(span * BOUND_REACH);
+  if (world.shaking && type !== MORTAR) span = Math.max(1, Math.floor(span * QUAKE_SPAN));
   return span;
 }
 
@@ -586,6 +627,14 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       changedChunks.add(chunkIndex);
       return;
     }
+    case PASTE:
+      // Wet mortar holds like clay until it sets (see randomTicks).
+      if (updateSupport(world, x, y, index, chunkIndex, changedChunks, spanOf(world, PASTE, x, y))) return;
+      if (y + 1 < world.height && (world.cells[index + world.width] === EMPTY || world.cells[index + world.width] === WATER)) enter(world, index, index + world.width, changedChunks);
+      return;
+    case LIMESTONE:
+    case MORTAR:
+    case GLASS:
     case STONE:
     case BLOCK:
     case ADOBE:
@@ -605,6 +654,22 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       settleRigid(world, index, changedChunks);
       return;
     }
+    case LIME:
+      // Lime and water make mortar paste (one water each), like dirt and clay.
+      for (const n of [index + world.width, index - 1, index + 1, index - world.width]) {
+        if (n < 0 || n >= world.cells.length || world.cells[n] !== WATER) continue;
+        if ((n === index - 1 && x === 0) || (n === index + 1 && x + 1 === world.width)) continue;
+        world.cells[n] = EMPTY;
+        world.cells[index] = PASTE;
+        world.support[index] = 0;
+        touchCell(world, x, y);
+        touchCell(world, n % world.width, Math.floor(n / world.width));
+        changedChunks.add(chunkIndex);
+        return;
+      }
+      fall(world, x, y, index, changedChunks, 1);
+      return;
+    case SAND:
     case RUBBLE:
     case ASH:
       fall(world, x, y, index, changedChunks, 1);
@@ -616,6 +681,40 @@ function stepCell(world, x, y, index, chunkIndex, changedChunks) {
       stepSteam(world, x, y, index, chunkIndex, changedChunks);
       return;
     default:
+  }
+}
+
+// --- Mortar -------------------------------------------------------------------
+// When paste sets into mortar, it binds every stone, brick and adobe cell
+// joined to it (through other such cells) within BIND_REACH steps. Bound
+// cells reach half as far again and don't topple or lose reach in quakes.
+export const BIND_REACH = 8;
+export function setMortar(world, index) {
+  world.cells[index] = MORTAR;
+  world.bound[index] = 1;
+  world.support[index] = 0;
+  const x = index % world.width;
+  touchCell(world, x, Math.floor(index / world.width));
+  bindAround(world, index);
+}
+
+export function bindAround(world, start) {
+  const w = world.width;
+  const seen = new Map([[start, 0]]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head += 1) {
+    const i = queue[head];
+    const d = seen.get(i);
+    if (d >= BIND_REACH) continue;
+    const x = i % w;
+    for (const n of [i - w, i + w, x > 0 ? i - 1 : -1, x + 1 < w ? i + 1 : -1]) {
+      if (n < 0 || n >= world.cells.length || seen.has(n)) continue;
+      const c = world.cells[n];
+      if (c !== BLOCK && c !== BRICK && c !== ADOBE && c !== MORTAR && c !== GLASS) continue;
+      seen.set(n, d + 1);
+      queue.push(n);
+      if (!world.bound[n]) { world.bound[n] = 1; markCellDirty(world, n % w, Math.floor(n / w)); }
+    }
   }
 }
 
@@ -752,11 +851,18 @@ function settleRigid(world, start, changedChunks) {
 function landCell(world, index, changedChunks) {
   const drop = world.fallen[index];
   world.fallen[index] = 0;
-  if (drop < SHATTER_FALL) return;
   const m = world.cells[index];
+  // Glass breaks back into sand from even a short fall.
+  if (m === GLASS && drop >= 4) {
+    world.cells[index] = SAND;
+    world.support[index] = 0;
+    touchCell(world, index % world.width, Math.floor(index / world.width));
+    return;
+  }
+  if (drop < SHATTER_FALL) return;
   const r = random(world);
   let into = -1;
-  if ((m === STONE || m === BLOCK) && r < 0.35) into = RUBBLE;
+  if ((m === STONE || m === BLOCK || m === LIMESTONE || m === MORTAR) && r < 0.35) into = RUBBLE;
   else if (m === BRICK && r < 0.4) into = CRACKED;
   else if ((m === ADOBE || m === CRACKED) && r < 0.35) into = LOOSE;
   if (into < 0) return;
@@ -771,19 +877,22 @@ function landCell(world, index, changedChunks) {
 // How tall a built column can stand, per cell of its width, before a quake
 // shakes it apart. A pier of cut stone 4 wide stands 20 tall in a quake; a
 // wall 8 wide, 40. Wide bases (pyramids, buttresses) survive; spires don't.
-const SLENDER = { [BLOCK]: 5, [BRICK]: 4, [ADOBE]: 3, [CLAY]: 3, [CRACKED]: 2 };
+const SLENDER = { [BLOCK]: 5, [BRICK]: 4, [ADOBE]: 3, [CLAY]: 3, [CRACKED]: 2, [GLASS]: 2, [MORTAR]: 12 };
+const BOUND_SLENDER = 12;   // mortar-bound columns stand far taller in a quake
 const QUAKE_BREAK = 0.22;   // chance per scan that an over-tall cell breaks
 let aboveBuf = null;
 
 // Built materials that count towards a column's height in a quake.
 function built(type) {
-  return type === BLOCK || type === BRICK || type === ADOBE || type === CLAY || type === CRACKED;
+  return type === BLOCK || type === BRICK || type === ADOBE || type === CLAY || type === CRACKED
+    || type === GLASS || type === MORTAR;
 }
 
 // What a cell shaken apart becomes: stone to rubble, brick to cracked
 // brick (then dirt), adobe and clay to dirt.
 function shakenInto(type) {
-  if (type === BLOCK) return RUBBLE;
+  if (type === BLOCK || type === MORTAR) return RUBBLE;
+  if (type === GLASS) return SAND;
   if (type === BRICK) return CRACKED;
   return LOOSE;
 }
@@ -829,7 +938,7 @@ export function quakeScan(world, rng = () => random(world)) {
       for (let k = x; k < end; k += 1) {
         const i = row + k;
         const c = cells[i];
-        if (above[i] <= SLENDER[c] * width) continue;
+        if (above[i] <= (world.bound[i] ? BOUND_SLENDER : SLENDER[c]) * width) continue;
         if (rng() >= QUAKE_BREAK) continue;
         cells[i] = shakenInto(c);
         world.support[i] = 0;
@@ -909,6 +1018,8 @@ export function lightning(world, x, y) {
       else if (c === BRICK && random(world) < 0.4) turnInto(world, i, CRACKED);
       else if ((c === BLOCK || c === STONE) && d2 <= 2 && random(world) < 0.35) turnInto(world, i, RUBBLE);
       else if (c === WATER && d2 <= 2) heatCell(world, i, 40);
+      else if (c === SAND) turnInto(world, i, GLASS);
+      else if (c === LIMESTONE && d2 <= 2) turnInto(world, i, LIME);
     }
   }
   // Water touching the strike conducts it through the whole connected body.
@@ -941,6 +1052,26 @@ export function lightning(world, x, y) {
 export const BRICK_HEAT = 90;     // heat at which clay or adobe fires to brick
 export const OVERFIRE_HEAT = 230; // heat at which brick cracks
 export const IGNITE_HEAT = 24;    // heat at which grass catches fire
+export const LIME_HEAT = 120;     // heat at which limestone burns to lime
+export const GLASS_HEAT = 150;    // heat at which sand melts to glass (in a kiln)
+export const KILN_BRICKS = 12;    // brick cells within 3 of the sand that make a kiln
+
+// Is this cell inside a kiln: at least KILN_BRICKS brick cells within 3
+// cells around it?
+export function inKiln(world, index) {
+  const x0 = index % world.width;
+  const y0 = Math.floor(index / world.width);
+  let n = 0;
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const x = x0 + dx;
+      const y = y0 + dy;
+      if (x < 0 || x >= world.width || y < 0 || y >= world.height) continue;
+      if (world.cells[y * world.width + x] === BRICK && ++n >= KILN_BRICKS) return true;
+    }
+  }
+  return false;
+}
 const FIRE_LIFE = 100;            // steps a fire burns (about half a second)
 const FIRE_SPREAD = 0.06;         // chance a step to light each grass neighbour
 const FIRE_BAKE = 2;              // heat a fire gives each neighbour per step
@@ -1019,7 +1150,10 @@ export function heatCell(world, index, amount) {
     world.hot.add(index);
     return false;
   }
-  if (material !== CLAY && material !== ADOBE && material !== BRICK && material !== GRASS) return false;
+  if (material !== CLAY && material !== ADOBE && material !== BRICK && material !== GRASS
+    && material !== LIMESTONE && material !== SAND) return false;
+  // Sand only gets hot enough to melt inside a kiln (brick all around).
+  if (material === SAND && !inKiln(world, index)) amount *= 0.12;
   const h = Math.min(255, world.heat[index] + amount);
   world.heat[index] = h;
   world.hot.add(index);
@@ -1029,11 +1163,14 @@ export function heatCell(world, index, amount) {
   if (material === GRASS && h >= IGNITE_HEAT && exposed(world, index)) { turnInto(world, index, FIRE); world.heat[index] = FIRE_LIFE; return true; }
   if ((material === CLAY || material === ADOBE) && h >= BRICK_HEAT) { turnInto(world, index, BRICK); return true; }
   if (material === BRICK && h >= OVERFIRE_HEAT) { turnInto(world, index, CRACKED); return true; }
+  if (material === LIMESTONE && h >= LIME_HEAT) { turnInto(world, index, LIME); world.support[index] = 0; return true; }
+  if (material === SAND && h >= GLASS_HEAT) { turnInto(world, index, GLASS); world.support[index] = 0; return true; }
   return false;
 }
 
 function turnInto(world, index, type) {
   world.cells[index] = type;
+  world.bound[index] = 0;
   world.wetness[index] = 0;
   const x = index % world.width;
   const y = Math.floor(index / world.width);
@@ -1119,7 +1256,7 @@ export function torch(world, x, y, amount = 3) {
       if (px < 0 || py < 0 || px >= world.width || py >= world.height) continue;
       const index = py * world.width + px;
       const t = world.cells[index];
-      if (t === CLAY || t === ADOBE || t === BRICK || t === GRASS || t === WATER) {
+      if (t === CLAY || t === ADOBE || t === BRICK || t === GRASS || t === WATER || t === LIMESTONE || t === SAND) {
         heatCell(world, index, amount);
         n += 1;
       }
@@ -1148,12 +1285,19 @@ function randomTicks(world) {
   const perTick = total / RANDOM_TICKS_PER_STEP;
   const CLAY_DRY_CHANCE = Math.min(1, CLAY_DRY_PER_STEP * perTick);
   const ADOBE_SOFTEN_CHANCE = Math.min(1, ADOBE_SOFTEN_PER_STEP * perTick);
+  const PASTE_SET_CHANCE = Math.min(1, PASTE_SET_PER_STEP * perTick);
   for (let i = 0; i < RANDOM_TICKS_PER_STEP; i += 1) {
     const index = Math.floor(random(world) * total);
     const material = world.cells[index];
-    if (material !== MUD && material !== DAMP && material !== CLAY && material !== ADOBE) continue;
+    if (material !== MUD && material !== DAMP && material !== CLAY && material !== ADOBE && material !== PASTE) continue;
     const x = index % world.width;
     const y = Math.floor(index / world.width);
+    if (material === PASTE) {
+      // Mortar sets in a few seconds, even underwater (lime mortar is
+      // hydraulic), and binds the stone and brick around it.
+      if (random(world) < PASTE_SET_CHANCE) setMortar(world, index);
+      continue;
+    }
     if (material === ADOBE) {
       // Rain softens adobe back into clay.
       if (touchesWater(world, x, y, index) && random(world) < ADOBE_SOFTEN_CHANCE) turnInto(world, index, CLAY);
@@ -1225,6 +1369,8 @@ function carriedAs(material) {
   if (material === CLAY || material === MUD || material === ADOBE) return CLAY;
   if (material === WATER) return WATER;
   if (material === RUBBLE) return STONE;
+  if (material === LIME || material === PASTE) return LIME;
+  if (material === SAND) return SAND;
   return EMPTY;
 }
 
@@ -1259,6 +1405,7 @@ export function dig(world, x, y) {
       world.cells[index] = EMPTY;
       world.wetness[index] = 0;
       world.support[index] = 0;
+      world.bound[index] = 0;
       world.inv[kind] += 1;
       if (kind !== WATER) world.moved += 1;
       count += 1;
@@ -1285,19 +1432,21 @@ export function pick(world, x, y) {
       const py = cy + dy;
       if (px < 0 || px >= world.width || py < 0 || py >= world.height) continue;
       const m = world.cells[py * world.width + px];
-      if (m !== STONE && m !== BLOCK && m !== BRICK && m !== CRACKED) continue;
+      if (m !== STONE && m !== BLOCK && m !== BRICK && m !== CRACKED && m !== LIMESTONE && m !== MORTAR && m !== GLASS) continue;
       best = py * world.width + px;
       bestD = d;
     }
   }
   if (best < 0) return { count: 0, full: false, soft: true };
   const m = world.cells[best];
-  const kind = m === STONE || m === BLOCK ? STONE : LOOSE;
+  const kind = m === STONE || m === BLOCK || m === LIMESTONE ? STONE : m === GLASS ? SAND : LOOSE;
+  if (!world.carry[kind]) return { count: 0, full: true, soft: false };
   if (world.inv[kind] >= world.capacity) return { count: 0, full: true, soft: false };
   world.cells[best] = EMPTY;
   world.support[best] = 0;
   world.heat[best] = 0;
   world.fallen[best] = 0;
+  world.bound[best] = 0;
   world.inv[kind] += 1;
   world.moved += 1;
   touchCell(world, best % world.width, Math.floor(best / world.width));
@@ -1333,6 +1482,7 @@ export function placeBlock(world, x, y) {
     for (let i = 0; i < BLOCK_W; i += 1) {
       const index = (by + j) * world.width + bx + i;
       world.cells[index] = BLOCK;
+      world.bound[index] = 0;
       world.shade[index] = shade;
       world.support[index] = 0;
       world.fallen[index] = 0;
@@ -1424,6 +1574,7 @@ export function setCell(world, x, y, type, quiet = false) {
   world.wetness[index] = 0;
   world.support[index] = 0;
   world.shade[index] = Math.floor(random(world) * 256);
+  world.bound[index] = 0;
   if (!quiet) { touchCell(world, x, y); return; }
   markCellDirty(world, x, y);
   const chunk = world.chunks[Math.floor(y / CHUNK_SIZE) * world.chunkColumns + Math.floor(x / CHUNK_SIZE)];
@@ -1449,6 +1600,7 @@ export function pour(world, x, y, material = LOOSE) {
     const index = cellY * world.width + cellX;
     if (world.cells[index] !== EMPTY) continue;
     world.cells[index] = material;
+    world.bound[index] = 0;
     world.shade[index] = material === WATER ? 90 + Math.floor(random(world) * 100) : Math.floor(random(world) * 256);
     world.wetness[index] = 0;
     world.support[index] = 0;

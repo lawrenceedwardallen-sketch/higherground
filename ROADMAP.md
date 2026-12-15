@@ -108,10 +108,12 @@ Done when:
 
 - [ ] All unlocked materials unlimited, disasters on demand, optional villagers, no scoring.
 
-## M9: Mortar, glass and the kiln (not started)
+## M9: Mortar, glass and the kiln (awaiting playtest)
 
-- [ ] Reactions 7–9 and 11: lime, mortar, charcoal, glass. The kiln is built from bricks and reaches high heat with charcoal.
-- [ ] Lightning turns sand to glass.
+Tests: `tests/mortar.test.mjs`.
+
+- [x] Reactions 7–9: lime, mortar, glass. The kiln is built from bricks (charcoal skipped for now: the torch in a brick kiln is enough).
+- [x] Lightning turns sand to glass.
 
 ## M10: Era raids (era 1 done early: The Wolves)
 

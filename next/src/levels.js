@@ -16,7 +16,7 @@
 // plateau stays dry). The whole valley drains into the low ground, so small
 // rate changes make big flood changes.
 
-import { CLAY, LOOSE, STONE, WATER } from './sim.js';
+import { CLAY, LIME, LOOSE, SAND, STONE, WATER } from './sim.js';
 
 // What each era gives the player: tools, materials they can carry, and how
 // much of each. A level uses its era's set; Free build and Sandbox get all.
@@ -26,8 +26,10 @@ export const ERAS = {
   3: { name: 'Adobe', tools: ['dig', 'pour'], carry: [LOOSE, CLAY, WATER], capacity: 1000 },
   4: { name: 'Brick', tools: ['dig', 'pour', 'torch'], carry: [LOOSE, CLAY, WATER], capacity: 1200 },
   5: { name: 'Stone', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE], capacity: 1200 },
+  6: { name: 'Mortar', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE, LIME], capacity: 1200 },
+  7: { name: 'Glass', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE, LIME, SAND], capacity: 1200 },
 };
-export const EVERYTHING = { name: 'Everything', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE], capacity: 1200 };
+export const EVERYTHING = { name: 'Everything', tools: ['dig', 'pour', 'torch', 'pick'], carry: [LOOSE, CLAY, WATER, STONE, LIME, SAND], capacity: 1200 };
 export const eraOf = (level) => (level && ERAS[level.era]) || EVERYTHING;
 
 export const LEVELS = [
@@ -149,7 +151,7 @@ export const LEVELS = [
 ];
 
 // Free build after the story: a random site, heavy rain.
-export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Cut stone from the rocks with the Pick, then pour it as blocks. Spans hold far, but try an Earthquake.', ground: null, ponds: null, rocks: [{ at: 0.2, width: 30, height: 14 }, { at: 0.8, width: 22, height: 10 }], villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
+export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Everything unlocked. Grey rock picks into stone blocks; burn the pale rock to lime, wet it into mortar to bind stone; melt sand in a brick kiln for glass.', ground: null, ponds: null, rocks: [{ at: 0.2, width: 30, height: 14 }, { at: 0.8, width: 22, height: 10, kind: 'limestone' }], sands: [{ at: 0.92, width: 44, depth: 6 }], villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
 
 // Lightning storms in Free build, from gentle to brutal. The Lightning
 // button cycles through these. Story levels set the same fields on the level

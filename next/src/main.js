@@ -27,6 +27,7 @@ function buildWorld(level, seed) {
     terrain: level.ground ? groundProfile(level.ground) : null,
     ponds: level.ponds,
     rocks: level.rocks,
+    sands: level.sands,
   });
   w.villagers = spawnGroups(w, level.villagers, seededRandom(seed));
   // The era's unlocks: what can be carried, and how much.

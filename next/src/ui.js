@@ -1,7 +1,7 @@
-import { CAPACITY, CLAY, LOOSE, STONE, WATER, invCount } from './sim.js';
+import { CAPACITY, CLAY, LIME, LOOSE, SAND, STONE, WATER, invCount } from './sim.js';
 
 const element = (id) => document.getElementById(id);
-const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone' };
+const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone', [LIME]: 'lime', [SAND]: 'sand' };
 
 export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {} }) {
   const digButton = element('tDig');
@@ -162,6 +162,8 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
     if (key === 't') setTool('torch');
     if (key === 'k') setTool('pick');
     if (key === '4') setMaterial(STONE);
+    if (key === '5') setMaterial(LIME);
+    if (key === '6') setMaterial(SAND);
     if (key === '1') setMaterial(LOOSE);
     if (key === '2') setMaterial(CLAY);
     if (key === '3') setMaterial(WATER);
