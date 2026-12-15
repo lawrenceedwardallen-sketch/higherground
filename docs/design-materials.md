@@ -122,6 +122,7 @@ Stretch ideas, held back to keep the reaction count small:
 - **Ash plus dirt:** fertile soil where grass grows back.
 - **Steam to rain:** steam rises and falls again as rain.
 - **Worms:** ambient life that loosens soil.
+- **Lightning on water (wanted, Law):** random strikes during storms hit water and fry any villager swimming in it.
 
 Open questions:
 

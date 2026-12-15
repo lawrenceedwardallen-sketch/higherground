@@ -15,11 +15,12 @@ Update this file at the end of every session. The next session may be a differen
 
 ## Also built this session: M3b, the storm (awaiting playtest)
 
-- `next/src/storm.js`: "Bring the storm" starts 20 s of rain (drops are particles that land as water cells). Then it waits for the water to settle and swimmers to finish (4 s, at most 14 s) and scores: 1 star for half sheltered, 2 for all, 3 for all and nobody got wet.
+- `next/src/storm.js`: "Bring the storm" starts 30 s of heavy rain (12 drops a tick, raised 4x at Law's request; an untouched site floods about 45 cells deep) (drops are particles that land as water cells). Then it waits for the water to settle and swimmers to finish (4 s, at most 14 s) and scores: 1 star for half sheltered, 2 for all, 3 for all and nobody got wet.
 - Ground soaks only `SOAK_DEPTH` = 4 cells deep; beyond that it's saturated, so rain pools and floods low ground.
 - Villagers run for the higher side every so often during the storm and stay put on a high point.
 - Try again replays the same site (seeded world and villagers). The goal flag is gone.
-- Untouched site in a test: 4 of 8 sheltered, 1 star. 60 fps throughout.
+- Untouched site at 4x rain: 0 of 8 sheltered. 60 fps throughout.
+- Parked for later: lightning striking water and frying swimmers.
 
 ## Next
 

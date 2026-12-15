@@ -6,10 +6,10 @@
 // (turning it to clay) and, once the ground is saturated, pools and floods.
 import { EMPTY, WATER, setCell } from './sim.js';
 
-export const STORM_SECONDS = 20;
+export const STORM_SECONDS = 30;
 export const SETTLE_SECONDS = 4;      // after the rain, before scoring
 export const MAX_WAIT_SECONDS = 14;   // wait this long at most for swimmers
-const DROPS_PER_TICK = 3;             // across the whole world
+const DROPS_PER_TICK = 12;            // across the whole world
 const DROP_SPEED = 2.2;               // cells per tick
 
 export function createStorm() {
