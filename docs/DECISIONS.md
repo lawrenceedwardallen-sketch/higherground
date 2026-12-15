@@ -4,6 +4,7 @@ Settled decisions. Don't change one without Law. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | Hold-to-scroll arrows on the left and right screen edges, in addition to two-finger pan. | Law: zooming to move sideways felt janky. |
 | 2026-12-15 | Water makes clay 1:1: each water cell turns one cell of earth into clay, soaking through clay to reach earth. Water on clay with no earth in reach makes mud. Damp dirt is no longer made by water. | Law: needs much more clay per water. |
 | 2026-12-15 | Inventory: Dig scoops dirt, clay (mud counts as clay) and water into separate counts, each with its own 1,200 limit. An inventory row shows all three; tapping one selects it and switches to Pour. The separate Water tool is gone. | Law: see everything carried and pick what to pour. |
 | 2026-12-15 | Clay support is measured in sideways steps from non-clay ground: resting on clay costs nothing, hanging off clay beside it costs one step. Past 8 steps, clay drops. | Stops endless diagonal staircases (Law); pillars stand, ledges reach 8 cells, arches can span about 16. |

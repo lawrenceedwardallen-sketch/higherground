@@ -22,6 +22,27 @@ export function createUI({ onReset, onToolChange }) {
   const debugEnabled = new URLSearchParams(location.search).has('debug');
   let tool = 'dig';
   let material = LOOSE;
+  // Edge arrows: hold to scroll sideways.
+  let scrollDir = 0;
+  let scrollSince = 0;
+  for (const [id, dir] of [['goLeft', -1], ['goRight', 1]]) {
+    const button = element(id);
+    const start = (event) => {
+      event.preventDefault();
+      scrollDir = dir;
+      scrollSince = performance.now();
+      button.classList.add('held');
+      try { button.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+    };
+    const stop = () => {
+      if (scrollDir === dir) scrollDir = 0;
+      button.classList.remove('held');
+    };
+    button.addEventListener('pointerdown', start);
+    button.addEventListener('pointerup', stop);
+    button.addEventListener('pointercancel', stop);
+    button.addEventListener('lostpointercapture', stop);
+  }
   let lastToast = '';
   let toastTime = 0;
   let toastTimer;
@@ -88,6 +109,13 @@ export function createUI({ onReset, onToolChange }) {
 
   return {
     getTool: () => tool,
+    // Sideways scroll speed in screen pixels per second: starts gentle,
+    // speeds up the longer an arrow is held.
+    getScroll(now) {
+      if (!scrollDir) return 0;
+      const held = (now - scrollSince) / 1000;
+      return scrollDir * (held < 0.5 ? 420 : 900);
+    },
     getMaterial: () => material,
     name: (m) => NAMES[m],
     update,

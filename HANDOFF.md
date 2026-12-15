@@ -24,6 +24,7 @@ Two builds:
 - **Pond:** it drained into its own banks within seconds, leaving no water to gather. Now it sits in a bigger, levelled bowl lined with sealed earth. All other earth soaks up water.
 - **Water makes clay 1:1** (Law's call): each water cell turns one cell of earth into clay, soaking through clay to reach earth below. Water on clay with no earth in reach makes mud. Damp dirt is no longer made by water.
 - **Inventory** (Law's call): Dig scoops up dirt, clay (mud counts as clay) and water into separate counts, each capped at 1,200. An inventory row above the tools shows all three; tapping one selects it and switches to Pour. The Pour button names the material. The separate Water tool is gone.
+- **Scroll arrows:** hold the arrow on the left or right edge to scroll sideways; it speeds up after half a second (Law's request).
 - **Clay support:** measured in sideways steps from non-clay ground. Clay resting on clay inherits its support; hanging off clay beside it costs one step; past 8 steps it drops. Pillars stand, ledges reach 8 cells, and diagonal staircases can no longer climb forever (Law flagged this).
 - **Pond lining:** sealed earth, which looks and digs like packed dirt (it becomes ordinary dirt when dug) but doesn't absorb water. Replaced the stone lining, which looked wrong and was left floating.
 - **Floating materials:** damp dirt and clay used to hang in mid-air when undercut. Now damp dirt drops (and rarely slides, so it holds steep slopes); clay holds if anything solid is beside it (overhangs work) and drops otherwise.

@@ -1,4 +1,4 @@
-import { createCamera, defaultWorldSize, resizeCamera, screenToWorld } from './camera.js';
+import { createCamera, defaultWorldSize, panBy, resizeCamera, screenToWorld } from './camera.js';
 import { createAudio } from './audio.js';
 import { createInput, touchAim } from './input.js';
 import { createRenderer, renderFrame, resizeRenderer } from './render.js';
@@ -25,6 +25,7 @@ let fps = 0;
 let frameCount = 0;
 let fpsStartedAt = performance.now();
 let lastVibration = 0;
+let lastFrame = performance.now();
 
 resizeRenderer(renderer, width, height);
 
@@ -111,6 +112,9 @@ function frame(now) {
     fpsStartedAt = now;
   }
 
+  const scroll = ui.getScroll(now);
+  if (scroll) panBy(camera, world, width, height, -scroll * Math.min(0.05, (now - lastFrame) / 1000), 0);
+  lastFrame = now;
   applyTool();
   for (let i = 0; i < 3; i += 1) stepWorld(world);
   updateWinState();

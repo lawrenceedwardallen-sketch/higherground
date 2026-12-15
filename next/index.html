@@ -55,6 +55,11 @@
     .slot.on { border-color: #fff6e4; background: rgba(196,137,74,.9); color: var(--deep); }
     .slot.on u { background: var(--deep); }
     .slot.empty { opacity: .55; }
+    .edge { position: fixed; top: 42%; width: 44px; height: 72px; padding: 0; display: grid; place-items: center; border: 1.5px solid rgba(255,246,228,.45); background: rgba(33,23,14,.4); color: var(--ink); touch-action: none; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+    .edge svg { width: 22px; height: 22px; }
+    .edge.held { background: rgba(196,137,74,.85); color: var(--deep); }
+    #goLeft { left: 0; border-left: 0; border-radius: 0 16px 16px 0; }
+    #goRight { right: 0; border-right: 0; border-radius: 16px 0 0 16px; }
     #tools { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 16px); left: 16px; display: flex; gap: 10px; }
     .tool {
       display: flex;
@@ -112,7 +117,7 @@
       position: fixed;
       top: 44%;
       left: 50%;
-      width: 86vw;
+      width: 70vw;
       transform: translateX(-50%);
       font-size: 16px;
       font-weight: 700;
@@ -153,7 +158,7 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="goal">Build a mound up to the flag</p><p id="build">build 2026-12-15k</p></div>
+    <div><h1>Higher Ground</h1><p id="goal">Build a mound up to the flag</p><p id="build">build 2026-12-15l</p></div>
   </div>
   <div id="inv" role="group" aria-label="What you're carrying. Tap one to pour it.">
     <button class="slot on" data-m="1" aria-label="Dirt"><i style="background:#9c6c40"></i><b>Dirt</b><span>0</span><em><u></u></em></button>
@@ -170,13 +175,15 @@
       <span id="pourLabel">Pour</span>
     </button>
   </div>
+  <button class="edge" id="goLeft" aria-label="Scroll left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="edge" id="goRight" aria-label="Scroll right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   <button id="reset">New site</button>
-  <div id="hint" class="shadow">Dig scoops up dirt, clay or water.<br>Pick one below, then Pour.<br>Water turns dirt into clay. Two fingers move and zoom.</div>
+  <div id="hint" class="shadow">Dig scoops up dirt, clay or water.<br>Pick one below, then Pour.<br>Water turns dirt into clay. Arrows scroll; pinch to zoom.</div>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="debug" hidden></div>
   <div id="win"><div><h2>Mound complete</h2><p id="wtxt"></p><button id="keep">Keep building</button><button class="alt" id="again">New site</button></div></div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15k", "./src/audio.js": "./src/audio.js?v=2026-12-15k", "./src/camera.js": "./src/camera.js?v=2026-12-15k", "./src/input.js": "./src/input.js?v=2026-12-15k", "./src/platform.js": "./src/platform.js?v=2026-12-15k", "./src/render.js": "./src/render.js?v=2026-12-15k", "./src/sim.js": "./src/sim.js?v=2026-12-15k", "./src/ui.js": "./src/ui.js?v=2026-12-15k"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-15k"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15l", "./src/audio.js": "./src/audio.js?v=2026-12-15l", "./src/camera.js": "./src/camera.js?v=2026-12-15l", "./src/input.js": "./src/input.js?v=2026-12-15l", "./src/platform.js": "./src/platform.js?v=2026-12-15l", "./src/render.js": "./src/render.js?v=2026-12-15l", "./src/sim.js": "./src/sim.js?v=2026-12-15l", "./src/ui.js": "./src/ui.js?v=2026-12-15l"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-15l"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@ Done when:
 
 - [x] Code split into ES modules under `next/src/` (for example: `sim.js`, `render.js`, `input.js`, `audio.js`, `ui.js`, `platform.js`, `main.js`), loaded from `index.html` with no build step.
 - [x] The world is at least 3 screens wide and 2 screens tall at default zoom.
-- [x] One finger always digs or pours. Two fingers pan; pinch zooms between about 0.5× and 3×. Lifting one of two fingers never triggers a dig.
+- [x] One finger always digs or pours. Two fingers pan; pinch zooms between about 0.5× and 3×. Edge arrows scroll sideways. Lifting one of two fingers never triggers a dig.
 - [x] Desktop: mouse wheel zooms, right-drag or space-drag pans.
 - [x] The world is split into chunks (about 32×32 or 64×64 cells). Chunks with nothing moving sleep and are skipped by the simulation; touching or changing a chunk wakes it and its neighbours.
 - [x] A dev overlay (toggle with `?debug` in the URL) shows fps and the number of awake chunks.
