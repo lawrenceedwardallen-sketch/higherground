@@ -25,7 +25,7 @@ The owner and creative director is Law. He makes the design calls. Agents build.
   - Approved: https://lawrenceedwardallen-sketch.github.io/higherground/
   - In progress: https://lawrenceedwardallen-sketch.github.io/higherground/next/
 - **Never leave `main` broken.** `main` is deployed to GitHub Pages and Law playtests it on his phone. Every commit on `main` must load and play, and `node tests/sim.test.mjs` must pass.
-- **Bump the cache version on every push** that changes `next/`: change the `v=` value on every line of the import map and the main script tag at the bottom of `next/index.html`. Otherwise phones keep running old code.
+- **Bump the cache version on every push** that changes `next/`: change the `v=` value on every line of the import map and the main script tag at the bottom of `next/index.html`, and the matching build label in the `#build` line near the top. Law reads that label to confirm his phone has the newest build. Otherwise phones keep running old code.
 - **Commit messages describe the change.** Format: `M2: water soaks into dirt`. Never commit with a generic message, never commit an empty change, never make a run of near-identical commits. Squash work into a few meaningful commits.
 - If you open a pull request instead of pushing to `main`, say so in `HANDOFF.md` so Law knows to merge it.
 

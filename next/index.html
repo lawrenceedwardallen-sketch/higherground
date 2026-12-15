@@ -44,6 +44,7 @@
     }
     #top h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.05; }
     #top p { margin: 4px 0 0; font-size: 13px; font-weight: 500; opacity: .95; }
+    #top #build { font-size: 11px; opacity: .7; }
     #bk { width: 154px; text-align: right; font-size: 12px; font-weight: 700; }
     .bar { height: 10px; margin-top: 4px; overflow: hidden; border: 1.5px solid rgba(255,246,228,.6); border-radius: 6px; background: rgba(33,23,14,.45); }
     .lbl { margin-top: 6px; }
@@ -146,7 +147,7 @@
 <body>
   <canvas id="c" aria-label="Higher Ground terrain"></canvas>
   <div id="top" class="shadow">
-    <div><h1>Higher Ground</h1><p id="goal">Build a mound up to the flag</p></div>
+    <div><h1>Higher Ground</h1><p id="goal">Build a mound up to the flag</p><p id="build">build 2026-12-15d</p></div>
     <div id="bk">Dirt <span id="bn">0</span>/<span id="bc"></span><div class="bar"><div id="fill"></div></div>
       <div class="lbl">Water <span id="wn">0</span>/<span id="wc"></span></div><div class="bar"><div id="wfill"></div></div></div>
   </div>
@@ -170,7 +171,7 @@
   <div id="debug" hidden></div>
   <div id="win"><div><h2>Mound complete</h2><p id="wtxt"></p><button id="keep">Keep building</button><button class="alt" id="again">New site</button></div></div>
   <!-- Cache-busting: on every push, change the v= value on all lines below so phones load fresh code. -->
-  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15c", "./src/audio.js": "./src/audio.js?v=2026-12-15c", "./src/camera.js": "./src/camera.js?v=2026-12-15c", "./src/input.js": "./src/input.js?v=2026-12-15c", "./src/platform.js": "./src/platform.js?v=2026-12-15c", "./src/render.js": "./src/render.js?v=2026-12-15c", "./src/sim.js": "./src/sim.js?v=2026-12-15c", "./src/ui.js": "./src/ui.js?v=2026-12-15c"}}</script>
-  <script type="module" src="./src/main.js?v=2026-12-15c"></script>
+  <script type="importmap">{"imports": {"./src/main.js": "./src/main.js?v=2026-12-15d", "./src/audio.js": "./src/audio.js?v=2026-12-15d", "./src/camera.js": "./src/camera.js?v=2026-12-15d", "./src/input.js": "./src/input.js?v=2026-12-15d", "./src/platform.js": "./src/platform.js?v=2026-12-15d", "./src/render.js": "./src/render.js?v=2026-12-15d", "./src/sim.js": "./src/sim.js?v=2026-12-15d", "./src/ui.js": "./src/ui.js?v=2026-12-15d"}}</script>
+  <script type="module" src="./src/main.js?v=2026-12-15d"></script>
 </body>
 </html>

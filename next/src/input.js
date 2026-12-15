@@ -13,6 +13,12 @@ function midpoint(a, b) {
 // prototype. Law's spec; required. Do not remove or change it.
 export const TOUCH_AIM_OFFSET = 60;
 
+// Anything that isn't a mouse counts as touch (some phones and browsers
+// report fingers as 'pen' or leave the type empty).
+function isTouch(event) {
+  return event.pointerType !== 'mouse';
+}
+
 function actionPoint(position, touch) {
   return touch
     ? { x: position.x, y: Math.max(0, position.y - TOUCH_AIM_OFFSET) }
@@ -68,9 +74,9 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
       ...position,
       over: event.target === canvas,
       down: false,
-      touch: event.pointerType === 'touch',
+      touch: isTouch(event),
     };
-    if (event.pointerType === 'touch') {
+    if (isTouch(event)) {
       touches.set(event.pointerId, { id: event.pointerId, ...position });
       if (touches.size >= 2) {
         multiTouchLatched = true;
@@ -118,9 +124,9 @@ export function createInput({ canvas, camera, world, getViewport, onInteract }) 
       ...position,
       over: event.target === canvas,
       down: lastPointer.down,
-      touch: event.pointerType === 'touch',
+      touch: isTouch(event),
     };
-    if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
+    if (isTouch(event) && touches.has(event.pointerId)) {
       touches.set(event.pointerId, { id: event.pointerId, ...position });
       if (touches.size >= 2) updateGesture();
       else if (!multiTouchLatched && actionPointer === event.pointerId) {
