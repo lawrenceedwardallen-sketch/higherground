@@ -1,13 +1,16 @@
-import { BUCKET_CAPACITY } from './sim.js';
+import { BUCKET_CAPACITY, WATER_CAPACITY } from './sim.js';
 
 const element = (id) => document.getElementById(id);
 
 export function createUI({ onReset, onToolChange }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
+  const waterButton = element('tWater');
   const bucketNumber = element('bn');
   const bucketCapacity = element('bc');
   const bucketFill = element('fill');
+  const waterNumber = element('wn');
+  const waterCapacity = element('wc');
   const hint = element('hint');
   const toastElement = element('toast');
   const winElement = element('win');
@@ -16,17 +19,20 @@ export function createUI({ onReset, onToolChange }) {
   const debugEnabled = new URLSearchParams(location.search).has('debug');
   let tool = 'dig';
   let shownBucket = -1;
+  let shownWater = -1;
   let lastToast = '';
   let toastTime = 0;
   let toastTimer;
 
   bucketCapacity.textContent = BUCKET_CAPACITY;
+  waterCapacity.textContent = WATER_CAPACITY;
   debugElement.hidden = !debugEnabled;
 
   function setTool(nextTool) {
     tool = nextTool;
     digButton.classList.toggle('on', tool === 'dig');
     pourButton.classList.toggle('on', tool === 'pour');
+    waterButton.classList.toggle('on', tool === 'water');
     onToolChange();
   }
 
@@ -47,6 +53,10 @@ export function createUI({ onReset, onToolChange }) {
       bucketNumber.textContent = world.bucket;
       bucketFill.style.width = (world.bucket / BUCKET_CAPACITY * 100) + '%';
     }
+    if (world.waterBucket !== shownWater) {
+      shownWater = world.waterBucket;
+      waterNumber.textContent = world.waterBucket;
+    }
     if (debugEnabled) {
       debugElement.textContent = fps + ' fps · ' + awakeChunks + ' awake chunks';
     }
@@ -54,12 +64,14 @@ export function createUI({ onReset, onToolChange }) {
 
   digButton.addEventListener('click', () => setTool('dig'));
   pourButton.addEventListener('click', () => setTool('pour'));
+  waterButton.addEventListener('click', () => setTool('water'));
   element('reset').addEventListener('click', onReset);
   element('again').addEventListener('click', onReset);
   element('keep').addEventListener('click', () => { winElement.style.display = 'none'; });
   window.addEventListener('keydown', (event) => {
     if (event.key === '1' || event.key.toLowerCase() === 'd') setTool('dig');
     if (event.key === '2' || event.key.toLowerCase() === 'p') setTool('pour');
+    if (event.key === '3' || event.key.toLowerCase() === 'w') setTool('water');
   });
 
   return {
