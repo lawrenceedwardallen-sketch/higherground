@@ -19,6 +19,7 @@ Two builds:
 
 - Moved Codex's build from `preview/m1/` to `next/` (the old link redirects). M2 had been built inside the M1 folder, so there is no separate M1-only build.
 - **Touch aim:** the tool acts above the finger. A ring marks the spot and a 48 px line runs from the ring's bottom edge to the fingertip. The old fixed 60 px offset failed when zoomed in: the ring grew until it touched the finger. A magnifier bubble was tried and Law rejected it.
+- **Stretched screen (the real cursor bug):** the canvas was drawn at `innerHeight` but displayed at `100vh`. In phone browsers the address bar makes these differ, so the whole picture was stretched downward and the cursor appeared about 50 px below the finger. The canvas is now sized from its real on-screen box. The root prototype has the same flaw; it only looked right inside the Claude app.
 - **Cache-busting:** phones were running cached old code. `next/index.html` now versions every module URL (see `AGENTS.md`).
 - **Pond:** it drained into its own banks within seconds, leaving no water to gather. Now it sits in a levelled bowl of packed earth; packed earth, grass and stone don't absorb water. Only loose dirt, damp dirt and clay soak it up.
 - **Floating materials:** damp dirt and clay used to hang in mid-air when undercut. Now damp dirt drops (and rarely slides, so it holds steep slopes); clay holds if anything solid is beside it (overhangs work) and drops otherwise.

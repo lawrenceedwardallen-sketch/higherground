@@ -9,8 +9,14 @@ import { vibrate } from './platform.js';
 const canvas = document.getElementById('c');
 const size = defaultWorldSize(window.innerWidth, window.innerHeight);
 let world = createWorld(size);
-let width = window.innerWidth;
-let height = window.innerHeight;
+// The canvas's real on-screen size. Never use 100vh or innerHeight for this:
+// on phones the address bar makes them differ from what's shown, which
+// stretched the picture and put the cursor in the wrong place.
+const screenSize = () => {
+  const rect = canvas.getBoundingClientRect();
+  return { w: Math.max(1, Math.round(rect.width)), h: Math.max(1, Math.round(rect.height)) };
+};
+let { w: width, h: height } = screenSize();
 let camera = createCamera(world, width, height);
 const renderer = createRenderer(canvas);
 const audio = createAudio();
@@ -49,13 +55,13 @@ const input = createInput({
 });
 
 function resize() {
-  width = window.innerWidth;
-  height = window.innerHeight;
+  ({ w: width, h: height } = screenSize());
   resizeRenderer(renderer, width, height);
   resizeCamera(camera, world, width, height);
 }
 
 window.addEventListener('resize', resize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
 // The water tool decides per stroke: a stroke that starts on water scoops it
 // up; a stroke that starts anywhere else pours.
