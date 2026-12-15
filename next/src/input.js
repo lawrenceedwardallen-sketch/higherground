@@ -8,10 +8,15 @@ function midpoint(a, b) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-// On touch the tool works right under the fingertip. The renderer draws a
-// magnifier above the finger showing what's underneath (see render.js).
-function actionPoint(position) {
-  return position;
+// Touch only: the tool works this many CSS pixels above the finger, with a
+// ring there and a thin line down toward the thumb, exactly as in the first
+// prototype. Law's spec; required. Do not remove or change it.
+export const TOUCH_AIM_OFFSET = 60;
+
+function actionPoint(position, touch) {
+  return touch
+    ? { x: position.x, y: Math.max(0, position.y - TOUCH_AIM_OFFSET) }
+    : position;
 }
 
 export function createInput({ canvas, camera, world, getViewport, onInteract }) {
