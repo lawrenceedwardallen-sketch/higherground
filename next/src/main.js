@@ -9,7 +9,7 @@ import { createRaid, startRaid, stepRaid, wolvesLeft } from './raid.js';
 import { goalReached } from './sim.js';
 import { createUI } from './ui.js';
 import { seededRandom, spawnGroups, stepVillagers } from './villagers.js';
-import { ERAS, FREE_BUILD, LEVELS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
+import { ERAS, FREE_BUILD, LEVELS, SANDBOX, SANDBOX_DISASTERS, LIGHTNING_PRESETS, eraOf, groundProfile, loadProgress, saveProgress, villagePopulation } from './levels.js';
 import { vibrate } from './platform.js';
 
 const canvas = document.getElementById('c');
@@ -17,7 +17,11 @@ const size = defaultWorldSize(window.innerWidth, window.innerHeight);
 // Levels: the story levels in order, then free build on random sites.
 const progress = loadProgress();
 let levelIndex = Math.min(progress.level, LEVELS.length);
-const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : FREE_BUILD);
+// Level indexes: the story levels, then Free build, then Sandbox.
+const FREE_INDEX = LEVELS.length;
+const SANDBOX_INDEX = LEVELS.length + 1;
+const levelAt = (i) => (i < LEVELS.length ? LEVELS[i] : i === FREE_INDEX ? FREE_BUILD : SANDBOX);
+const inSandbox = () => levelIndex === SANDBOX_INDEX;
 let siteSeed = (Math.random() * 0xffffffff) >>> 0;
 
 function buildWorld(level, seed) {
@@ -103,18 +107,23 @@ function resetWorld(sameSite = false) {
     resizeCamera(camera, world, width, height);
   } else focusOnVillagers();
   ui.setLevel(levelIndex < LEVELS.length ? (levelIndex + 1) + '. ' + level.name : level.name, level.hint, level.type || 'survival');
+  world.unlimited = inSandbox();
   const era = eraOf(level);
   ui.setUnlocks(era.tools, era.carry, era.capacity);
 }
 
 // Dev tool (for now): jump to the next level, wrapping round to the start.
 function skipLevel() {
-  levelIndex = levelIndex >= LEVELS.length ? 0 : levelIndex + 1;
+  levelIndex = levelIndex >= FREE_INDEX ? 0 : levelIndex + 1;
   resetWorld(false);
 }
 
 // Which challenge is running, for the UI: its phase and seconds or wolves left.
 function challengeStatus() {
+  if (inSandbox()) {
+    if (raid.phase === 'raid') return { type: 'raid', phase: 'raid', left: wolvesLeft(raid) + world.wolves.length };
+    return { type: 'sandbox', phase: storm.phase === 'done' ? 'build' : storm.phase, left: secondsLeft(storm) };
+  }
   const type = levelAt(levelIndex).type || 'survival';
   if (type === 'raid') return { type, phase: raid.phase, left: wolvesLeft(raid) + world.wolves.length };
   if (type === 'height') return { type, phase: heightDone ? 'done' : 'build', left: 0 };
@@ -146,6 +155,14 @@ function checkHeight() {
 }
 
 function recordResult(result) {
+  // Sandbox: no scores. The disaster just ends and you can bring another.
+  if (inSandbox()) {
+    storm.phase = 'build';
+    raid.phase = 'build';
+    world.storm = false;
+    world.raid = false;
+    return;
+  }
   if (levelIndex < LEVELS.length) {
     progress.stars[levelIndex] = Math.max(progress.stars[levelIndex] || 0, result.stars);
     if (typeof result.saved === 'number') progress.saved[levelIndex] = Math.max(progress.saved[levelIndex] || 0, result.saved);
@@ -163,21 +180,48 @@ function showTitle() {
     if (!eras[era - 1]) eras[era - 1] = { name: (ERAS[era] || {}).name || 'Era ' + era, levels: [] };
     eras[era - 1].levels.push({ index, name: level.name, stars: progress.stars[index] || 0, locked: index > progress.level, next: index === progress.level });
   });
-  const next = Math.min(progress.level, LEVELS.length);
+  const next = Math.min(progress.level, FREE_INDEX);
   const fresh = progress.level === 0 && !progress.stars.length;
   const label = fresh ? 'Play' : next < LEVELS.length ? 'Continue: ' + (next + 1) + '. ' + LEVELS[next].name : 'Free build';
   ui.showTitle(villagePopulation(progress), label, eras.filter(Boolean));
 }
 
 function playLevel(index) {
-  levelIndex = Math.max(0, Math.min(index, LEVELS.length));
+  levelIndex = Math.max(0, Math.min(index, SANDBOX_INDEX));
   resetWorld(false);
 }
 
+// Sandbox disasters, by name (see SANDBOX_DISASTERS in levels.js).
+function sandboxDisaster(name) {
+  audio.unlock();
+  const d = SANDBOX_DISASTERS[name];
+  if (!d) return;
+  if (d.villagers) {
+    // Toggle villagers: clear them all quietly, or bring a group in view.
+    if (world.villagers.length) { world.villagers = []; world.angels = []; world.lost = 0; }
+    else world.villagers = spawnGroups(world, [[camera.x / world.width, 8, 0.06]], seededRandom((Math.random() * 1e9) >>> 0));
+    return;
+  }
+  if (storm.phase === 'rain' || storm.phase === 'settle' || raid.phase === 'raid') return;
+  if (d.quake) { startQuake(world, quake); return; }
+  if (d.wolves) {
+    Object.assign(raid, createRaid(d.wolves, d.every, d.den));
+    startRaid(world, raid);
+    return;
+  }
+  Object.assign(storm, createStorm(d.rain, d.seconds, d.bolts || 0, d.weather || {}));
+  storm.onQuake = () => startQuake(world, quake);
+  world.lightning = (d.bolts || 0) > 0;
+  startStorm(world, storm);
+}
+
 const ui = createUI({
-  onPlay: () => { audio.unlock(); playLevel(Math.min(progress.level, LEVELS.length)); },
+  onPlay: () => { audio.unlock(); playLevel(Math.min(progress.level, FREE_INDEX)); },
   onPickLevel: (index) => { audio.unlock(); playLevel(index); },
-  onFree: () => { audio.unlock(); playLevel(LEVELS.length); },
+  onFree: () => { audio.unlock(); playLevel(FREE_INDEX); },
+  onSandbox: () => { audio.unlock(); playLevel(SANDBOX_INDEX); },
+  onDisaster: sandboxDisaster,
+  disasterNames: Object.keys(SANDBOX_DISASTERS),
   onMenu: () => showTitle(),
   onReset: () => resetWorld(false),
   onRetry: () => resetWorld(true),
@@ -309,8 +353,10 @@ function frame(now) {
   const status = challengeStatus();
   // Earthquakes are on demand in Free build for now; stone-era levels will
   // bring their own.
-  const quakeReady = levelIndex >= LEVELS.length && status.phase === 'build' && quake.phase === 'idle';
-  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), status.phase, status.left, status.type, quakeReady);
+  const quakeReady = levelIndex === FREE_INDEX && status.phase === 'build' && quake.phase === 'idle';
+  // Sandbox: everything unlocked is unlimited.
+  if (inSandbox()) for (const material of Object.keys(world.carry)) world.inv[material] = world.capacity;
+  ui.update(world, debugEnabled ? fps : 0, countAwakeChunks(world), status.phase, status.left, status.type, quakeReady, inSandbox());
   requestAnimationFrame(frame);
 }
 

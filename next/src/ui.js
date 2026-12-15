@@ -3,7 +3,7 @@ import { CAPACITY, CLAY, LIME, LOOSE, SAND, STONE, WATER, invCount } from './sim
 const element = (id) => document.getElementById(id);
 const NAMES = { [LOOSE]: 'dirt', [CLAY]: 'clay', [WATER]: 'water', [STONE]: 'stone', [LIME]: 'lime', [SAND]: 'sand' };
 
-export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {} }) {
+export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, onLightning, lightningLabel = () => 'Lightning storm', onToolChange, onPlay = () => {}, onFree = () => {}, onSandbox = () => {}, onMenu = () => {}, onPickLevel = () => {}, onDisaster = () => {}, disasterNames = [] }) {
   const digButton = element('tDig');
   const pourButton = element('tPour');
   const torchButton = element('tTorch');
@@ -90,13 +90,29 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
   const stormTimer = element('stormTimer');
   const quakeButton = element('quake');
   const boltButton = element('bolt');
+  const disastersButton = element('disasters');
+  const disasterPanel = element('dpanel');
+  let shownSandbox = null;
+  for (const name of disasterNames) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.addEventListener('click', () => { disasterPanel.hidden = true; hint.style.opacity = '0'; onDisaster(name); });
+    disasterPanel.append(b);
+  }
+  disastersButton.addEventListener('click', () => { disasterPanel.hidden = !disasterPanel.hidden; if (!disasterPanel.hidden) hint.style.opacity = '0'; });
   let shownQuake = null;
   const goal = element('goal');
   let shownPhase = '';
   let shownLeft = -1;
 
   let shownType = '';
-  function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival', quakeReady = false) {
+  function update(world, fps, awakeChunks, phase = 'build', left = 0, type = 'survival', quakeReady = false, sandbox = false) {
+    if (sandbox !== shownSandbox) {
+      shownSandbox = sandbox;
+      disastersButton.hidden = !sandbox;
+      disasterPanel.hidden = true;
+      shownPhase = '';
+    }
     if (quakeReady !== shownQuake) {
       shownQuake = quakeReady;
       quakeButton.hidden = !quakeReady;
@@ -107,12 +123,16 @@ export function createUI({ onReset, onRetry, onNext, onSkip, onStorm, onQuake, o
       shownPhase = phase;
       shownLeft = left;
       shownType = type;
-      stormButton.hidden = phase !== 'build' || type === 'height';
+      stormButton.hidden = phase !== 'build' || type === 'height' || type === 'sandbox';
       stormButton.textContent = type === 'raid' ? 'Let them come' : 'Bring the storm';
       stormTimer.hidden = phase === 'build';
       if (type === 'raid') {
         stormTimer.textContent = phase === 'done' ? 'The wolves are gone' : 'Wolves · ' + left + ' to go';
         goal.textContent = phase === 'build' ? 'Keep the wolves away from the village' : 'Hold them off!';
+      } else if (type === 'sandbox') {
+        stormTimer.hidden = phase === 'build';
+        stormTimer.textContent = phase === 'rain' ? (world.lightning ? 'Lightning · ' : 'Storm · ') + left + 's' : 'Settling…';
+        goal.textContent = 'Sandbox: build anything, break anything';
       } else if (type === 'height') {
         stormTimer.textContent = 'You reached the flag';
         goal.textContent = 'Build up to the flag';

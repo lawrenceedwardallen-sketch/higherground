@@ -104,9 +104,9 @@ Done when:
 - [x] Pieces that break off fall as solid pieces, then shatter partly into rubble on a long fall, or settle.
 - [x] Earthquake event (Free build button for now).
 
-## M8: Sandbox mode (not started)
+## M8: Sandbox mode (awaiting playtest)
 
-- [ ] All unlocked materials unlimited, disasters on demand, optional villagers, no scoring.
+- [x] All materials unlimited, disasters on demand, optional villagers, no scoring. (Everything is unlocked in Sandbox for now; later it could follow story progress.)
 
 ## M9: Mortar, glass and the kiln (awaiting playtest)
 

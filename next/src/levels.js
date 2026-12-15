@@ -340,6 +340,27 @@ export const LEVELS = [
 // Free build after the story: a random site, heavy rain.
 export const FREE_BUILD = { type: 'survival', name: 'Free build', hint: 'Everything unlocked. Grey rock picks into stone blocks; burn the pale rock to lime, wet it into mortar to bind stone; melt sand in a brick kiln for glass.', ground: null, ponds: null, rocks: [{ at: 0.2, width: 30, height: 14 }, { at: 0.8, width: 22, height: 10, kind: 'limestone' }], sands: [{ at: 0.92, width: 44, depth: 6 }], villagers: [[0.6, 8, 0.075]], rain: 12, seconds: 30 };
 
+// Sandbox: a random site with every material nearby, everything unlimited,
+// disasters on demand from the Disasters menu, villagers optional, no score.
+export const SANDBOX = {
+  type: 'sandbox', name: 'Sandbox', hint: 'Everything unlimited. Bring any disaster from the Disasters menu, any time. Tap Villagers to add or clear them.',
+  ground: null, ponds: null,
+  rocks: [{ at: 0.18, width: 30, height: 14 }, { at: 0.82, width: 24, height: 12, kind: 'limestone' }],
+  sands: [{ at: 0.95, width: 30, depth: 6 }],
+  villagers: [[0.6, 8, 0.075]], rain: 6, seconds: 25,
+};
+export const SANDBOX_DISASTERS = {
+  'Light rain': { rain: 3, seconds: 20 },
+  'Heavy rain': { rain: 10, seconds: 30 },
+  'Lightning: gentle': { rain: 0.8, seconds: 30, bolts: 0.5 },
+  'Lightning: wild': { rain: 1.4, seconds: 30, bolts: 0.9, weather: { reach: 28, cell: { width: 140, sweeps: 1 }, wet: 6, fork: 0.25, dry: 1.3 } },
+  'Lightning: brutal': { rain: 2, seconds: 30, bolts: 1.1, weather: { reach: 32, cell: { width: 110, sweeps: 2, from: 'right' }, wet: 8, fork: 0.5, wind: -1, dry: 2 } },
+  'Dry storm': { rain: 0.2, seconds: 30, bolts: 0.6, weather: { wind: 1, dry: 3 } },
+  Earthquake: { quake: true },
+  Wolves: { wolves: 8, every: 2.5, den: 0.1 },
+  Villagers: { villagers: true },
+};
+
 // Lightning storms in Free build, from gentle to brutal. The Lightning
 // button cycles through these. Story levels set the same fields on the level
 // itself: rain, seconds, bolts and weather (see createStorm in storm.js for

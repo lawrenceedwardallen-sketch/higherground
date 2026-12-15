@@ -221,6 +221,7 @@ export function createWorld({ width = 450, height = 650, seed = 0x13579bdf, pond
     storm: false,
     raid: false,
     showGoal: false,
+    unlimited: false,
     // Height levels can require a material at the flag (null: any built ground).
     goalMaterials: null,
     won: false,
@@ -1400,7 +1401,7 @@ export function dig(world, x, y) {
       let kind = carriedAs(material);
       if (kind === CLAY && !world.carry[CLAY]) kind = LOOSE;
       if (kind === EMPTY || !world.carry[kind]) continue;
-      if (world.inv[kind] >= world.capacity) {
+      if (world.inv[kind] >= world.capacity && !world.unlimited) {
         full = true;
         continue;
       }
@@ -1443,7 +1444,7 @@ export function pick(world, x, y) {
   const m = world.cells[best];
   const kind = m === STONE || m === BLOCK || m === LIMESTONE ? STONE : m === GLASS ? SAND : LOOSE;
   if (!world.carry[kind]) return { count: 0, full: true, soft: false };
-  if (world.inv[kind] >= world.capacity) return { count: 0, full: true, soft: false };
+  if (world.inv[kind] >= world.capacity && !world.unlimited) return { count: 0, full: true, soft: false };
   world.cells[best] = EMPTY;
   world.support[best] = 0;
   world.heat[best] = 0;
