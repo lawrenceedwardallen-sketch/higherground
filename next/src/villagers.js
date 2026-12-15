@@ -195,8 +195,11 @@ function stepVillager(world, v, rng) {
   // don't tire out.
   v.wading = false;
   {
+    // Measure the whole water column here: up from the feet to the surface
+    // and down to the bottom.
     let yy = cell(world, v.x, v.y) === WATER ? v.y : v.y + 1;
     let depth = 0;
+    for (let up = yy - 1; depth < 3 && cell(world, v.x, up) === WATER; up -= 1) depth += 1;
     while (depth < 3 && cell(world, v.x, yy) === WATER) { depth += 1; yy += 1; }
     if (depth > 0 && depth <= 2 && solidAt(world, v.x, yy)) {
       v.wading = true;

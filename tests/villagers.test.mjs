@@ -138,5 +138,14 @@ test('a puddle on a brick floor is wading, not swimming: nobody drowns in it', (
   assert.equal(w.lost || 0, 0);
 });
 
+test('deep water over the head is not wading, even with the bottom right underfoot', () => {
+  const w = flat();
+  const v = V.createVillager(w, 50, rng);
+  for (let x = 30; x < 70; x += 1) for (let y = v.y - 12; y <= v.y; y += 1) set(w, x, y, S.WATER);
+  w.villagers = [v];
+  V.stepVillagers(w, rng);
+  assert.ok(!v.wading && v.state === 'swim', 'swimming, not wading');
+});
+
 if (failures) { console.log(failures + ' failed'); process.exit(1); }
 console.log('all passed');
