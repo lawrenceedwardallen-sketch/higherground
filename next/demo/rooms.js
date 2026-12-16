@@ -15,6 +15,35 @@ const base = (extra) => ({
   water: { y: 0, surges: [] }, zones: [], backs: [], labels: [], ...extra,
 });
 
+// First room built from the rulebook (docs/design.md), R = 550: swing
+// (introduce), climb (change of pace), glide (twist), swing chain at
+// height (resolve), with the water rising behind her at 24 px/s.
+function first() {
+  const platforms = [
+    roof(-240, 440, -120),                 // start
+    roof(740, 220, -120), roof(1500, 220, -140),            // swing lanes: pole halfway, 1 R gaps
+    roof(1900, 220, -360, 'concrete'),     // the climb: 220 up from the last roof
+    roof(3300, 220, -380, 'plaster'),      // after the glide
+    roof(4060, 220, -380), roof(4820, 240, -400),            // swing chain at height
+  ];
+  const blocks = [
+    post(470, -420), post(1230, -440),    // 0.55 R above the roofs
+    post(2240, -660),                     // sling pole for the glide (300 above the roof)
+    post(3790, -680), post(4550, -680),
+  ];
+  return base({
+    name: 'First rise', hint: 'Swing, climb, glide. The water rises when you move on.', endText: 'Room done. What felt off?', length: 5200, start: { x: 60, y: -120 }, platforms, blocks,
+    route: [[60, -142], [470, -300], [850, -142], [1230, -320], [1610, -162], [1880, -250], [2010, -382], [2240, -560], [2800, -520], [3410, -402], [3790, -560], [4170, -402], [4550, -560], [4940, -422]],
+    survivor: { x: 4960, y: -400 },
+    water: { y: 0, surges: [
+      { when: { x: 250 }, to: -100, rate: 24 },      // leaving the start roof
+      { when: { x: 1750 }, to: -300, rate: 24 },     // leaving the last low roof: it follows her up the wall
+      { when: { x: 2300 }, to: -340, rate: 24 },     // under the glide
+      { when: { x: 3600 }, to: -360, rate: 24 },
+    ] },
+  });
+}
+
 // The swing test: one thing only. Roofs 540 apart (Law's spacing), a pole
 // halfway between each pair, 300 above the roofs. Law plays it and says
 // too far, too short or right; one number changes per round.
@@ -155,7 +184,7 @@ function surfaces() {
     survivor: { x: 2060, y: -300 } });
 }
 
-export const ROOMS = { parasol, swing, spacing, height, chain, climb, rising, surfaces };
+export const ROOMS = { first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
 // What the room bar offers. One thing at a time (Law): just the swing test.
 // The other rooms still open by name (?room=spacing and so on).
-export const ROOM_ORDER = ['swing', 'parasol'];
+export const ROOM_ORDER = ['swing', 'parasol', 'first'];

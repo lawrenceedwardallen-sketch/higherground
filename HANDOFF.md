@@ -53,6 +53,9 @@ The d1 demo level is still at `/next/demo/` but is not the way forward; don't tu
 
 ## Next
 
+First rulebook room "First rise" (`?room=first`, d16) is waiting on Law's play. `node scripts/record.mjs out.mp4 --room first` films the bot in a room.
+
+
 The swing is approved (d11); its numbers are logged in DECISIONS as the baseline. Next: the next one thing, Law's pick.
 
 

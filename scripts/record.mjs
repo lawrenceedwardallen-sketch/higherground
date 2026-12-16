@@ -1,7 +1,7 @@
 // Film the course bot playing the swing prototype on an emulated Pixel 7
 // (915x412 landscape) and write an mp4 for Law.
 //
-//   node scripts/record.mjs [out.mp4] [--seconds N] [--fps 30] [--level demo]
+//   node scripts/record.mjs [out.mp4] [--seconds N] [--fps 30] [--level demo | --room <name>]
 //
 // Needs Playwright (any install: set PLAYWRIGHT=/path/to/node_modules/playwright)
 // and a Chrome or Chromium (CHROME=/path, default /usr/bin/google-chrome), and ffmpeg.
@@ -23,13 +23,18 @@ const out = resolve(args.find((a) => a.endsWith('.mp4')) || 'build.mp4');
 const FPS = opt('--fps', 30);
 const maxSec = opt('--seconds', 120);
 const li = args.indexOf('--level'), levelName = li >= 0 ? args[li + 1] : null;
+const ri = args.indexOf('--room'), roomName = ri >= 0 ? args[ri + 1] : null;
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 
 console.log('bot: solving the course…');
 let best, page_ = '/next/swing/?rec';
-if (levelName) {
+if (roomName) {
+  const { ROOMS } = await import('../next/demo/rooms.js');
+  best = solveRoute(ROOMS[roomName]());
+  page_ = `/next/demo/?room=${roomName}&rec`;
+} else if (levelName) {
   const { demoLevel } = await import('../next/demo/level.js');
   best = solveRoute({ demo: demoLevel }[levelName]());
   page_ = `/next/${levelName}/?rec`;

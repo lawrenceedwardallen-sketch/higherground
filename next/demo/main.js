@@ -400,12 +400,12 @@ function roomBar() {
   bar.innerHTML = (ROOM_ORDER.length > 1 ? ROOM_ORDER.map((k, i) => `<button data-k="${k}" class="${k === room ? 'on' : ''}">${i + 1}</button>`).join('') : '') + `<span>${g.c.name}</span>`;
   bar.querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.k); });
   $('hint').textContent = g.c.hint || '';
-  $('card').querySelector('span').textContent = ROOM_ORDER.length > 1 ? 'Room done. Which version felt best?' : 'Too far, too short, or right? Tell Claude.';
-  $('again').textContent = ROOM_ORDER.length < 2 ? 'Again' : ROOM_ORDER.indexOf(room) < ROOM_ORDER.length - 1 ? 'Next room' : 'Back to room 1';
+  $('card').querySelector('span').textContent = g.c.endText || 'Room done.';
+  $('again').textContent = 'Again';
 }
 function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '&debug' : ''}`); restart(); roomBar(); $('hint').style.opacity = '1'; hideHint(); }
 $('restart').onclick = () => restart();
-$('again').onclick = () => { if (!room || !ROOM_ORDER.includes(room) || ROOM_ORDER.length < 2) return restart(); const i = ROOM_ORDER.indexOf(room); go(ROOM_ORDER[(i + 1) % ROOM_ORDER.length]); };
+$('again').onclick = () => restart();
 function restart() { parasolK = 0; g = S.createGame(makeLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
 setInterval(() => { $('padU').classList.toggle('hintOn', S.canGrab(g) && g.hero.state !== 'climb'); }, 150);
 
