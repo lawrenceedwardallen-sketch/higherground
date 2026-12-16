@@ -53,6 +53,9 @@ The d1 demo level is still at `/next/demo/` but is not the way forward; don't tu
 
 ## Next
 
+The swing is approved (d11); its numbers are logged in DECISIONS as the baseline. Next: the next one thing, Law's pick.
+
+
 3D hero (h2): `next/hero3d/` shows the model turning, with her in-game size at the bottom right. Rebuild with `python3 tools/hero3d/build_hero.py --out next/hero3d/hero.glb` (needs `pip install bpy`, Python 3.13). Waiting on Law's verdict on the look; then rig, animate (CMU mocap + key poses), and put her in the game. The swing test (d8) is also waiting on his verdict.
 
 
