@@ -4,6 +4,7 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-16 | Climbing speed stays (55 px/s). Climbing is a deliberate change of pace between swings and glides. | Law: "the climbing wasnt bad. Its a good way to break up the pace." |
 | 2026-12-16 | ▲ float on the parasol stays as is for now (about 12 to 1 with ▶). Revisit when levels need it. | Law: "You can keep it for now". |
 | 2026-12-16 | Parasol glide distance approved: about 4.4 across for every 1 down while holding ▶ (from a pole top 470 up: about 2000 across, 6.4 s). Logged in the rulebook. Open: holding ▲ too gives about 12 to 1 (5600 across), which may be too strong for level design. | Law, of his glide in the d14 recording: "Check the distance I floated. It felt right." |
 | 2026-12-16 | The parasol room is a small test room, not a level: start roof, one sling pole, three roofs to land on (near, middle, far), nothing to finish. | Law: "i wanted a parasol test room. Not a whole level". |
