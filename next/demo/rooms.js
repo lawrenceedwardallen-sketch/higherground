@@ -15,6 +15,22 @@ const base = (extra) => ({
   water: { y: 0, surges: [] }, zones: [], backs: [], labels: [], ...extra,
 });
 
+// The swing test: one thing only. Roofs 540 apart (Law's spacing), a pole
+// halfway between each pair, 300 above the roofs. Law plays it and says
+// too far, too short or right; one number changes per round.
+function swing() {
+  const platforms = [roof(-240, 440, -120)], blocks = [], route = [[60, -142]];
+  let x = 200;
+  for (let i = 0; i < 6; i += 1) {
+    blocks.push(post(x + 270, -420));
+    route.push([x + 270, -300], [x + 540 + 60, -142]);
+    x += 540;
+    platforms.push(roof(x, 220, -120));
+    x += 220;
+  }
+  return base({ name: 'Swing test', hint: 'Swing roof to roof. Too far, too short, or right?', length: x + 200, start: { x: 60, y: -120 }, platforms, blocks, route, survivor: { x: x - 60, y: -120 } });
+}
+
 // 1. How far apart can two roofs be with one pole between them?
 function spacing() {
   const platforms = [roof(-240, 440, -120)], blocks = [], labels = [], route = [[60, -142]];
@@ -128,5 +144,7 @@ function surfaces() {
     survivor: { x: 2060, y: -300 } });
 }
 
-export const ROOMS = { spacing, height, chain, climb, rising, surfaces };
-export const ROOM_ORDER = ['spacing', 'height', 'chain', 'climb', 'rising', 'surfaces'];
+export const ROOMS = { swing, spacing, height, chain, climb, rising, surfaces };
+// What the room bar offers. One thing at a time (Law): just the swing test.
+// The other rooms still open by name (?room=spacing and so on).
+export const ROOM_ORDER = ['swing'];

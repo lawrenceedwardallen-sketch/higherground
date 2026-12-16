@@ -53,6 +53,9 @@ The d1 demo level is still at `/next/demo/` but is not the way forward; don't tu
 
 ## Next
 
+One thing at a time (Law, 2026-12-16): the swing first. `/next/demo/?room=swing` (build d6): six roofs 540 apart, a pole halfway between each pair, 300 above the roofs. Law says too far, too short or right; change one number per round and log it. Round 1 is d5's physics (calmer release + air brake 0.8). The six test rooms are off the bar (still open by name).
+
+
 Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one pole between). Release was flinging her too far: calmed, then (still too far) an air brake added (d5). The ⚙ panel is on the rooms now; if Law pastes "Higher Ground swing tune: {...}", copy those into `P` as the defaults. Waiting on his verdict for rooms 1–4 and 6. Then the first short room built from those numbers.
 
 ## Questions for Law
