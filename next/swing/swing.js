@@ -36,11 +36,12 @@ export const P = {
   maxSpeed: 1100,      // nothing goes faster than this
   pick: 56,            // a touch this close to something solid counts as on it (forgiving: a thumb isn't precise)
   zipSpeed: 1000,
-  tautAbove: 1,
+  tautAbove: 0,
+  catchKeep: 0.7,      // when the rope catches, how much of the speed along it is turned into swing (1 = none lost)
   ropeGive: 0.65,      // how much the rope gives as it catches (0 = rigid, snaps; higher = softer)        // above the anchor the rope holds its length (1) or goes slack (0)      // hooking something below her zips her down to it this fast
   jumpOff: 430,        // jump while on the rope: let go and spring up
   waterLeap: 560,      // jump while swimming: leap out of the water
-  hookSpeed: 4200,     // how fast the hook flies out
+  hookSpeed: 9000,     // how fast the hook flies out (about 60 ms at full reach: no dead beat before it bites)
   releaseBoost: 1.05,  // speed kept when letting go of a swing
   releaseLift: 80,    // a pop upward on release
   releaseForward: 120, // and a push forward, the way she's going
@@ -677,7 +678,7 @@ function step2(g, dt, onRope, dir) {
         const speed = Math.hypot(h.vx, h.vy), take = radial * c;
         h.vx -= take * ux; h.vy -= take * uy;
         const t = Math.hypot(h.vx, h.vy);
-        if (t > 1) { const k = Math.min(speed, t + Math.abs(take) * 0.7) / t; h.vx *= k; h.vy *= k; }
+        if (t > 1) { const k = Math.min(speed, t + Math.abs(take) * P.catchKeep) / t; h.vx *= k; h.vy *= k; }
       }
       if (h.state !== 'ground') h.state = 'swing';
     }
