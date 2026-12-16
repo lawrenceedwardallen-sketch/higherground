@@ -30,16 +30,15 @@ The game was rebuilt from scratch on 2026-12-16. The old falling-sand constructi
 - **Bump the cache version on every push** that changes a prototype: the `v=` values in its import map and script tag, and its visible build label.
 - **Commit messages describe the change.** Squash work into a few meaningful commits.
 
-## Workflow (from 2026-12-16, Law on the Max plan)
+## Workflow (from 2026-12-16)
 
-Law has more usage now, but asked not to burn it. Spend it where it catches problems before he plays, not on ceremony.
+Law: "stop the bots and videos. Youre wasting time." So:
 
-- **A video with every playable build.** `node scripts/record.mjs out.mp4 [--level demo]` films the course bot playing the prototype on an emulated Pixel 7 (915×412 landscape) and writes an mp4. Watch it yourself (a contact sheet: `ffmpeg -i out.mp4 -vf "fps=1,scale=458:-1,tile=2x5" -frames:v 1 sheet.jpg`), then send it to Law with the live link. Film once per push, not per tweak.
-- **A playtest report on every level change.** `node scripts/playtest.mjs [demo]`: did the bot finish, how long, and for every let-go how much earlier or later a thumb could release and still make the next shot. Tight moments (under 100 ms in total) are the hardest spots; say where they are.
-- **A second pair of eyes on big builds only.** A new level, a new system, or a physics change: before pushing, start one fresh agent that hasn't seen the work to read the diff, play the video and the tests, and report problems. Not for small fixes or tuning.
-- **Long unattended runs.** Law can hand over a whole milestone and walk away. Keep the task list current, decide reasonable things yourself and note them in HANDOFF.md, and send him a clip whenever there's something worth playing. Stop only for calls that are his (story, design direction, anything hard to undo).
-- **Usage budget.** One helper agent at a time unless parallel side jobs were agreed; don't re-read big files you already have; don't re-film or re-run the reviewer to check trivial changes.
-- **Tools in a cloud session:** Playwright's own browser download is blocked; install the npm package (`npm i playwright` in a scratch folder, `PLAYWRIGHT=/that/folder/node_modules/playwright`) and use the system Chrome (`CHROME`, default `/usr/bin/google-chrome`). ffmpeg is installed.
+- **No bot runs and no videos** unless Law asks for one. Don't film builds, don't run the route bot or the playtest report on rooms, don't run a reviewer agent. The tools stay (`scripts/record.mjs`, `scripts/playtest.mjs`, `tests/routebot.mjs`) for when he asks.
+- **Do run the unit tests** (`for t in tests/*.test.mjs; do node $t || exit 1; done`) before every push; they take seconds. Push only when they all pass.
+- **One thing at a time**, Law plays it on his phone and says what's off; change it and push. Keep replies short.
+- **Bump the build label** every push so he can see which version he's on (top left of the screen).
+- **Tools in a cloud session:** Playwright's own browser download is blocked; install the npm package and use the system Chrome (`CHROME`, default `/usr/bin/google-chrome`). ffmpeg is installed. Blender: `pip install bpy` (Python 3.13).
 
 ## End of every session (required)
 
