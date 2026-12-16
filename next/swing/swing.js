@@ -29,8 +29,8 @@ export const P = {
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 150,
-  climbSpeed: 85,      // up a wall or pole, holding toward it
-  mantleTime: 0.55,    // the pull-up over a roof edge
+  climbSpeed: 65,      // up a wall or pole, holding toward it
+  mantleTime: 0.7,     // the pull-up over a roof edge
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
   swimTime: 10,         // seconds in the water before she's pulled back to the checkpoint
   climbOut: 46,        // a platform this close above the water can be climbed onto
@@ -581,8 +581,8 @@ function stepMantle(g, dt) {
   const h = g.hero, m = h.mantle;
   m.t += dt;
   const k = Math.min(1, m.t / m.dur);
-  const up = 1 - (1 - Math.min(1, k / 0.55)) ** 2;            // rises in the first half
-  const over = k < 0.35 ? 0 : ((k - 0.35) / 0.65) ** 1.4;     // slides over after that
+  const u = Math.min(1, k / 0.55), up = u * u * (3 - 2 * u);   // hangs a beat, hauls up, settles
+  const o = Math.min(1, Math.max(0, (k - 0.2) / 0.6)), over = o * o * (3 - 2 * o);   // and over the edge
   h.y = m.fy + (m.ty - m.fy) * up;
   h.x = m.fx + (m.tx - m.fx) * over;
   h.mantleK = k;
@@ -599,7 +599,9 @@ function stepClimb(g, dt) {
     h.state = 'air'; h.vx = dir * 60; h.wall = null; return;
   }
   // Over the top: a pull-up and roll onto the roof (see stepMantle).
-  if (h.y + P.halfH <= w.top + 8) {
+  // A roof: she grabs the edge as soon as her shoulders reach it. A pole:
+  // she climbs until her feet are near the top and hangs there.
+  if (w.ledge ? h.y - P.halfH + 6 <= w.top : h.y + P.halfH <= w.top + 8) {
     if (w.ledge) {
       h.state = 'mantle'; h.wall = null;
       h.mantle = { t: 0, dur: P.mantleTime, side: w.side, fx: h.x, fy: h.y, tx: w.x + w.side * (P.halfW + 8), ty: w.top - P.halfH };

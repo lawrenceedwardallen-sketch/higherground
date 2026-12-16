@@ -1,5 +1,6 @@
 // Swing prototype: rendering, camera and one-thumb input.
 import * as S from './swing.js';
+import * as R from './rigmotion.js';
 
 const canvas = document.getElementById('view');
 const mainCtx = canvas.getContext('2d');
@@ -24,6 +25,25 @@ img('concrete', `${ART}walls/concrete.jpg`);
 let manifest = {};
 fetch(`${SPR}manifest.json`).then((r) => r.json()).then((m) => { manifest = m; }).catch(() => {});
 const ready = (i) => i && i.complete && i.naturalWidth > 0;
+// The hero is a cutout rig: painted parts on a skeleton (rigmotion.js).
+// ?sprites switches back to the old single-frame poses for comparison.
+const useRig = !new URLSearchParams(location.search).has('sprites');
+const rigImages = {};
+// Each piece is shrunk once to about the size it's drawn at (with room for
+// zoom), so the phone isn't scaling big paintings down every frame.
+let rigLoaded = 0;
+for (const n of R.PIECES) {
+  const i = new Image();
+  i.onload = () => {
+    const k = 0.3, c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
+    rigImages[n] = c; rigLoaded += 1;
+  };
+  i.src = `./rig/${n}.png`;
+}
+const rigReady = () => rigLoaded === R.PIECES.length;
+const anim = R.createAnimator();
 
 // ---------- game ----------
 let g = S.createGame();
@@ -267,8 +287,25 @@ const FRAME_H = { 'hero-climb': HERO_H, 'hero-idle': HERO_H, 'hero-walk': HERO_H
 const feel = { ang: 0, squash: 0, stretch: 0, shake: 0, shakeX: 0, shakeY: 0, frame: null };
 function lerpAngle(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; }
 
+function drawRigHero(now, dt) {
+  const h = g.hero;
+  const sol = R.animate(anim, h, { dir: g.dir || 0, handUp: S.P.handUp, halfH: S.P.halfH, halfW: S.P.halfW }, Math.min(dt, 0.05));
+  feel.squash = Math.max(0, feel.squash - dt * 6); feel.stretch = Math.max(0, feel.stretch - dt * 7);
+  const sqY = 1 - 0.16 * feel.squash + 0.1 * feel.stretch, sqX = 1 + 0.12 * feel.squash - 0.07 * feel.stretch;
+  ctx.save();
+  if (h.state === 'caught') ctx.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(now * 12));
+  const bob = h.state === 'swim' ? Math.sin(now * 2.4) * 1.2 : 0;
+  // Squash and stretch about her feet.
+  ctx.translate(sx(h.x), sy(h.y + S.P.halfH + bob));
+  ctx.scale(sqX * s * anim.face, sqY * s);
+  ctx.translate(0, -S.P.halfH);
+  R.draw(ctx, sol, rigImages);
+  ctx.restore();
+}
+
 function drawHero(now, dt) {
   const h = g.hero;
+  if (useRig && rigReady()) { drawRigHero(now, dt); return drawSpotted(h); }
   const key = heroFrame(h);
   const i = images[key];
   if (!ready(i)) return;
@@ -329,6 +366,9 @@ function drawHero(now, dt) {
   }
   feel.frame = key;
   ctx.restore();
+  drawSpotted(h);
+}
+function drawSpotted(h) {
   // The light's hold on her.
   if (h.spotted > 0.02) {
     ctx.strokeStyle = `rgba(255,90,70,${0.5 + h.spotted * 0.5})`; ctx.lineWidth = 3;

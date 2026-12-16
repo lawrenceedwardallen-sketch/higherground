@@ -24,3 +24,5 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 | 2026-12-16 | One protagonist. Theme: every generation adapts to overcome the obstacles left by the one before; the world isn't fixed, it stops getting worse and you keep building. | Law. |
 | 2026-12-16 | Art direction: painted, muted blue-grey and olive, warm amber lamplight, from Law's concept art; Law makes art with ChatGPT from the prompts doc. | Law's concept images. |
 | 2026-12-16 | Tower prototype layout: two wide room columns either side of a ladder shaft, on a concrete base in open water, dock as the only way in or out. | Law's tower concept image. |
+| 2026-12-16 | The hero is a cutout rig: painted parts on a skeleton, keyframed moves, IK hands on the rope and on climbing holds, springs on the coat and pack. No hired animator, no 3D model. | Law: the single-frame animation was "super lazy"; agreed the rig ("Bet"). |
+| 2026-12-16 | Climbing slowed from 85 to 65 px/s so hand-over-hand strokes can keep up; the pull-up now starts when her shoulders reach the edge and takes 0.7 s. | Needed for the climb and pull-up animations to read. |
