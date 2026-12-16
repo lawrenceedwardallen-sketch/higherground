@@ -15,6 +15,23 @@ const base = (extra) => ({
   water: { y: 0, surges: [] }, zones: [], backs: [], labels: [], ...extra,
 });
 
+// Drone test: three lanes, one way each to deal with a drone. 1.2 s in
+// the light and she's caught and sent back to her last restart point.
+//   1 read the sweep: a drone over a two-pole swing
+//   2 hide: a long roof with a water tank to stand under (cover)
+//   3 hook it: a low drone over a gap; hooked, it drops into the water
+function drones() {
+  const platforms = [roof(-240, 440, -120), roof(1100, 220, -120), roof(1500, 620, -120, 'concrete'), roof(2700, 260, -120)];
+  const blocks = [post(500, -440), post(820, -440), { x: 1760, y: -210, w: 90, h: 40, kind: 'tank' },
+    { x: 1767, y: -170, w: 6, h: 50, kind: 'leg' }, { x: 1837, y: -170, w: 6, h: 50, kind: 'leg' }];
+  return base({ name: 'Drone test', hint: '1.2 s in the light and you\u2019re caught. Read the sweep, hide under cover, or hook the drone.', length: 3100,
+    start: { x: 60, y: -120 }, platforms, blocks,
+    cover: [{ x: 1760, y: -210, w: 90, h: 40 }],
+    drones: [{ x0: 420, x1: 900, y: -500 }, { x0: 1520, x1: 2100, y: -470 }, { x0: 2250, x1: 2550, y: -330 }],
+    labels: [{ x: 660, y: 34, text: 'read the sweep' }, { x: 1810, y: 34, text: 'hide under the tank' }, { x: 2400, y: 34, text: 'hook the drone' }],
+    route: [[60, -142], [1210, -142], [1600, -142], [2810, -142]], survivor: { x: 2900, y: -120 }, endText: 'Fun or not? Tell Claude.' });
+}
+
 // Stairstep layout from beats, in units of R (the rulebook in
 // docs/design.md). Every roof is higher than the last; each surge raises
 // the water to just under the roof she has left.
@@ -202,7 +219,7 @@ function surfaces() {
     survivor: { x: 2060, y: -300 } });
 }
 
-export const ROOMS = { first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
+export const ROOMS = { drones, first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
 // What the room bar offers. One thing at a time (Law): just the swing test.
 // The other rooms still open by name (?room=spacing and so on).
-export const ROOM_ORDER = ['swing', 'parasol', 'first'];
+export const ROOM_ORDER = ['swing', 'parasol', 'first', 'drones'];

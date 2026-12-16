@@ -246,7 +246,14 @@ function drawParasol(dt) {
 }
 function drawDrones(now) {
   for (const d of g.drones) {
-    if (d.down > 0) continue;
+    if (d.down > 0) {
+      // Yanked: sinking into the water, tilted, fading.
+      const y = Math.min(d.fallY, g.waterY + 20), a = Math.max(0.25, Math.min(1, d.down / S.DRONE.respawn));
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(sx(d.x), sy(y)); ctx.rotate(0.6);
+      ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s);
+      ctx.restore();
+      continue;
+    }
     const ox = sx(d.x), oy = sy(d.y + 20);
     const a = S.beamAngle(d), L = S.DRONE.coneLen * s, hw = S.DRONE.coneHalf;
     ctx.fillStyle = d.lock > 0 ? 'rgba(255,170,140,.22)' : 'rgba(255,244,214,.16)';
@@ -361,6 +368,7 @@ function handleEvents(now) {
     if (ev === 'clink' && g.clinkAt) marks.push({ type: 'x', x: g.clinkAt.x, y: g.clinkAt.y, t: now, life: 0.7 });
     if (ev === 'snap') marks.push({ type: 'snap', x: h.x, y: h.y - 60, t: now, life: 0.9 });
     if (ev === 'splash' || ev === 'leap') Snd.splash(0.6);
+    if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'caught' || ev === 'drown') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
