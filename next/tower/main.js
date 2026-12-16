@@ -12,7 +12,25 @@ const WATER = -22;  // water surface (world y)
 const KEY = 'higherground.tower';
 
 const canvas = document.getElementById('view');
-const ctx = canvas.getContext('2d');
+const mainCtx = canvas.getContext('2d');
+let ctx = mainCtx;  // drawing helpers draw into whichever context is current
+// Cached layers: the sky and backdrop, the tower, and its reflection only
+// redraw when the camera or the tower changes, not every frame.
+function makeLayer() { const c = document.createElement('canvas'); return { c, x: c.getContext('2d'), key: '' }; }
+const layers = { bg: makeLayer(), tower: makeLayer(), refl: makeLayer() };
+function paintLayer(L, key, fn) {
+  if (L.c.width !== canvas.width || L.c.height !== canvas.height) { L.c.width = canvas.width; L.c.height = canvas.height; L.key = ''; }
+  if (L.key === key) return false;
+  L.key = key;
+  const main = ctx;
+  ctx = L.x;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, L.c.width, L.c.height);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  fn();
+  ctx = main;
+  return true;
+}
 const $ = (id) => document.getElementById(id);
 
 let t = load() || T.createTower((Date.now() & 0xffff) + 1);
@@ -229,8 +247,49 @@ function draw() {
   const sky = skyAt(p);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
-  // Sky, then the painted backdrop sitting on the horizon.
   const hz = horizon();
+  const camKey = `${W},${H},${DPR},${cam.s.toFixed(4)},${cam.x.toFixed(2)},${cam.y.toFixed(2)}`;
+  paintLayer(layers.bg, camKey + backdrop.complete, () => paintBackground(hz));
+  ctx.drawImage(layers.bg.c, 0, 0, W, H);
+  const wy0 = hz.y - 2;
+  const now = performance.now() / 1000;
+  ctx.fillStyle = 'rgba(220,228,235,.10)';
+  for (let i = 0; i < 60; i += 1) {
+    const yy = wy0 + ((i * 37) % 100) / 100 * (H - wy0);
+    const depth = (yy - wy0) / (H - wy0);
+    const xx = (((i * 173) % W) + now * (6 + depth * 14)) % (W + 80) - 40;
+    ctx.fillRect(xx, yy, 14 + depth * 40, 1 + depth * 1.5);
+  }
+
+  // The tower, cached; then its reflection, broken up by ripples.
+  const working = t.rooms.filter((r) => T.ROOMS[r.type].makes && T.dayPart(t) === 'day' && T.workers(t, r).some((v) => T.inRoom(v, r))).map((r) => r.id).join(',');
+  const towerKey = camKey + JSON.stringify(t.rooms.map((r) => [r.type, r.floor, r.col, r.wall, r.floorStyle, r.furniture])) + working;
+  if (paintLayer(layers.tower, towerKey, () => { drawBase(); for (const room of t.rooms) drawRoom(room); for (const room of t.rooms) drawFrame(room); drawRoof(); })) {
+    layers.refl.key = '';
+    paintLayer(layers.refl, towerKey, paintReflection);
+  }
+  drawReflection(now);
+  ctx.drawImage(layers.tower.c, 0, 0, W, H);
+  for (const v of t.villagers) if (v !== drag?.v) drawVillager(v);
+  // Light: the whole scene takes the time of day, then the lamps glow back.
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = rgb(sky.tint); ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const room of t.rooms) glow(room, sky.lamp, now);
+  ctx.globalCompositeOperation = 'source-over';
+  // Mist on the water.
+  const mist = ctx.createLinearGradient(0, hz.y - hz.band * 0.35, 0, hz.y + 40);
+  mist.addColorStop(0, 'rgba(200,208,218,0)'); mist.addColorStop(0.6, `rgba(200,208,218,${0.18 * sky.light + 0.04})`); mist.addColorStop(1, 'rgba(200,208,218,0)');
+  ctx.fillStyle = mist; ctx.fillRect(0, hz.y - hz.band * 0.35, W, hz.band * 0.35 + 40);
+
+  if (mode === 'place') for (const gp of ghosts) drawGhost(gp);
+  for (const room of t.rooms) drawLabel(room);
+  for (const room of t.rooms) drawBubble(room);
+  if (drag?.v) drawDrag();
+}
+
+function paintBackground(hz) {
+  // Sky, then the painted backdrop sitting on the horizon.
   const g = ctx.createLinearGradient(0, 0, 0, hz.y - hz.band);
   g.addColorStop(0, '#858fa0'); g.addColorStop(1, '#939dab');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, hz.y - hz.band) + 2);
@@ -251,38 +310,6 @@ function draw() {
   const wg = ctx.createLinearGradient(0, wy0, 0, H);
   wg.addColorStop(0, '#7f8e9d'); wg.addColorStop(0.35, '#5f7282'); wg.addColorStop(1, '#2c3c48');
   ctx.fillStyle = wg; ctx.fillRect(0, wy0, W, H - wy0);
-  const now = performance.now() / 1000;
-  ctx.fillStyle = 'rgba(220,228,235,.10)';
-  for (let i = 0; i < 60; i += 1) {
-    const yy = wy0 + ((i * 37) % 100) / 100 * (H - wy0);
-    const depth = (yy - wy0) / (H - wy0);
-    const xx = (((i * 173) % W) + now * (6 + depth * 14)) % (W + 80) - 40;
-    ctx.fillRect(xx, yy, 14 + depth * 40, 1 + depth * 1.5);
-  }
-
-  // The tower.
-  drawBase();
-  for (const room of t.rooms) drawRoom(room);
-  for (const room of t.rooms) drawFrame(room);
-  drawRoof();
-  for (const v of t.villagers) if (v !== drag?.v) drawVillager(v);
-  // Its reflection, broken up by ripples.
-  reflect(now);
-  // Light: the whole scene takes the time of day, then the lamps glow back.
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = rgb(sky.tint); ctx.fillRect(0, 0, W, H);
-  ctx.globalCompositeOperation = 'lighter';
-  for (const room of t.rooms) glow(room, sky.lamp, now);
-  ctx.globalCompositeOperation = 'source-over';
-  // Mist on the water.
-  const mist = ctx.createLinearGradient(0, hz.y - hz.band * 0.35, 0, hz.y + 40);
-  mist.addColorStop(0, 'rgba(200,208,218,0)'); mist.addColorStop(0.6, `rgba(200,208,218,${0.18 * sky.light + 0.04})`); mist.addColorStop(1, 'rgba(200,208,218,0)');
-  ctx.fillStyle = mist; ctx.fillRect(0, hz.y - hz.band * 0.35, W, hz.band * 0.35 + 40);
-
-  if (mode === 'place') for (const gp of ghosts) drawGhost(gp);
-  for (const room of t.rooms) drawLabel(room);
-  for (const room of t.rooms) drawBubble(room);
-  if (drag?.v) drawDrag();
 }
 
 function extent(floor) {
@@ -403,22 +430,31 @@ function drawRoof() {
   }
 }
 
-function reflect(now) {
-  // Copy the tower's rows above the waterline into the water, flipped and
-  // rippled, at low strength.
-  const wl = sy(WATER);
-  const top = sy((T.topFloor(t) + 1.7) * FH);
-  const x0 = Math.max(0, sx(-DOCK - 6)), x1 = Math.min(W, sx(T.COLS * SW + 26));
-  if (wl >= H || x1 <= x0) return;
+function paintReflection() {
+  // The tower flipped about the waterline, squashed a little, fading with depth.
+  const wl = sy(WATER) * DPR;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.save();
-  for (let y = wl + 1; y < H; y += 2) {
-    const srcY = wl - (y - wl) * 1.15;
-    if (srcY < top || srcY < 0) break;
-    ctx.globalAlpha = 0.24 * Math.max(0, 1 - (y - wl) / (H - wl + 1));
-    const wob = Math.sin(y * 0.22 + now * 1.6) * (0.6 + (y - wl) * 0.02);
-    ctx.drawImage(canvas, x0 * DPR, srcY * DPR, (x1 - x0) * DPR, 2 * DPR, x0 + wob, y, x1 - x0, 2);
-  }
+  ctx.translate(0, wl); ctx.scale(1, -1 / 1.15); ctx.translate(0, -wl);
+  ctx.drawImage(layers.tower.c, 0, 0);
   ctx.restore();
+  ctx.globalCompositeOperation = 'destination-in';
+  const g = ctx.createLinearGradient(0, wl, 0, canvas.height);
+  g.addColorStop(0, 'rgba(0,0,0,.26)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, canvas.width, wl);
+}
+function drawReflection(now) {
+  // Draw the cached reflection in thin bands, each nudged sideways: ripples.
+  const wl = sy(WATER);
+  if (wl >= H) return;
+  const band = 5;
+  for (let y = Math.max(0, wl); y < H; y += band) {
+    const wob = Math.sin(y * 0.22 + now * 1.6) * (0.6 + (y - wl) * 0.02);
+    ctx.drawImage(layers.refl.c, 0, y * DPR, canvas.width, band * DPR, wob, y, W, band);
+  }
 }
 
 function glow(room, lamp, now) {
