@@ -317,3 +317,15 @@ console.log('buildings pull her in: passed');
   assert.ok(w.hero.x <= 300 - S.P.halfW + 0.5, 'walking into the wall stops her');
 }
 console.log('walls in flight: passed');
+// Swinging fast past the edge of the roof she left, her feet skim it: the
+// swing carries on. Slow on the rope, she can still set down.
+{
+  const g = S.createGame(level({ blocks: [{ x: 393, y: -420, w: 14, h: 1020, post: true }] }));
+  put(g, { x: 160, y: -122, state: 'ground' });
+  S.shootAt(g, 400, -420);
+  let landed = false;
+  let roped = false;
+  for (let i = 0; i < 0.6 * 120; i += 1) { S.step(g, 1 / 120); if (g.hero.rope) roped = true; if (roped && g.hero.state === 'ground') landed = true; }
+  assert.ok(!landed && g.hero.x > 230, `skimmed the roof edge and swung on (x ${Math.round(g.hero.x)})`);
+}
+console.log('roof skim: passed');

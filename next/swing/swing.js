@@ -36,6 +36,7 @@ export const P = {
   maxSpeed: 1100,      // nothing goes faster than this
   pick: 56,            // a touch this close to something solid counts as on it (forgiving: a thumb isn't precise)
   zipSpeed: 1000,
+  skimSpeed: 220,      // on the rope and moving sideways faster than this, her feet skim over roofs
   glideFall: 130,      // parasol open: she sinks no faster than this (px/s)
   glideCatch: 12,       // how quickly the parasol takes her fall down to that (per second)
   glideDrag: 0.8,     // parasol open: sideways speed lost per second (a little)
@@ -1000,7 +1001,11 @@ export function collide(g, ox, oy, nx, ny) {
     // Landing: feet cross the top from above.
     const feetOld = oy + P.halfH, feetNew = out.y + P.halfH;
     if (inX && feetOld <= t + 1 && feetNew >= t) {
-      out.y = t - P.halfH; out.landed = true; out.box = b; out.platform = b.plat || b;
+      out.y = t - P.halfH;
+      // Swinging fast on the rope, her feet skim over a roof instead of
+      // landing on it (so the swing isn't stopped by the roof she just left).
+      if (g.c.water && g.hero.rope && Math.abs(g.hero.vx) > P.skimSpeed) continue;
+      out.landed = true; out.box = b; out.platform = b.plat || b;
       continue;
     }
     // Head: crossing the underside from below.

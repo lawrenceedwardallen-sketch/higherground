@@ -5,6 +5,7 @@
 export function setupTune($, S, setPaused) {
 const TUNE_KEY = 'higherground.swing.tune5';  // older keys held numbers from earlier swings
 const TUNE = [
+  ['skimSpeed', 'Roof skim speed', 0, 800, 10, 'Swinging faster than this, her feet skim over roofs instead of landing'],
   ['glideSteer', 'Parasol steer', 0, 2500, 50, 'Parasol open: how hard ◀ ▶ push her'],
   ['glideSpeed', 'Parasol speed', 100, 700, 10, 'Parasol open: top sideways speed when steering'],
   ['glideDive', 'Parasol dive (▼)', 1, 5, 0.1, 'Holding ▼: sinks this many times faster'],
