@@ -18,8 +18,8 @@ const base = (extra) => ({
 // Stairstep layout from beats, in units of R (the rulebook in
 // docs/design.md). Every roof is higher than the last; each surge raises
 // the water to just under the roof she has left.
-//   swing: gap 1 R, pole halfway, 0.55 R above the higher roof; steps up 0.15 R
-//   climb: a short hop to a building 0.4 R higher (its wall is the climb)
+//   swing: gap 1.3 R, pole halfway, 0.55 R above the higher roof; steps up 0.15 R
+//   climb: a 0.5 R hop to a building 0.4 R higher (its wall is the climb)
 //   glide: a sling pole 0.55 R above the roof, then 1.9 R of open water;
 //          lands 0.07 R higher than the roof before the sling
 function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText } = {}) {
@@ -35,13 +35,13 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
   };
   for (const beat of beats) {
     if (beat === 'swing') {
-      const ntop = top - r(0.15), px = x + r(0.5);
+      const ntop = top - r(0.15), px = x + r(0.65);
       blocks.push(post(px, Math.min(top, ntop) - r(0.55)));
       route.push([px, ntop - r(0.3)]);
-      step(x + r(1), ntop);
+      step(x + r(1.3), ntop);
     } else if (beat === 'climb') {
-      route.push([x + r(0.3) - 20, top - r(0.2)]);
-      step(x + r(0.33), top - r(0.4));
+      route.push([x + r(0.5) - 20, top - r(0.2)]);
+      step(x + r(0.5), top - r(0.4));
     } else if (beat === 'glide') {
       const px = x + r(0.2), ptop = top - r(0.55);
       blocks.push(post(px, ptop));

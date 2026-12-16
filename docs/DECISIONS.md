@@ -4,6 +4,7 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-16 | Stairstep spacing: swing gaps 1.3 R (pole halfway), the hop before a climb 0.5 R. | Law: "I need more building space. Im smacking into them". |
 | 2026-12-16 | No more bot runs, playtest reports, videos or reviewer agents unless Law asks; unit tests still run before every push. Supersedes the morning's workflow upgrade. | Law: "stop the bots and videos. Youre wasting time." |
 | 2026-12-16 | Levels stairstep: every roof higher than the last (swing +0.15 R, climb +0.4 R, glide lands +0.07 R above the roof before the sling); each surge takes the water to just under the roof she has left. First rise rebuilt from beats with `stairs()`: roofs climb from -120 to -794 over seven beats; the bot finishes in about 31 s. | Law: "If the waters rising, then we need the level to stairstep". |
 | 2026-12-16 | Buildings aren't swing surfaces: hooked, they pull her in (zip at 1000 px/s). Hooking a building's top pulls her onto the roof (from below she slides up its wall and over); hooking its side pulls her in and she grabs the wall. Poles, beams and other thin things are still swung from. "Building" = any platform or a block at least 40 wide and 60 tall. Data levels only; the painted course keeps its roof swings. | Law: "Buildings arent swing surfaces... If i hook onto one, it should pull me in and i grab on. Same way as when im flying overhead." |
