@@ -317,15 +317,20 @@ console.log('buildings pull her in: passed');
   assert.ok(w.hero.x <= 300 - S.P.halfW + 0.5, 'walking into the wall stops her');
 }
 console.log('walls in flight: passed');
-// Swinging fast past the edge of the roof she left, her feet skim it: the
-// swing carries on. Slow on the rope, she can still set down.
+// On the rope she swings straight through buildings; let go inside one
+// near its top and she's set on its roof.
 {
-  const g = S.createGame(level({ blocks: [{ x: 393, y: -420, w: 14, h: 1020, post: true }] }));
+  const lv = () => level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 260, w: 120, top: -140, kind: 'brick' }], blocks: [{ x: 393, y: -460, w: 14, h: 1060, post: true }] });
+  const g = S.createGame(lv());
   put(g, { x: 160, y: -122, state: 'ground' });
-  S.shootAt(g, 400, -420);
-  let landed = false;
-  let roped = false;
-  for (let i = 0; i < 0.6 * 120; i += 1) { S.step(g, 1 / 120); if (g.hero.rope) roped = true; if (roped && g.hero.state === 'ground') landed = true; }
-  assert.ok(!landed && g.hero.x > 230, `skimmed the roof edge and swung on (x ${Math.round(g.hero.x)})`);
+  S.shootAt(g, 400, -460);
+  let roped = false, stopped = false;
+  for (let i = 0; i < 0.5 * 120; i += 1) { S.step(g, 1 / 120); if (g.hero.rope) roped = true; if (roped && g.hero.state === 'ground') stopped = true; }
+  assert.ok(roped && !stopped, 'swung through the building without stopping');
+  const p = S.createGame(lv());
+  put(p, { x: 300, y: -125, state: 'swing', vx: 0, vy: 0 });
+  p.hero.rope = { x: 400, y: -460, len: 340, target: 340, ledge: null, t: 0 };
+  S.hookUp(p); run(p, 0.25);
+  assert.ok(p.events.includes('popup') && p.hero.state === 'ground' && Math.abs(p.hero.y - (-140 - S.P.halfH)) < 1, `let go inside near the top: on its roof (${p.hero.state}, y ${Math.round(p.hero.y)})`);
 }
-console.log('roof skim: passed');
+console.log('rope through buildings: passed');

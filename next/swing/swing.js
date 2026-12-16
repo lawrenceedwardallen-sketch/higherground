@@ -36,7 +36,6 @@ export const P = {
   maxSpeed: 1100,      // nothing goes faster than this
   pick: 56,            // a touch this close to something solid counts as on it (forgiving: a thumb isn't precise)
   zipSpeed: 1000,
-  skimSpeed: 220,      // on the rope and moving sideways faster than this, her feet skim over roofs
   glideFall: 130,      // parasol open: she sinks no faster than this (px/s)
   glideCatch: 12,       // how quickly the parasol takes her fall down to that (per second)
   glideDrag: 0.8,     // parasol open: sideways speed lost per second (a little)
@@ -441,6 +440,7 @@ export function jump(g) {
   if (h.rope) {
     // Spring off: let go and kick upward.
     h.rope = null; h.held = false;
+    if (g.c.water) popOut(g);
     h.vy = Math.min(h.vy, 0) - P.jumpOff; h.state = 'air'; h.kickT = 0.15;
     g.events.push('springoff');
     return;
@@ -557,6 +557,7 @@ function attach(g) {
 function letGo(g) {
   const h = g.hero;
   h.rope = null;
+  if (g.c.water) popOut(g);
   h.vx *= P.releaseBoost; h.vy = h.vy * P.releaseBoost - P.releaseLift;
   const fwd = Math.abs(h.vx) > 20 ? Math.sign(h.vx) : (g.dir || h.face || 1);
   h.vx += fwd * P.releaseForward;
@@ -565,6 +566,24 @@ function letGo(g) {
   if (h.state === 'swing') h.state = 'air';
   h.kickT = 0.15;
   g.events.push('release');
+}
+
+// Let go (or sprung off the rope) while inside a building: near its top,
+// she's set on its roof; deeper in, she drops through to the water.
+function popOut(g) {
+  const h = g.hero;
+  for (const b of g.boxes) {
+    if (!b.plat || b.broken) continue;
+    const feet = h.y + P.halfH;
+    if (h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1 && feet > b.y0 + 1 && h.y - P.halfH < b.y1) {
+      if (feet - b.y0 <= P.halfH * 2.2) {
+        h.x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
+        h.y = b.y0 - P.halfH; h.vy = Math.min(h.vy, 0); h.state = 'air';
+        g.events.push('popup');
+      }
+      return;
+    }
+  }
 }
 
 // ---------- step ----------
@@ -994,17 +1013,18 @@ export function respawn(g) {
 export function collide(g, ox, oy, nx, ny) {
   const out = { x: nx, y: ny, landed: false, hitX: false, ceiling: false, platform: null, box: null };
   const airborne = ['air', 'swing'].includes(g.hero.state) && !g.hero.zip;
+  // In a data level, swinging on the rope she goes straight through
+  // buildings (platforms): only off the rope do their roofs catch her.
+  const roped = !!(g.c.water && g.hero.rope);
   for (const b of g.boxes) {
     if (b.broken || b.ghost) continue;
+    if (roped && b.plat) continue;
     const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
     const inX = nx + P.halfW > l && nx - P.halfW < r;
     // Landing: feet cross the top from above.
     const feetOld = oy + P.halfH, feetNew = out.y + P.halfH;
     if (inX && feetOld <= t + 1 && feetNew >= t) {
       out.y = t - P.halfH;
-      // Swinging fast on the rope, her feet skim over a roof instead of
-      // landing on it (so the swing isn't stopped by the roof she just left).
-      if (g.c.water && g.hero.rope && Math.abs(g.hero.vx) > P.skimSpeed) continue;
       out.landed = true; out.box = b; out.platform = b.plat || b;
       continue;
     }
