@@ -250,3 +250,19 @@ console.log('zip and aim: passed');
   assert.ok(['swing', 'air'].includes(g.hero.state) && g.hero.rope && Math.hypot(g.hero.vx, g.hero.vy) > 250, `still on the rope and moving, not stopped (${g.hero.state}, speed ${Math.round(Math.hypot(g.hero.vx, g.hero.vy))})`);
 }
 console.log('pole tops below her: passed');
+// The parasol: hold jump in the air and she sinks gently; letting go,
+// hooking or landing folds it.
+{
+  const g = S.createGame(level());
+  put(g, { x: 600, y: -600, state: 'air', vx: 300, vy: 400 });
+  S.jump(g); run(g, 1);
+  assert.ok(g.hero.parasol, 'open');
+  assert.ok(Math.abs(g.hero.vy - S.P.glideFall) < 15, `sinking gently (vy ${Math.round(g.hero.vy)})`);
+  S.jumpUp(g); run(g, 0.4);
+  assert.ok(g.hero.vy > S.P.glideFall + 200, 'closed: falling again');
+  S.jump(g); assert.ok(g.hero.parasol);
+  S.shootAt(g, 40, -120); assert.ok(!g.hero.parasol, 'hooking folds it');
+  const q = S.createGame(level());
+  S.jump(q); assert.ok(!q.hero.parasol && q.events.includes('hop'), 'on a roof, jump is still a hop');
+}
+console.log('parasol: passed');

@@ -36,6 +36,9 @@ export const P = {
   maxSpeed: 1100,      // nothing goes faster than this
   pick: 56,            // a touch this close to something solid counts as on it (forgiving: a thumb isn't precise)
   zipSpeed: 1000,
+  glideFall: 130,      // parasol open: she sinks no faster than this (px/s)
+  glideCatch: 7,       // how quickly the parasol takes her fall down to that (per second)
+  glideDrag: 0.25,     // parasol open: sideways speed lost per second (a little)
   tautAbove: 0,
   catchKeep: 0.7,      // when the rope catches, how much of the speed along it is turned into swing (1 = none lost)
   ropeGive: 0.65,      // how much the rope gives as it catches (0 = rigid, snaps; higher = softer)        // above the anchor the rope holds its length (1) or goes slack (0)      // hooking something below her zips her down to it this fast
@@ -383,6 +386,7 @@ export function shootAt(g, wx, wy) {
   if (g.rescued || h.state === 'caught' || h.state === 'mantle') return false;
   h.held = true;
   h.rope = null;
+  h.parasol = false;   // hooking folds the parasol away
   const ox = h.x, oy = h.y - P.handUp;
   if (wx !== ox) h.face = Math.sign(wx - ox);
   const hit = pickAt(g, wx, wy);
@@ -423,6 +427,12 @@ export function hookUp(g) {
 export function jump(g) {
   const h = g.hero;
   if (h.state === 'mantle') return;
+  if (h.state === 'air' && !h.rope && !h.zip) {
+    // In the air: open the parasol (held: see jumpUp).
+    h.parasol = true;
+    g.events.push('parasol');
+    return;
+  }
   if (h.rope) {
     // Spring off: let go and kick upward.
     h.rope = null; h.held = false;
@@ -453,6 +463,8 @@ export function jump(g) {
   h.vy = -P.hopUp; h.state = 'air';
   g.events.push('hop');
 }
+// Letting go of jump closes the parasol.
+export function jumpUp(g) { g.hero.parasol = false; }
 // The old one-thumb scheme, kept for tests and the keyboard: press = hook
 // toward dir, release = let go.
 export function press(g, dir) { setDir(g, dir); hookDown(g); }
@@ -549,6 +561,7 @@ export function step(g, dt) {
   // A fresh left/right press counts for this step only.
   g.tap = g.tapX || 0; g.tapX = 0;
   const h = g.hero;
+  if (h.parasol && (h.state !== 'air' || h.rope)) h.parasol = false;   // landed, climbing, swimming or hooked: it folds
   stepDrones(g, dt);
   if (g.rescued) return;
   stepWater(g, dt);
@@ -595,8 +608,10 @@ export function step(g, dt) {
   // just takes longer. On the rope and on her feet, time is normal.
   const fdt = !onRope && h.state === 'air' ? dt * P.airSlow : dt;
   h.flightDt = fdt;
+  const gliding = !onRope && h.state === 'air' && h.parasol && h.vy >= 0;
   if (h.state !== 'ground' || onRope) {
-    h.vy += P.gravity * fdt;
+    if (gliding) h.vy += (P.glideFall - h.vy) * Math.min(1, P.glideCatch * fdt);   // the parasol holds her fall to a gentle sink
+    else h.vy += P.gravity * fdt;
     const drag = Math.max(0, 1 - P.airDrag * dt);
     h.vx *= drag; h.vy *= drag;
     if (onRope && h.state === 'swing' && P.swingAssist) {
@@ -620,6 +635,7 @@ export function step(g, dt) {
       if (h.vx * dir < P.walk) h.vx += dir * P.airControl * dt;
     }
     if (!onRope && h.state === 'air' && Math.abs(h.vx) > P.walk) h.vx *= Math.max(0, 1 - P.airBrake * fdt);
+    if (!onRope && h.state === 'air' && h.parasol) h.vx *= Math.max(0, 1 - P.glideDrag * fdt);   // a little drag sideways
   } else {
     if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * P.walk - h.vx));
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);

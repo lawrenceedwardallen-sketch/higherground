@@ -906,7 +906,7 @@ const liftHook = (e) => { if (e.pointerId !== hookPointer) return; hookPointer =
 canvas.addEventListener('pointerup', liftHook);
 canvas.addEventListener('pointercancel', liftHook);
 const shots = [];
-holdButton($('jump'), () => S.jump(g), () => {});
+holdButton($('jump'), () => S.jump(g), () => S.jumpUp(g));
 
 const keys = { left: false, right: false, up: false, down: false };
 window.addEventListener('keydown', (e) => {
@@ -928,6 +928,7 @@ window.addEventListener('keyup', (e) => {
   else if (k === 'ArrowUp' || k === 'w') keys.up = false;
   else if (k === 'ArrowDown' || k === 's') keys.down = false;
   else if (k === 'z' || k === 'Shift') S.hookUp(g);
+  else if (k === ' ' || k === 'x') S.jumpUp(g);
   keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad();
 });
 

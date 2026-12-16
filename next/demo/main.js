@@ -203,6 +203,34 @@ function drawRope() {
   ctx.strokeStyle = miss ? 'rgba(196,165,118,.6)' : '#c4a576'; ctx.lineWidth = Math.max(1.4, 2 * s);
   ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(sx(ex), sy(ey)); ctx.stroke();
 }
+// The parasol: a dusty red canopy over her hand, opening quickly, tilting
+// with her speed.
+let parasolK = 0;
+function drawParasol(dt) {
+  const h = g.hero;
+  parasolK = Math.max(0, Math.min(1, parasolK + (h.parasol ? 1 : -1) * dt / 0.14));
+  if (parasolK <= 0) return;
+  const k = parasolK, e = k * k * (3 - 2 * k);
+  const hx = h.x + (anim.face || 1) * 3, hy = h.y - S.P.handUp - 6;
+  const tilt = Math.max(-0.5, Math.min(0.5, h.vx / 900)) ;
+  ctx.save();
+  ctx.translate(sx(hx), sy(hy)); ctx.rotate(tilt); ctx.scale(s, s);
+  ctx.globalAlpha = Math.min(1, k * 1.5);
+  ctx.strokeStyle = '#3b2a22'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, -30); ctx.stroke();            // shaft and handle
+  ctx.beginPath(); ctx.arc(-3, 10, 3, 0, Math.PI); ctx.stroke();
+  const w = 30 * e, top = -30 - 14 * e;
+  ctx.fillStyle = '#a8473a';
+  ctx.beginPath(); ctx.moveTo(-w, -30);
+  ctx.quadraticCurveTo(-w * 0.9, top, 0, top); ctx.quadraticCurveTo(w * 0.9, top, w, -30);
+  for (let i = 3; i >= -3; i -= 1) ctx.quadraticCurveTo(i * w / 3 + w / 6, -27, i * w / 3, -30);   // scalloped edge
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,20,14,.55)'; ctx.lineWidth = 1;
+  for (const f of [-0.55, 0, 0.55]) { ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(f * w, -29); ctx.stroke(); }   // ribs
+  ctx.fillStyle = 'rgba(255,230,200,.18)';
+  ctx.beginPath(); ctx.moveTo(-w * 0.7, -32); ctx.quadraticCurveTo(-w * 0.5, top + 3, 0, top + 1); ctx.lineTo(0, -31); ctx.closePath(); ctx.fill();   // light on one side
+  ctx.restore();
+}
 function drawDrones(now) {
   for (const d of g.drones) {
     if (d.down > 0) continue;
@@ -272,6 +300,7 @@ function draw(now, dt) {
   drawRope();
   drawHero(dt);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawParasol(dt);
   for (const b of g.boxes) if (b.plat && b.plat.float) drawBox(b);
   drawWater(now);
   drawLabels();
@@ -338,7 +367,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 const liftHook = (e) => { if (e.pointerId !== hookPointer) return; hookPointer = null; S.hookUp(g); };
 canvas.addEventListener('pointerup', liftHook); canvas.addEventListener('pointercancel', liftHook);
-holdButton($('jump'), () => S.jump(g), () => {});
+holdButton($('jump'), () => S.jump(g), () => S.jumpUp(g));
 const keys = { left: false, right: false, up: false, down: false };
 const keyMap = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
 window.addEventListener('keydown', (e) => {
@@ -354,6 +383,7 @@ window.addEventListener('keyup', (e) => {
   const k = e.key;
   if (keyMap[k]) keys[keyMap[k]] = false;
   else if (k === 'z' || k === 'Shift') S.hookUp(g);
+  else if (k === ' ' || k === 'x') S.jumpUp(g);
   keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad();
 });
 $('full').onclick = async () => { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch (e) { /* not supported */ } };
@@ -376,7 +406,7 @@ function roomBar() {
 function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '&debug' : ''}`); restart(); roomBar(); $('hint').style.opacity = '1'; hideHint(); }
 $('restart').onclick = () => restart();
 $('again').onclick = () => { if (!room || !ROOM_ORDER.includes(room) || ROOM_ORDER.length < 2) return restart(); const i = ROOM_ORDER.indexOf(room); go(ROOM_ORDER[(i + 1) % ROOM_ORDER.length]); };
-function restart() { g = S.createGame(makeLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
+function restart() { parasolK = 0; g = S.createGame(makeLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
 setInterval(() => { $('padU').classList.toggle('hintOn', S.canGrab(g) && g.hero.state !== 'climb'); }, 150);
 
 // ---------- loop ----------
