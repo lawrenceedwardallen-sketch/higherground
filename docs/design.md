@@ -64,6 +64,24 @@ From a brainstorm with Law. Law's calls so far: the rising water is a timer; it 
 - **Between missions** the waterline is higher and the same district plays as a new level.
 - **Camera in climbs:** a phone in landscape shows about 412 px of height. On crossings the camera follows as now; in climb zones it zooms out to fit the shaft and moves up only when she lands, grabs or perches (Super Mario World's platform snapping; Itay Keren, "Scroll Back"). The waterline stays on screen as the visible timer.
 
+## Level rulebook (from Law's swing test, 2026-12-16)
+
+Levels are laid out in units of **R, the level's design reach**: the hook reach that level is built for (act 1: 550). R is fixed per level; when an upgrade raises her reach, older levels get easier and newer ones are built for the new R. Never scale a level with her live reach.
+
+The base pattern (Law: "perfect"; buildings "good restart points"):
+
+| | Ratio | At R 550 |
+| --- | --- | --- |
+| Pole to pole | 1.4 R | 760 |
+| Gap between buildings | 1 R | 540 |
+| Pole position | halfway across the gap (0.5 R from each roof) | 270 |
+| Pole top above the roof | 0.55 R (about 5 of her heights) | 300 |
+| Building width | 0.4 R | 220 |
+| Roof above the water | 0.2 R | 120 |
+| Rhythm | one building per swing: every swing ends on a restart point | |
+
+Flight after letting go depends on gravity and air speed, not reach, so a new R must be checked in play (bot and Law) before levels use it.
+
 ## Decided
 
 Grapple platformer, side view, phone first · no building in the world, no falling-sand sim · no combat, drones are in · no people except rescued survivors · one protagonist · tower home base with snap rooms and decor · the old sand game is archived (main at commit `709a00e`).
