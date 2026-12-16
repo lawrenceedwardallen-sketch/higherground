@@ -31,25 +31,15 @@ function swing() {
   return base({ name: 'Swing test', hint: 'In the air, hold ⤒ for the parasol: ◀ ▶ steer, ▼ dive, ▲ float.', length: x + 200, start: { x: 60, y: -120 }, platforms, blocks, route, survivor: { x: x - 60, y: -120 } });
 }
 
-// The parasol room: a tall pole to sling up off, then gaps too wide to
-// swing, so she glides them. Every roof has a tall pole at its far edge to
-// sling up again, and is a restart point. The gaps grow, the roofs drop a
-// little, and one landing is narrow.
+// Parasol test: a start roof, one tall pole to sling up off, and open air
+// with three roofs to land on at different distances. Nothing to finish:
+// just the parasol.
 function parasol() {
-  const platforms = [roof(-240, 440, -120)], blocks = [post(330, -470)], labels = [], route = [[60, -142], [330, -420]];
-  let x = 200;
-  const lanes = [[700, 240, -110], [850, 240, -100], [1000, 120, -90], [1150, 260, -80]];
-  for (const [gap, w, top] of lanes) {
-    labels.push({ x: x + gap / 2, y: 34, text: `glide ${gap}` });
-    route.push([x + gap / 2, top - 220]);
-    x += gap;
-    platforms.push(roof(x, w, top));
-    route.push([x + w / 2, top - H]);
-    if (w > 150) { blocks.push(post(x + w + 120, top - 360)); route.push([x + w + 120, top - 300]); }
-    else { blocks.push(post(x + w + 120, top - 360)); route.push([x + w + 120, top - 300]); labels.push({ x: x + w / 2, y: top + 60, text: 'narrow' }); }
-    x += w;
-  }
-  return base({ name: 'Parasol', hint: 'Sling off the pole, then hold ⤒ in the air: ◀ ▶ steer, ▼ dive, ▲ float.', length: x + 400, start: { x: 60, y: -120 }, platforms, blocks, labels, route, survivor: { x: x - 80, y: -80 } });
+  const platforms = [roof(-240, 440, -120), roof(820, 160, -120), roof(1250, 160, -160), roof(1750, 160, -100)];
+  const blocks = [post(330, -470)];
+  const labels = [{ x: 900, y: 34, text: 'near' }, { x: 1330, y: 34, text: 'middle' }, { x: 1830, y: 34, text: 'far' }];
+  return base({ name: 'Parasol test', hint: 'Sling off the pole, then hold ⤒ in the air: ◀ ▶ steer, ▼ dive, ▲ float.', length: 2100, start: { x: 60, y: -120 }, platforms, blocks, labels,
+    route: [[60, -142], [330, -420], [900, -142]], survivor: { x: 99999, y: 0 } });
 }
 
 // 1. How far apart can two roofs be with one pole between them?
