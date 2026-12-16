@@ -101,7 +101,7 @@ export function demoLevel() {
         { when: { x: 250 }, to: -95, rate: 7 },        // 1: leaving the start roof; drowns the low route
         { when: { x: 1715 }, to: -195, rate: 9 },      // 2: leaving the chill roof; floats the boat to the crane
         { when: { x: 2565 }, to: -740, rate: 18 },     // 3: into the shaft; follows her up
-        { when: { x: 3030 }, to: -1240, rate: 12, rushTo: -770, rush: 150 },   // 4: into the stairwell: races to the door, then floods it floor by floor
+        { when: { x: 3030 }, to: -1240, rate: 16, rushTo: -790, rush: 110 },   // 4: into the stairwell: races to the door, then floods it floor by floor
       ],
     },
     // Where the camera fits a whole space instead of following closely.

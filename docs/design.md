@@ -52,7 +52,7 @@ Home, built on the concrete roof of the last generation's bunker: snap rooms in 
 
 Rising water reuses maps at new waterlines. Story through places, radio messages, notes, photos. Art: painted, muted blue-grey and olive with warm amber lamplight, from Law's concept art (`next/tower/art/`); water drawn live.
 
-## Proposal: rising water and vertical levels (2026-12-16, not decided; Law to mark up)
+## Proposal: rising water and vertical levels (2026-12-16; built into the demo blockout, `next/demo/`, for Law to play and mark up)
 
 From a brainstorm with Law. Law's calls so far: the rising water is a timer; it is both a tool and an obstacle; risen water can block the path; there must still be places to chill; interior levels are in.
 

@@ -209,7 +209,7 @@ export function raycast(g, ox, oy, dx, dy, len) {
 export function createGame(c = course()) {
   const blocks = blocksOf(c);
   const g = {
-    c, anchors: anchorsOf(c), solids: solidsOf(c).concat(blocks), boxes: boxesOf(c, blocks), mask: null,
+    c, anchors: anchorsOf(c).concat(blocks.filter((b) => b.surf !== 'nohook').flatMap((b) => [{ x: b.x0, y: b.y0 }, { x: (b.x0 + b.x1) / 2, y: b.y0 }, { x: b.x1, y: b.y0 }])), solids: solidsOf(c).concat(blocks), boxes: boxesOf(c, blocks), mask: null,
     t: 0,
     waterY: c.water?.y ?? 0,
     surge: { k: 0, active: null },
@@ -230,7 +230,12 @@ export function createGame(c = course()) {
 
 // ---------- the water ----------
 function snapWater(g) { return { y: g.waterY, k: g.surge.k, active: g.surge.active && { ...g.surge.active } }; }
-function setCheckpoint(g, x = g.hero.x, y = g.hero.y) { g.hero.checkpoint = { x, y, water: snapWater(g) }; }
+function setCheckpoint(g, x = g.hero.x, y = g.hero.y) {
+  // In a data level, never save where a drone's light can reach (she'd be
+  // caught again and again on coming back).
+  if (g.c.water && g.c.drones.some((d) => Math.hypot(x - Math.max(d.x0, Math.min(d.x1, x)), y - d.y) < DRONE.coneLen + 20)) return;
+  g.hero.checkpoint = { x, y, water: snapWater(g) };
+}
 function reached(h, w) {
   if (w.x !== undefined && w.x0 === undefined) return h.x >= w.x;
   if (w.y !== undefined && w.y0 === undefined) return h.y <= w.y;
@@ -240,9 +245,12 @@ function stepWater(g, dt) {
   const W = g.c.water, h = g.hero, st = g.surge;
   if (!W) return;
   // Level checkpoints: walking in saves the spot and the water as it is.
-  for (const cp of g.c.checkpoints || []) {
-    if (h.state !== 'caught' && reached(h, cp) && (h.checkpoint.cp !== cp)) { setCheckpoint(g, cp.x, cp.y); h.checkpoint.cp = cp; }
-  }
+  (g.c.checkpoints || []).forEach((cp, i) => {
+    // Each one saves once: coming back later with the water higher mustn't
+    // save her into a flooded spot.
+    g.cpDone = g.cpDone || [];
+    if (h.state !== 'caught' && !g.cpDone[i] && reached(h, cp)) { g.cpDone[i] = true; setCheckpoint(g, cp.x, cp.y); }
+  });
   while (st.k < W.surges.length && h.state !== 'caught' && reached(h, W.surges[st.k].when)) {
     const sg = W.surges[st.k];
     st.active = { to: sg.to, rate: sg.rate, rushTo: sg.rushTo ?? null, rush: sg.rush ?? 0 }; st.k += 1;
@@ -259,7 +267,9 @@ function stepWater(g, dt) {
 function floatAll(g) {
   for (const b of g.boxes) {
     if (!b.plat || !b.plat.float) continue;
-    const p = b.plat, top = g.waterY - (p.free ?? 10);
+    const p = b.plat, top = g.waterY - (p.free ?? 10), h = g.hero;
+    // Whoever stands on it rides with it.
+    if (h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1) h.y += top - b.y0;
     p.top = top; b.y0 = top; b.y1 = top + (p.depth ?? 24);
   }
   for (const q of g.solids) if (q.plat && q.plat.float) { q.y0 = q.plat.top; q.y1 = q.plat.top + (q.plat.depth ?? 24); }
@@ -347,10 +357,13 @@ export function pickAt(g, wx, wy) {
   }
   for (const r of g.solids) {
     if (r.broken) continue;
-    const cx = Math.max(r.x0, Math.min(r.x1, wx)), cy = Math.max(r.y0, Math.min(Math.min(r.y1, g.waterY - 2), wy));
+    const cx = Math.max(r.x0, Math.min(r.x1, wx)), cy = Math.max(r.y0, Math.min(r.y1, wy));
     const dist = Math.hypot(wx - cx, wy - cy);
-    if (cy > g.waterY - 2 || r.y0 > g.waterY - 2) continue;  // nothing under the water
-    if (dist <= P.pick && (!best || dist < best.dist - 0.5)) best = { x: cx, y: cy, dist, ledge: r.ledge && Math.abs(cy - r.y0) < P.pick ? r : null, solid: r, nohook: r.surf === 'nohook' };
+    if (cy > g.waterY - 2) continue;  // nothing under the water
+    // A ledge is its top edge: on something thin, only a touch at the top
+    // counts (not its underside).
+    const ledge = r.ledge && cy - r.y0 < Math.min(P.pick, (r.y1 - r.y0) / 2) ? r : null;
+    if (dist <= P.pick && (!best || dist < best.dist - 0.5)) best = { x: cx, y: cy, dist, ledge, solid: r, nohook: r.surf === 'nohook' };
   }
   return best;
 }
@@ -362,15 +375,6 @@ export function shootAt(g, wx, wy) {
   const ox = h.x, oy = h.y - P.handUp;
   if (wx !== ox) h.face = Math.sign(wx - ox);
   const hit = pickAt(g, wx, wy);
-  if (hit && hit.nohook) {
-    // A slick surface: the hook flies there and clinks off.
-    const L = Math.min(P.maxRope, Math.hypot(hit.x - ox, hit.y - oy));
-    const a = Math.atan2(hit.y - oy, hit.x - ox);
-    h.hook = { miss: true, clink: true, x: ox + Math.cos(a) * L, y: oy + Math.sin(a) * L, t: 0, dur: L / P.hookSpeed };
-    g.events.push('clink');
-    return false;
-  }
-  if (hit && !hit.drone) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
   if (hit && !hit.drone && lineBlocked(g, ox, oy, hit.x, hit.y)) {
     // Indoors: a floor or wall is in the way. The hook thuds into it.
     const a = Math.atan2(hit.y - oy, hit.x - ox), L = Math.min(P.maxRope, Math.hypot(hit.x - ox, hit.y - oy));
@@ -378,6 +382,16 @@ export function shootAt(g, wx, wy) {
     g.events.push('blocked');
     return false;
   }
+  if (hit && hit.nohook) {
+    // A slick surface: the hook flies there and clinks off.
+    const L = Math.min(P.maxRope, Math.hypot(hit.x - ox, hit.y - oy));
+    const a = Math.atan2(hit.y - oy, hit.x - ox);
+    h.hook = { miss: true, clink: true, x: ox + Math.cos(a) * L, y: oy + Math.sin(a) * L, t: 0, dur: L / P.hookSpeed };
+    g.clinkAt = { x: h.hook.x, y: h.hook.y };
+    g.events.push('clink');
+    return false;
+  }
+  if (hit && !hit.drone) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
   const d = hit ? Math.hypot(hit.x - ox, hit.y - oy) : Infinity;
   if (!hit || d > P.maxRope) {
     const a = Math.atan2(wy - oy, wx - ox), L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
@@ -695,7 +709,7 @@ function stepSwim(g, dt) {
   // she's under water and holding her breath.
   let rest = W + P.halfH * 0.55, ceil = -Infinity;
   for (const b of g.boxes) {
-    if (b.broken || h.x + P.halfW <= b.x0 || h.x - P.halfW >= b.x1) continue;
+    if (b.broken || (b.plat && b.plat.float) || h.x + P.halfW <= b.x0 || h.x - P.halfW >= b.x1) continue;
     if (b.y1 <= h.y + 2 && b.y1 > ceil) ceil = b.y1;
   }
   const minY = ceil + P.halfH + 1;

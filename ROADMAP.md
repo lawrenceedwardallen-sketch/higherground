@@ -20,6 +20,18 @@ Done when:
 - 60 fps on an emulated mid-range phone at 4x CPU throttle
 - Law says the swing feels right in the first 30 seconds
 
+## P1.5: Demo level blockout (built d1, waiting on Law's play)
+
+`next/demo/`. The level is data (`next/demo/level.js`), drawn as grey shapes; art comes after it's fun.
+
+Done when:
+- A full level from a roof near the water to a water tower 1300 px up, with rising water in surges (each starts when she moves on, so resting is free)
+- Water as a tool (a boat floats up to a hook) and an obstacle (the low route drowns; a flooding stairwell is the one place she can run out of air)
+- Slick (no hook, no climb), rotten (snaps) and opaque (indoor: the hook can't pass) surfaces, readable by colour
+- A climb shaft and a stairwell with a camera that fits the space and moves only when she's supported
+- The route bot finishes it; playtest report and video with every build
+- Law plays it and says what to change
+
 ## P2: One drone (first version included in P1)
 
 An evacuation drone with a sweeping searchlight; lock-on sends her to the last checkpoint; she can hide, or hook it into the water.

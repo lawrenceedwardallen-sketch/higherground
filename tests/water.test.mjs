@@ -181,3 +181,30 @@ console.log('opaque and rush: passed');
   assert.equal(S.inBeam(g, d, 160, -150), false, 'not behind the wall');
 }
 console.log('drones and walls: passed');
+// Review fixes: a thin floor's underside isn't a ledge (no hauling up
+// through it); a level checkpoint saves once; she rides a float even when
+// it rises fast; a touch at the waterline next to a roof is still a miss.
+{
+  const g = S.createGame(level({ blocks: [{ x: 0, y: -260, w: 300, h: 16 }] }));
+  assert.ok(S.shootAt(g, 60, -240), 'hooks the underside');
+  run(g, 0.1);
+  assert.equal(g.hero.rope && g.hero.rope.ledge, null, 'but not as a ledge');
+}
+{
+  const g = S.createGame(level({ checkpoints: [{ x0: 0, y0: -400, x1: 200, y1: 0, x: 100, y: -122 }], water: { y: -20, surges: [{ when: { x: 0 }, to: -40, rate: 1000 }] } }));
+  run(g, 0.2);
+  put(g, { x: 400 }); run(g, 0.1); put(g, { x: 100 }); g.waterY = -60; run(g, 0.1);
+  assert.equal(g.hero.checkpoint.water.y, -20, 'saved once, with the water as it was then');
+}
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 100, top: -100, kind: 'block' }, { x: 300, w: 120, top: -10, kind: 'boat', float: true, free: 10 }],
+    water: { y: 0, surges: [{ when: { x: 300 }, to: -150, rate: 400 }] } }));
+  put(g, { x: 360, y: -10 - S.P.halfH, state: 'ground' });
+  run(g, 1);
+  assert.equal(g.hero.state, 'ground', 'rode a fast-rising boat');
+}
+{
+  const g = S.createGame();
+  assert.equal(S.pickAt(g, 595, 5), null, 'painted course: a touch in the water beside a roof misses');
+}
+console.log('review fixes: passed');

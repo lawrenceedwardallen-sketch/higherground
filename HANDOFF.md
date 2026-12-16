@@ -26,15 +26,25 @@ Law is generating art with ChatGPT from his doc "Higher Ground art prompts". The
 
 `scripts/record.mjs` films the bot playing the swing prototype (mp4 at 915×412); `scripts/playtest.mjs` prints the playtest report; `tests/bot.mjs` holds the bot, `replay` and `releaseWindows`. The swing page's `?rec` mode has no clock: `window.__rec.load(plan)` then `__rec.frame()` per video frame. Rules for using them are in AGENTS.md under Workflow. Frame rate: this cloud machine measured s21 and s22 alike at 15–24 fps under 4x throttle (DPR 2.6, software rendering); earlier sessions' 37–56 fps were on a faster machine, so compare builds side by side on the same machine.
 
+## Demo level blockout (d1)
+
+`next/demo/`: `level.js` (the level as data, with comments on each section), `main.js` (blockout renderer, camera zones with platform snapping, controls, `?rec`), `index.html`. Physics is `next/swing/swing.js`, generalized: `g.waterY` and surges (`stepWater`), `blocks` (free boxes with ceilings), floating platforms, `surf: 'nohook' | 'rotten'`, `opaque` blocks (`lineBlocked`: hook and drone light), air under flooded ceilings (`h.air`, `P.breath`), checkpoints that snapshot the water. The painted course behaves as before (its bot run is identical). Tests: `tests/water.test.mjs`. Bot: `tests/routebot.mjs` follows `level.route` (beam search with shots, rope climbing, walking, waiting for the water, swimming, climbing). `node scripts/playtest.mjs demo` and `node scripts/record.mjs out.mp4 --level demo`.
+
+Sections: start roof → crossing (low route drowns in surge 1; high route on poles and a slick billboard with hookable legs; a rotten sign arm) → chill roof → pool (leave the roof, surge 2 floats the boat until the crane hook is in reach; the glass podium can't be climbed or hooked) → shaft (glass left, brick right, balconies; surge 3 follows; drone at the top, water tank on the right roof is cover) → stairwell (door checkpoint; surge 4 rushes to the door then floods it floor by floor; hook the edge of each floor's gap and climb the rope) → mast → water tower.
+
+The bot finishes in about 31 s of game time (perfect play); expect a person to take a few minutes.
+
+Reviewed by a fresh agent before pushing; fixed from it: a touch at the waterline beside a painted roof hooked it (regression, fixed; old vs new physics fuzzed on the painted course, 0 of 600 runs differ); the underside of a thin floor counted as a ledge, so she could be hauled up through stairwell floors (now only a top edge is a ledge); level checkpoints now save once; no checkpoints inside a drone's reach in data levels; she rides a fast-rising float; floats aren't ceilings; slick-through-a-wall gives the blocked thud; keyboard hook works on blocks.
+
+Known: the bot plays without drones (it would need to learn hiding), so 'finished' says nothing about the shaft drone; the stairwell flood never reaches a perfect bot (it's there for a person who fumbles); the swing prototype's build is s23 (physics changed underneath it, same behaviour).
+
 ## Next
 
-The demo level, agreed with Law on 2026-12-16 (he wants the level design done by the agent): a blockout first (grey shapes, the level as data, not baked art), climbing from near the water to high above it. Beats: start roof (rise begins when she leaves it) → crossing with a low and a high route, the first surge drowns the low one → a high chill rooftop the water can't reach → a crate or boat floated up by a surge to reach a window → a climb shaft between tall buildings (camera zooms out, moves up only when she lands or grabs; drone from above, water tank as cover) → a flooding stairwell interior (the one real threat; checkpoint at the door) → out to the water tower and the survivor. Surfaces: hookable (grey), no-hook (dark blue-black; the hook clinks off, the aim ring shows ✕), rotten (brown; holds one swing, then snaps). Proposal for the water rules is in `docs/design.md`. Keep the painted course at `/next/swing/` playable.
-
-Before that, still open: 
-
-Law plays the swing on his phone (landscape) and says whether it feels right. Then tune, then P3 (mission to tower).
+Law plays the demo on his phone and says what to change. Then tune the level, then art for it (screenshots of each section as paint-over prompts).
 
 ## Questions for Law
+
+- Demo: is outside water harmless the right call (no swim timer)? Is the stairwell's 5 s of air under a flooded floor too harsh or too soft?
 
 - What caused the flood, and how much does the game say?
 - The ending's one clear action.

@@ -120,7 +120,7 @@ function drawBacks() {
 }
 function drawBox(b) {
   if (b.broken) return;
-  const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, g.waterY + 400) - b.y0;
+  const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
   const body = surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block;
@@ -274,7 +274,7 @@ function draw(now, dt) {
 function handleEvents(now) {
   const h = g.hero;
   for (const ev of g.events) {
-    if (ev === 'clink') marks.push({ type: 'x', x: h.hook ? h.hook.x : h.x, y: h.hook ? h.hook.y : h.y, t: now, life: 0.7 });
+    if (ev === 'clink' && g.clinkAt) marks.push({ type: 'x', x: g.clinkAt.x, y: g.clinkAt.y, t: now, life: 0.7 });
     if (ev === 'snap') marks.push({ type: 'snap', x: h.x, y: h.y - 60, t: now, life: 0.9 });
     if (ev === 'splash' || ev === 'leap') Snd.splash(0.6);
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
