@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Higher Ground · 3D hero preview</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #55657a; font-family: system-ui, -apple-system, sans-serif; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #label { position: fixed; top: 10px; left: 12px; color: rgba(255,248,236,.9); font-size: 13px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  #small { position: fixed; right: 12px; bottom: 8px; color: rgba(255,248,236,.85); font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  #back { position: fixed; top: 34px; left: 12px; border: 1px solid rgba(255,248,236,.3); background: rgba(24,30,38,.35); color: #fff8ec; border-radius: 16px; padding: 6px 12px; font-size: 13px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "../vendor/three/three.module.js",
+  "three/addons/": "../vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="label">3D hero · first look (build h2) · drag to turn</div>
+<button id="back" onclick="location.href='../'">← back</button>
+<div id="small">far right: her size in the game · next to it: 3× bigger</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+document.body.appendChild(renderer.domElement);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x6f7d8f);
+
+// Light like the game: cool sky from above, a warm key from the front side, a rim from behind.
+scene.add(new THREE.HemisphereLight(0xb8c6d8, 0x3a4048, 1.0));
+const key = new THREE.DirectionalLight(0xffe2bf, 2.6); key.position.set(-2, 3, -3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xcfe4ff, 1.6); rim.position.set(1.5, 2, 3); scene.add(rim);
+
+// Toon shading in three steps, so she reads as painted, not plastic.
+const ramp = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]), 3, 1);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+const big = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+const small = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+const pivot = new THREE.Group(); scene.add(pivot);
+let spin = 0, drag = null, auto = true;
+
+new GLTFLoader().load(`./hero.glb?v=h2`, (gltf) => {
+  const root = gltf.scene;
+  root.traverse((o) => {
+    if (o.isMesh) {
+      const c = o.material.color.clone();
+      o.material = new THREE.MeshToonMaterial({ color: c, gradientMap: ramp });
+    }
+  });
+  pivot.add(root);
+  window.__ready = true;
+});
+
+addEventListener('pointerdown', (e) => { drag = e.clientX; auto = false; });
+addEventListener('pointermove', (e) => { if (drag !== null) { spin += (e.clientX - drag) * 0.01; drag = e.clientX; } });
+addEventListener('pointerup', () => { drag = null; });
+
+function frame(t) {
+  const W = innerWidth, H = innerHeight;
+  renderer.setSize(W, H, false);
+  if (auto) spin = t / 1000 * 0.6;
+  pivot.rotation.y = spin;
+  // Big turntable view.
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H);
+  big.aspect = W / H; big.position.set(0, 0.95, 4.2); big.lookAt(0, 0.8, 0); big.updateProjectionMatrix();
+  renderer.render(scene, big);
+  // Game size: about 45 css px tall, side on, facing right (as she runs).
+  const r = pivot.rotation.y; pivot.rotation.y = Math.PI / 2;
+  small.left = -0.6; small.right = 0.6; small.top = 1.75; small.bottom = -0.1; small.position.set(0, 0.8, 3); small.lookAt(0, 0.8, 0); small.updateProjectionMatrix();
+  const vh = 49, vw = Math.round(vh * 1.2 / 1.85);
+  renderer.setViewport(W - 60, 30, vw, vh); renderer.setScissor(W - 60, 30, vw, vh);
+  renderer.render(scene, small);
+  // The same, three times bigger, to see what those pixels show.
+  renderer.setViewport(W - 170, 40, vw * 3, vh * 3); renderer.setScissor(W - 170, 40, vw * 3, vh * 3);
+  renderer.render(scene, small);
+  pivot.rotation.y = r;
+  renderer.setScissorTest(false);
+  if (!window.__still) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__show = (angle) => { auto = false; spin = angle; window.__still = true; frame(0); };
+</script>
+</body>
+</html>

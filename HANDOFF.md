@@ -53,6 +53,9 @@ The d1 demo level is still at `/next/demo/` but is not the way forward; don't tu
 
 ## Next
 
+3D hero (h2): `next/hero3d/` shows the model turning, with her in-game size at the bottom right. Rebuild with `python3 tools/hero3d/build_hero.py --out next/hero3d/hero.glb` (needs `pip install bpy`, Python 3.13). Waiting on Law's verdict on the look; then rig, animate (CMU mocap + key poses), and put her in the game. The swing test (d8) is also waiting on his verdict.
+
+
 One thing at a time (Law, 2026-12-16): the swing first. `/next/demo/?room=swing` (build d6): six roofs 540 apart, a pole halfway between each pair, 300 above the roofs. Law says too far, too short or right; change one number per round and log it. Round 1 is d5's physics (calmer release + air brake 0.8): Law liked the floatiness, wanted her slower in the air. Round 2 (d7): `airSlow` 0.85. Round 3 (d8): Law set air speed 0.75 and reach 550 himself; aim help 56 (prefers hookable over slick); zip down to anything hooked below her (`h.zip`, `stepZip`). Level numbers chosen with reach 420 (pole spacing 540) may need rechecking at 550. The six test rooms are off the bar (still open by name).
 
 
