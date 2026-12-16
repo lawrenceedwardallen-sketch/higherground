@@ -187,18 +187,33 @@ function drawWater(now) {
     ctx.fillRect(0, top - 2, W, 5 * s + 2);
   }
 }
+let hbuf = null, hctx = null, HB = 0;
+function heroBuf() {
+  const want = Math.ceil(160 * Math.max(1, s));
+  if (!hbuf || HB !== want) { HB = want; hbuf = document.createElement('canvas'); hbuf.width = hbuf.height = Math.ceil(HB * DPR); hctx = hbuf.getContext('2d'); }
+  return hctx;
+}
 function drawHero(dt) {
   const h = g.hero;
   if (!rigReady()) { rect(h.x - S.P.halfW, h.y - S.P.halfH, S.P.halfW * 2, S.P.halfH * 2, '#6b7a3c'); return; }
   const sol = R.animate(anim, h, { dir: g.dir || 0, handUp: S.P.handUp, halfH: S.P.halfH, halfW: S.P.halfW }, Math.min(dt, 0.05));
-  ctx.save();
-  if (h.state === 'caught') ctx.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(performance.now() / 80));
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.translate(sx(h.x), sy(h.y + S.P.halfH));
-  ctx.scale(s * anim.face, s);
-  ctx.translate(0, -S.P.halfH);
-  R.draw(ctx, sol, rigImages);
-  ctx.restore();
+  // Hidden: she's drawn dark. (Drawn into a small canvas and tinted there;
+  // ctx.filter is far too slow on phones.)
+  const tgt = h.hidden ? heroBuf() : ctx;
+  const ox = h.hidden ? sx(h.x) - HB / 2 : 0, oy = h.hidden ? sy(h.y) - HB / 2 : 0;
+  if (h.hidden) { tgt.setTransform(DPR, 0, 0, DPR, 0, 0); tgt.clearRect(0, 0, HB, HB); }
+  tgt.save();
+  if (h.state === 'caught') tgt.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(performance.now() / 80));
+  tgt.setTransform(DPR, 0, 0, DPR, 0, 0);
+  tgt.translate(sx(h.x) - ox, sy(h.y + S.P.halfH) - oy);
+  tgt.scale(s * anim.face, s);
+  tgt.translate(0, -S.P.halfH);
+  R.draw(tgt, sol, rigImages);
+  tgt.restore();
+  if (h.hidden) {
+    tgt.save(); tgt.globalCompositeOperation = 'source-atop'; tgt.fillStyle = 'rgba(14,18,26,.68)'; tgt.fillRect(0, 0, HB, HB); tgt.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(hbuf, ox * DPR, oy * DPR); ctx.restore();
+  }
   if (h.spotted > 0.02) {
     ctx.strokeStyle = `rgba(255,90,70,${0.5 + h.spotted * 0.5})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(sx(h.x), sy(h.y - 34), 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.spotted); ctx.stroke();
@@ -255,8 +270,19 @@ function drawDrones(now) {
       continue;
     }
     const ox = sx(d.x), oy = sy(d.y + 20);
-    const a = S.beamAngle(d), L = S.DRONE.coneLen * s, hw = S.DRONE.coneHalf;
-    ctx.fillStyle = d.lock > 0 ? 'rgba(255,170,140,.22)' : 'rgba(255,244,214,.16)';
+    if (d.stun > 0) {
+      // Hooked: light out, wobbling, a spark now and then.
+      const w = Math.sin(now * 18) * 0.25 * Math.min(1, d.stun);
+      ctx.save(); ctx.translate(ox, oy - 18 * s); ctx.rotate(w);
+      ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s);
+      ctx.fillStyle = 'rgba(40,46,52,.6)'; ctx.fillRect(-40 * s, -12 * s, 80 * s, 3 * s);
+      ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(0, 10 * s, 4 * s, 0, 7); ctx.fill();
+      if (Math.sin(now * 23) > 0.7) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(10 * s, 6 * s, 3 * s, 3 * s); }
+      ctx.restore();
+      continue;
+    }
+    const a = S.beamAngle(d), hw = S.DRONE.coneHalf, len = d.cone ?? S.DRONE.coneLen;
+    ctx.fillStyle = d.mood === 'alert' ? 'rgba(255,110,90,.26)' : d.mood === 'suspect' ? 'rgba(255,214,90,.22)' : 'rgba(255,244,214,.16)';
     // The light stops at cover (what the drone can't see through): a fan
     // of rays, each cut short at the first thing in its way.
     const wx = d.x, wy = d.y + 20, blockers = (g.c.cover || []).map((c) => [c.x, c.y, c.x + c.w, c.y + c.h])
@@ -264,7 +290,7 @@ function drawDrones(now) {
     ctx.beginPath(); ctx.moveTo(ox, oy);
     for (let i = 0; i <= 40; i += 1) {
       const t = a - hw + (2 * hw * i) / 40, dx = Math.sin(t), dy = Math.cos(t);
-      let len = S.DRONE.coneLen;
+      let len = d.cone ?? S.DRONE.coneLen;
       for (const [x0, y0, x1, y1] of blockers) {
         // Ray against box (slab test).
         let t0 = 0, t1 = len, ok = true;
@@ -279,8 +305,15 @@ function drawDrones(now) {
     }
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#2a3036'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
-    ctx.fillStyle = '#ffe8b0'; ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : d.mood === 'suspect' ? '#ffd35a' : '#ffe8b0';
+    ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(40,46,52,.6)'; ctx.fillRect(ox - 40 * s, oy - 30 * s, 80 * s, 3 * s);
+    if (d.mood === 'suspect' || d.mood === 'alert') {
+      // ? searching, ! locked on.
+      ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : '#ffd35a';
+      ctx.font = `bold ${Math.round(22 * Math.max(0.8, s))}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(d.mood === 'alert' ? '!' : '?', ox, oy - 38 * s); ctx.textAlign = 'left';
+    }
   }
 }
 function drawSurvivor(now) {
@@ -347,6 +380,28 @@ function drawAhead(now) {
   ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+// Noise: a ring that spreads to how far the sound carries (drones inside it come to look).
+function drawNoises() {
+  for (const n of g.noises) {
+    const age = g.t - n.t;
+    if (age > 0.7 || age < 0) continue;
+    const k = age / 0.7;
+    ctx.strokeStyle = `rgba(255,248,236,${0.55 * (1 - k)})`; ctx.lineWidth = Math.max(1.5, 3 * s * (1 - k));
+    ctx.beginPath(); ctx.arc(sx(n.x), sy(n.y), n.r * s * (0.25 + 0.75 * Math.sqrt(k)), 0, 7); ctx.stroke();
+  }
+}
+// Heat: her health. Swimming drains it; roofs warm her back up.
+function drawHeat(now) {
+  if (!g.c.water) return;
+  const h = g.hero, k = Math.max(0, Math.min(1, h.heat ?? 1));
+  const x = 16, y = 62, w = 110, hh = 9;
+  ctx.fillStyle = 'rgba(24,30,38,.55)'; ctx.fillRect(x - 2, y - 2, w + 4, hh + 4);
+  const low = k < 0.35 && h.state === 'swim';
+  ctx.fillStyle = k > 0.5 ? '#e8a04a' : k > 0.25 ? '#d77b47' : (low && Math.sin(now * 10) > 0 ? '#9fc4dc' : '#c95a44');
+  ctx.fillRect(x, y, w * k, hh);
+  ctx.fillStyle = 'rgba(255,248,236,.85)'; ctx.font = '600 10px system-ui, sans-serif';
+  ctx.fillText(h.state === 'swim' ? 'heat · cold water' : 'heat', x, y + hh + 12);
+}
 function draw(now, dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawSky(now);
@@ -363,9 +418,11 @@ function draw(now, dt) {
   drawWater(now);
   drawLabels();
   drawDrones(now);
+  drawNoises();
   drawMarks(now);
   drawAhead(now);
   // HUD
+  drawHeat(now);
   $('surge').classList.toggle('on', !!g.surge.active);
   const air = $('air'), h = g.hero;
   if (h.under || h.air < S.P.breath - 0.4) {
@@ -389,7 +446,9 @@ function handleEvents(now) {
     if (ev === 'splash' || ev === 'leap') Snd.splash(0.6);
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
-    if (ev === 'caught' || ev === 'drown') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
+    if (ev === 'stun') { Snd.splash(0.4); buzz([15, 20, 15]); }
+    if (ev === 'numb') buzz(80);
+    if (ev === 'caught' || ev === 'drown' || ev === 'numb') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
   }
   g.events.length = 0;

@@ -424,3 +424,51 @@ console.log('crawl: passed');
   assert.ok(one.hero.state === 'ground' && one.hero.crouch, 'one press just gets her down low');
 }
 console.log('climb down: passed');
+// Heat: swimming uses it up (numb: back to the last roof); a roof warms her.
+{
+  const g = S.createGame(level());
+  put(g, { x: 400, y: 12, state: 'swim' });
+  run(g, 3);
+  assert.ok(g.hero.state === 'swim' && Math.abs(g.hero.heat - 0.5) < 0.05, `half her heat after 3 s (${g.hero.heat.toFixed(2)})`);
+  run(g, 3.2);
+  assert.ok(g.events.includes('numb') && g.hero.state === 'ground' && g.hero.heat === 1, 'numb: back on the roof, warm');
+  put(g, { heat: 0.2 }); run(g, 1.5);
+  assert.ok(g.hero.heat > 0.65, `warming up on the roof (${g.hero.heat.toFixed(2)})`);
+}
+console.log('heat: passed');
+// Drones: a noise brings one over (suspicious); the edge of the light only
+// glimpses; hooking one knocks its light out, then it searches.
+{
+  const drone = { x0: 600, x1: 900, y: -420 };
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 1300, top: -100, kind: 'block' }], drones: [drone] }));
+  put(g, { x: 420, y: -250, state: 'air', vy: 900 });
+  run(g, 0.4);
+  const d = g.drones[0];
+  assert.ok(g.noises.length && d.mood === 'suspect' && Math.abs(d.tx - 420) < 40, `a hard landing is heard (${d.mood})`);
+  run(g, 1);
+  assert.ok(d.x < 560, `it comes to look (x ${Math.round(d.x)})`);
+  const q = S.createGame(level({ platforms: [{ x: -100, w: 1300, top: -100, kind: 'block' }], drones: [drone] }));
+  put(q, { x: 100, y: -122, state: 'ground' });
+  run(q, 0.5); q.drones[0].x = 420; q.drones[0].aim = 0;
+  put(q, { x: 380, y: -122, state: 'ground' }); q.drones[0].phase = Math.PI / 2;   // she's out at the edge
+  q.drones[0].aim = Math.atan2(380 - 420, -122 - (-400)) + S.DRONE.coneHalf * 0.85;
+  S.inBeam(q, q.drones[0], 380, -122);
+  assert.ok(q.drones[0].edgeHit, 'at the edge of the light');
+  const z = S.createGame(level({ platforms: [{ x: -100, w: 1300, top: -100, kind: 'block' }], drones: [{ x0: 300, x1: 301, y: -400 }] }));
+  put(z, { x: 300, y: -122, state: 'ground' });
+  assert.ok(S.shootAt(z, 300, -400), 'hooked the drone');
+  run(z, 0.2);
+  assert.ok(z.drones[0].stun > 0 && !S.inBeam(z, z.drones[0], 300, -122), 'stunned: no light');
+  run(z, 2.6);
+  assert.ok(z.drones[0].mood !== 'stun' && z.drones[0].stun <= 0, `back on, ${z.drones[0].mood}`);
+}
+console.log('drone moods: passed');
+// Hidden: under cover with a drone about, she counts as hidden.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }], blocks: [{ x: 200, y: -170, w: 200, h: 44 }],
+    cover: [{ x: 200, y: -170, w: 200, h: 44 }], drones: [{ x0: 300, x1: 301, y: -420 }] }));
+  put(g, { x: 300, y: -122, state: 'ground', crouch: true }); S.setPad(g, 0, 1);
+  run(g, 0.1);
+  assert.ok(g.hero.hidden && !g.hero.lit, 'hidden under the awning');
+}
+console.log('hidden: passed');

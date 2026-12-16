@@ -77,6 +77,9 @@ export const P = {
   climbOut: 46,
   reelIn: 140, reelOut: 180,   // up and down on the rope        // a platform this close above the water can be climbed onto
   breath: 5,           // seconds she can stay under a flooded ceiling
+  coldTime: 6,         // data levels: seconds of swimming that use up all her heat (then she's numb: back to the last roof)
+  warmTime: 3,         // seconds on a roof (or climbing) to warm back up from nothing
+  loudLand: 750,       // landing faster than this (px/s down) makes a noise drones hear
   rotHold: 1.4,        // seconds a rotten anchor holds before it snaps
 };
 
@@ -89,6 +92,9 @@ export const DRONE = {
   forget: 1.2,         // how fast that fills back down
   speed: 60,
   respawn: 10,         // seconds a yanked drone stays down
+  stun: 2.5,           // data levels: seconds a hooked drone's light is out (then it searches where she was)
+  search: 4,           // seconds a suspicious drone searches a spot it glimpsed her or heard a noise
+  edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 
 // ---------- the course ----------
@@ -216,7 +222,7 @@ export function raycast(g, ox, oy, dx, dy, len) {
     if (t0 <= t1 && t0 > 2 && !r.broken && (!best || t0 < best.t)) best = { t: t0, x: ox + dx * t0, y: oy + dy * t0, solid: r };
   }
   for (const d of g.drones) {
-    if (d.down > 0) continue;
+    if (d.down > 0 || d.stun > 0) continue;
     const fx = d.x - ox, fy = d.y - oy, t = fx * dx + fy * dy;
     if (t < 0 || t > len) continue;
     if (Math.hypot(fx - dx * t, fy - dy * t) < 30 && (!best || t < best.t)) best = { t, x: d.x, y: d.y, drone: d };
@@ -236,9 +242,10 @@ export function createGame(c = course()) {
       x: c.start.x, y: c.start.y - P.halfH, vx: 0, vy: 0, face: 1,
       state: 'ground', rope: null, hook: null, swimT: 0, landT: 0,
       checkpoint: { x: c.start.x, y: c.start.y - P.halfH },
-      spotted: 0, caughtT: 0, air: P.breath,
+      spotted: 0, caughtT: 0, air: P.breath, heat: 1,
     },
-    drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0 })),
+    drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
+    noises: [],
     rescued: false,
     dir: 0,
     events: [],
@@ -310,7 +317,7 @@ export function pickTarget(g, dir) {
     if (score > bestScore) { bestScore = score; best = { x, y, drone: drone || null }; }
   };
   for (const a of g.anchors) consider(a.x, a.y, null);
-  for (const d of g.drones) if (d.down <= 0) consider(d.x, d.y + 22, d);
+  for (const d of g.drones) if (d.down <= 0 && !(d.stun > 0)) consider(d.x, d.y + 22, d);
   return best;
 }
 
@@ -370,7 +377,7 @@ function maskHit(g, wx, wy) {
 export function pickAt(g, wx, wy) {
   let best = null;
   for (const d of g.drones) {
-    if (d.down > 0) continue;
+    if (d.down > 0 || d.stun > 0) continue;
     const dist = Math.hypot(wx - d.x, wy - d.y);
     if (dist < 40 && (!best || dist < best.dist)) best = { x: d.x, y: d.y, dist, drone: d };
   }
@@ -528,6 +535,14 @@ function onNearFace(g, x, y, ox, oy) {
 function attach(g) {
   const h = g.hero, k = h.hook;
   h.hook = null;
+  if (k.drone && g.c.water) {
+    // Data levels: the hook knocks its light out for a moment; then it
+    // comes looking where she was.
+    const d = k.drone;
+    d.stun = DRONE.stun; d.lock = 0; d.search = 0; d.tx = h.x; d.ty = h.y;
+    g.events.push('stun');
+    return;
+  }
   if (k.drone) {
     // Yank the drone down into the water.
     k.drone.down = DRONE.respawn; k.drone.vy = 300; k.drone.fallY = k.drone.y;
@@ -591,6 +606,13 @@ export function step(g, dt) {
     h.caughtT -= dt;
     if (h.caughtT <= 0) respawn(g);
     return;
+  }
+  if (g.c.water) {
+    // Heat: the water is cold. Swimming uses it up; on a roof (or climbing) she warms back up.
+    if (h.state === 'swim') {
+      h.heat -= dt / P.coldTime;
+      if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
+    } else if (['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
   }
 
   // Hook in flight.
@@ -765,7 +787,7 @@ function step2(g, dt, onRope, dir) {
   if (res.ceiling) h.vy = Math.max(0, h.vy);
   if (res.landed && !(onRope && h.vy < -10)) {
     h.vy = 0;
-    if (was !== 'ground') { h.landT = 0.25; h.impact = h.vyBefore || 0; g.events.push('land'); }
+    if (was !== 'ground') { h.landT = 0.25; h.impact = h.vyBefore || 0; g.events.push('land'); if (h.impact > P.loudLand) noise(g, 340); }
     h.state = 'ground';
     if (h.rope && h.held) { /* stays hooked while reeling on the roof */ } else if (h.rope) h.rope = null;
     // A fresh landing on a roof (not a boat or wreck) is a checkpoint, unless a drone is on her.
@@ -790,7 +812,7 @@ function step2(g, dt, onRope, dir) {
   if (h.y - P.halfH * 0.3 > g.waterY && !h.rope) {
     h.state = 'swim'; h.rope = null; h.hook = null; h.swimT = 0;
     h.vy *= 0.2; h.vx *= 0.4;
-    g.events.push('splash');
+    g.events.push('splash'); noise(g, 380);
   }
 
   checkDetection(g, dt);
@@ -819,11 +841,11 @@ function stepZip(g, dt) {
   h.x = res.x; h.y = res.y;
   if (res.landed) {
     h.zip = null; h.state = 'ground'; h.vx = 0; h.vy = 0; h.landT = 0.2; h.impact = 300;
-    g.events.push('land');
+    g.events.push('land'); noise(g, 280);   // the zip lands with a thump
     if (!h.lit && !res.box.plat?.float) setCheckpoint(g);
   } else if (z.front && k === 1) {
     // At the spot on the building's front: hold on there.
-    h.zip = null; h.vx = 0; h.vy = 0;
+    h.zip = null; h.vx = 0; h.vy = 0; noise(g, 280);
     const w = grabbable(g, h);
     if (w) startClimb(g, w);
   } else if (z.wall && (res.hitX || k === 1)) {
@@ -835,7 +857,7 @@ function stepZip(g, dt) {
     // (Pulled toward a roof's edge, a wall in the way is slid up, not stopped at.)
     h.zip = null; h.vx *= 0.1; h.vy = Math.min(h.vy, 0) * 0.1;
   }
-  if (h.y - P.halfH * 0.3 > g.waterY) { h.zip = null; h.state = 'swim'; h.swimT = 0; h.vx *= 0.3; h.vy *= 0.2; g.events.push('splash'); }
+  if (h.y - P.halfH * 0.3 > g.waterY) { h.zip = null; h.state = 'swim'; h.swimT = 0; h.vx *= 0.3; h.vy *= 0.2; g.events.push('splash'); noise(g, 380); }
   checkDetection(g, dt); checkRescue(g);
 }
 
@@ -1019,7 +1041,7 @@ function stepMantle(g, dt) {
 function stepClimb(g, dt) {
   const h = g.hero, w = h.wall, vd = g.vdir || 0;
   // The water caught up with her on the wall: she floats off it.
-  if (h.y - P.halfH * 0.3 > g.waterY) { h.state = 'swim'; h.wall = null; h.swimT = 0; h.vx = 0; h.vy = 0; g.events.push('splash'); return; }
+  if (h.y - P.halfH * 0.3 > g.waterY) { h.state = 'swim'; h.wall = null; h.swimT = 0; h.vx = 0; h.vy = 0; g.events.push('splash'); noise(g, 380); return; }
   // Left or right: jump that way (a fresh press, not one already held).
   // Toward a building's wall there's nowhere to go, so it does nothing.
   const tap = g.tap || 0;
@@ -1064,7 +1086,7 @@ export function respawn(g) {
   const h = g.hero, cw = h.checkpoint.water;
   if (cw) { g.waterY = cw.y; g.surge.k = cw.k; g.surge.active = cw.active && { ...cw.active }; floatAll(g); }
   for (const q of g.solids) q.broken = false;
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false });
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1 });
   g.dir = 0;
   g.events.push('respawn');
 }
@@ -1107,7 +1129,19 @@ export function collide(g, ox, oy, nx, ny) {
 }
 
 // ---------- drones ----------
+// A noise at her position: drones that hear it (within r) come to check.
+function noise(g, r) {
+  if (!g.c.water) return;
+  const h = g.hero;
+  g.noises.push({ x: h.x, y: h.y, r, t: g.t });
+  if (g.noises.length > 8) g.noises.shift();
+  for (const d of g.drones) {
+    if (d.down > 0 || d.stun > 0 || d.lock > 0) continue;
+    if (Math.hypot(d.x - h.x, d.y - h.y) < r + 60) { d.search = DRONE.search; d.tx = h.x; d.ty = h.y; g.events.push('heard'); }
+  }
+}
 function stepDrones(g, dt) {
+  if (g.c.water) return stepDronesData(g, dt);
   for (const d of g.drones) {
     if (d.down > 0) {
       d.down -= dt;
@@ -1134,15 +1168,64 @@ function stepDrones(g, dt) {
     d.aim = Math.sin(d.phase) * DRONE.sweep;
   }
 }
+// Data levels: drones have moods. Patrol (sweeping their lane), suspect
+// (searching a spot where they glimpsed her or heard something), alert
+// (locked on, following her). A hooked drone is stunned: no light.
+function stepDronesData(g, dt) {
+  const h = g.hero;
+  for (const d of g.drones) {
+    if (d.stun > 0) {
+      d.stun -= dt;
+      if (d.stun <= 0) { d.search = DRONE.search; d.phase = 0; }
+      d.mood = 'stun';
+      continue;
+    }
+    const lo = d.x0 - 220, hi = d.x1 + 220;   // searching, it may leave its lane a little
+    if (d.lock > 0) {
+      const want = Math.max(-0.9, Math.min(0.9, Math.atan2(h.x - d.x, Math.max(1, h.y - d.y - 20))));
+      d.aim += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - d.aim));
+      d.x += Math.max(-DRONE.speed * 1.4 * dt, Math.min(DRONE.speed * 1.4 * dt, h.x - d.x));
+      d.x = Math.max(lo, Math.min(hi, d.x));
+      d.lock -= dt;
+      if (d.lock <= 0) { d.search = DRONE.search; d.tx = h.x; d.ty = h.y; }
+      d.mood = 'alert';
+      continue;
+    }
+    if (d.search > 0) {
+      // Fly over the spot and sweep around it.
+      d.search -= dt;
+      d.x += Math.max(-DRONE.speed * 1.3 * dt, Math.min(DRONE.speed * 1.3 * dt, d.tx - d.x));
+      d.x = Math.max(lo, Math.min(hi, d.x));
+      const want = Math.max(-0.9, Math.min(0.9, Math.atan2(d.tx - d.x, Math.max(1, d.ty - d.y - 20)) + Math.sin(g.t * 2.6) * 0.3));
+      d.aim += Math.max(-1.4 * dt, Math.min(1.4 * dt, want - d.aim));
+      if (d.search <= 0) d.phase = Math.asin(Math.max(-1, Math.min(1, d.aim / DRONE.sweep)));
+      d.mood = 'suspect';
+      continue;
+    }
+    // Patrol: back into its lane, then to and fro, sweeping.
+    if (d.x < d.x0 - 1) { d.x += DRONE.speed * dt; d.dir = 1; }
+    else if (d.x > d.x1 + 1) { d.x -= DRONE.speed * dt; d.dir = -1; }
+    else {
+      d.x += d.dir * DRONE.speed * dt;
+      if (d.x > d.x1) { d.x = d.x1; d.dir = -1; }
+      if (d.x < d.x0) { d.x = d.x0; d.dir = 1; }
+    }
+    d.phase += DRONE.sweepRate * dt;
+    const want = Math.sin(d.phase) * DRONE.sweep;
+    d.aim += Math.max(-1.4 * dt, Math.min(1.4 * dt, want - d.aim));
+    d.mood = 'patrol';
+  }
+}
 export function beamAngle(d) { return d.aim ?? Math.sin(d.phase) * DRONE.sweep; }  // 0 = straight down
 export function inBeam(g, d, x, y) {
-  if (d.down > 0) return false;
-  const ox = d.x, oy = d.y + 20;
+  if (d.down > 0 || d.stun > 0) return false;
+  const ox = d.x, oy = d.y + 20, len = d.cone ?? DRONE.coneLen;
   const dx = x - ox, dy = y - oy;
   const dist = Math.hypot(dx, dy);
-  if (dist > DRONE.coneLen || dy <= 0) return false;
+  if (dist > len || dy <= 0) return false;
   const ang = Math.atan2(dx, dy) - beamAngle(d);   // angle from straight down
   if (Math.abs(ang) > DRONE.coneHalf) return false;
+  d.edgeHit = Math.abs(ang) > DRONE.coneHalf * DRONE.edge || dist > len * 0.85;
   // Cover blocks the light.
   for (const c of g.c.cover) {
     if (segRect(ox, oy, x, y, c)) return false;
@@ -1163,8 +1246,25 @@ function checkDetection(g, dt) {
   const h = g.hero;
   let lit = false;
   const cy = h.crouch ? h.y + P.crouchDrop / 2 : h.y;   // down low, only her lower body can be seen
-  for (const d of g.drones) if (inBeam(g, d, h.x, cy)) { lit = true; d.lock = 0.6; }
-  h.spotted = lit ? h.spotted + dt / DRONE.spot : Math.max(0, h.spotted - dt / DRONE.forget);
+  let rate = 0;
+  for (const d of g.drones) {
+    if (!inBeam(g, d, h.x, cy)) continue;
+    lit = true;
+    if (g.c.water && d.edgeHit && !(d.lock > 0)) {
+      // The edge of the light only glimpses her: the drone gets suspicious
+      // and comes to look; the catch meter fills slowly.
+      rate = Math.max(rate, 0.35); d.search = DRONE.search; d.tx = h.x; d.ty = h.y;
+    } else { rate = 1; d.lock = 0.6; }
+  }
+  h.spotted = lit ? h.spotted + rate * dt / DRONE.spot : Math.max(0, h.spotted - dt / DRONE.forget);
+  if (g.c.water) {
+    // Hidden: a drone is about and something over her keeps its light off her.
+    const top = h.y - P.halfH + (h.crouch ? P.crouchDrop : 0);
+    const near = g.drones.some((d) => !(d.down > 0) && !(d.stun > 0) && Math.abs(d.x - h.x) < 700);
+    const over = (g.c.cover || []).some((c) => h.x > c.x && h.x < c.x + c.w && c.y + c.h <= top + 2 && c.y + c.h > top - 160)
+      || g.boxes.some((b) => !b.ghost && !b.broken && b.opaque && h.x > b.x0 && h.x < b.x1 && b.y1 <= top + 2 && b.y1 > top - 160);
+    h.hidden = near && over && !lit;
+  }
   h.lit = lit;
   if (h.spotted >= 1) {
     h.state = 'caught'; h.caughtT = 1.4; h.rope = null; h.hook = null; h.held = false; h.spotted = 0;

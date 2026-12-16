@@ -24,11 +24,11 @@ function drones() {
   const platforms = [roof(-240, 440, -120), roof(1100, 220, -120), roof(1500, 620, -120, 'concrete'), roof(2700, 260, -120)];
   const blocks = [post(500, -440), post(820, -440), { x: 1760, y: -210, w: 90, h: 40, kind: 'tank' },
     { x: 1767, y: -170, w: 6, h: 50, kind: 'leg', deco: true }, { x: 1837, y: -170, w: 6, h: 50, kind: 'leg', deco: true }];
-  return base({ name: 'Drone test', hint: '1.2 s in the light and you\u2019re caught. Read the sweep, hide under cover, or hook the drone.', length: 3100,
+  return base({ name: 'Drone test', hint: 'White light: patrolling. Yellow ?: it\u2019s looking. Red !: it has you. Hide under cover, stay quiet, or hook it to knock its light out.', length: 3100,
     start: { x: 60, y: -120 }, platforms, blocks,
     cover: [{ x: 1760, y: -210, w: 90, h: 40 }],
     drones: [{ x0: 420, x1: 900, y: -500 }, { x0: 1520, x1: 2100, y: -470 }, { x0: 2250, x1: 2550, y: -330 }],
-    labels: [{ x: 660, y: 34, text: 'read the sweep' }, { x: 1810, y: 34, text: 'hide under the tank' }, { x: 2400, y: 34, text: 'hook the drone' }],
+    labels: [{ x: 660, y: 34, text: 'read the sweep' }, { x: 1810, y: 34, text: 'hide under the tank' }, { x: 2400, y: 34, text: 'hook it: its light goes out' }],
     route: [[60, -142], [1210, -142], [1600, -142], [2810, -142]], survivor: { x: 2900, y: -120 }, endText: 'Fun or not? Tell Claude.' });
 }
 
@@ -73,7 +73,7 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
     } else if (beat === 'climb') {
       route.push([x + r(0.5) - 20, top - r(0.2)]);
       step(x + r(0.5), top - r(0.4));
-    } else if (beat === 'crawl') {
+    } else if (beat === 'crawl' || beat === 'crawlhigh') {
       // A swing onto a long roof a drone sweeps, with an awning to crawl under
       // (its underside 26 above the roof: too low to walk under, and the
       // drone can't see under it).
@@ -82,7 +82,7 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
       route.push([px, ntop - r(0.3)]);
       const ax = nx + r(0.4), aw = r(0.55), aw0 = { x: ax, y: ntop - 70, w: aw, h: 44 };
       blocks.push({ ...aw0, kind: 'awning' }); cover.push(aw0);
-      drones.push({ x0: nx + 40, x1: nx + w - 40, y: ntop - 280 });
+      drones.push(beat === 'crawlhigh' ? { x0: nx + 40, x1: nx + w - 40, y: ntop - 600, cone: 760 } : { x0: nx + 40, x1: nx + w - 40, y: ntop - 280 });   // high: out of the hook's reach, hide or nothing
       labels.push({ x: ax + aw / 2, y: ntop + 34, text: 'crawl under' });
       step(nx, ntop, w);
     } else if (beat === 'glide') {
@@ -102,7 +102,7 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
 // Everything so far in one stairstep run: swing, climb a building's front,
 // crawl under a drone, glide.
 function run() {
-  return stairs(['swing', 'swing', 'climb', 'crawl', 'glide', 'swing', 'climb', 'swing', 'crawl', 'swing'],
+  return stairs(['swing', 'swing', 'climb', 'crawl', 'glide', 'swing', 'climb', 'swing', 'crawlhigh', 'swing'],
     { name: 'Full run', hint: 'Every roof is higher and the water follows you. Swing, climb, crawl, glide.', endText: 'Full run done. What felt off?' });
 }
 function first() {
