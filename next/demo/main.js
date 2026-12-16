@@ -399,7 +399,7 @@ function frame(t) {
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => Snd.start(), { capture: true });
 resize();
 moveCamera(0, true);
-if (!debug) $('build').style.display = 'none';
+// The build label always shows (top left), so Law can tell which version he's playing.
 if (rec) $('hint').style.display = 'none';
 roomBar();
 if (!rec) requestAnimationFrame(frame);

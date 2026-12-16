@@ -1082,7 +1082,7 @@ else {
   };
 }
 
-if (!debug) $('build').style.display = 'none';
+// The build label always shows (top left), so Law can tell which version he's playing.
 // ▲ glows when she's at something she can grab, so walls and poles
 // announce themselves without markers in the world.
 setInterval(() => { $('padU').classList.toggle('hintOn', S.canGrab(g) && g.hero.state !== 'climb'); }, 150);

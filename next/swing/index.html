@@ -56,18 +56,18 @@
   #card div { background: #fff8ec; color: #2b2118; border-radius: 20px; padding: 22px 26px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
   #card b { display: block; font-size: 24px; margin-bottom: 6px; }
   #card button { margin-top: 14px; border: 0; border-radius: 14px; padding: 12px 20px; font-size: 17px; font-weight: 700; background: #ffcf6b; color: #3a2a1a; min-height: 48px; }
-  #build { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; color: rgba(255,255,255,.45); pointer-events: none; }
+  #build { position: absolute; top: calc(20px + var(--st)); left: calc(64px + var(--sl)); font-size: 12px; font-weight: 600; color: rgba(255,248,236,.85); text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none; }
 </style>
 <script type="importmap">
 { "imports": {
-  "./swing.js": "./swing.js?v=s25",
-  "./main.js": "./main.js?v=s25",
-  "./rigmotion.js": "./rigmotion.js?v=s25",
-  "./rig/pivots.js": "./rig/pivots.js?v=s25",
-  "./water.js": "./water.js?v=s25",
-  "./rain.js": "./rain.js?v=s25",
-  "./sound.js": "./sound.js?v=s25",
-  "./fx.js": "./fx.js?v=s25"
+  "./swing.js": "./swing.js?v=s26",
+  "./main.js": "./main.js?v=s26",
+  "./rigmotion.js": "./rigmotion.js?v=s26",
+  "./rig/pivots.js": "./rig/pivots.js?v=s26",
+  "./water.js": "./water.js?v=s26",
+  "./rain.js": "./rain.js?v=s26",
+  "./sound.js": "./sound.js?v=s26",
+  "./fx.js": "./fx.js?v=s26"
 } }
 </script>
 </head>
@@ -87,8 +87,8 @@
   <div id="hint">Touch to hook, hold to swing · ▲ grab and climb · ◀ ▶ on a wall jumps that way</div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the test course.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">swing prototype · s25</div>
+  <div id="build">build s26</div>
 </div>
-<script type="module" src="./main.js?v=s25"></script>
+<script type="module" src="./main.js?v=s26"></script>
 </body>
 </html>
