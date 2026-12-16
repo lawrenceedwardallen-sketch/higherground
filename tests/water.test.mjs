@@ -247,6 +247,6 @@ console.log('zip and aim: passed');
   run(g, 0.05);
   assert.ok(!g.hero.zip && !g.events.includes('zip'), 'no zip to a pole top');
   run(g, 0.6);
-  assert.ok(g.hero.state === 'swing' && Math.hypot(g.hero.vx, g.hero.vy) > 250, `still swinging, not stopped (${g.hero.state}, speed ${Math.round(Math.hypot(g.hero.vx, g.hero.vy))})`);
+  assert.ok(['swing', 'air'].includes(g.hero.state) && g.hero.rope && Math.hypot(g.hero.vx, g.hero.vy) > 250, `still on the rope and moving, not stopped (${g.hero.state}, speed ${Math.round(Math.hypot(g.hero.vx, g.hero.vy))})`);
 }
 console.log('pole tops below her: passed');
