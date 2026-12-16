@@ -5,20 +5,19 @@
 
 export const P = {
   gravity: 1500,
-  maxRope: 380,        // how far the hook reaches
-  minRope: 34,         // reeled all the way in: she hangs this far below the hook
-  reel: 380,           // top reel-in speed while held (px/s)
-  reelStart: 90,       // reel speed the moment the hook bites...
-  reelRamp: 0.6,       // ...building to full over this many seconds: a pull, not a yank
-  bite: 0,             // an instant jolt toward the hook when it bites (0 = none)
-  settle: 5,           // once reeled all the way in, her swinging dies down this fast (per second)
-  reelGravity: 0.4,    // share of gravity while being reeled in: 1 = full pendulum sag, 0 = dead-straight pull
-  maxSpeed: 600,       // a fling is capped here so one pull can't cross the whole town
+  maxRope: 420,        // how far the hook reaches
+  minRope: 34,
+  swingAssist: 320,    // extra push along the swing in the way she's already moving (keeps arcs lively)
+  launch: 420,         // shot from a roof: the yank that lifts her off her feet into the swing
+  clearReel: 520,      // a rope that would drag her through the water shortens itself this fast
+  waterPull: 600,      // hooked from the water: the rope hauls her out this fast
+  maxSpeed: 1100,      // nothing goes faster than this
   pick: 26,            // a touch this close to something solid counts as on it
   jumpOff: 430,        // jump while on the rope: let go and spring up
+  waterLeap: 560,      // jump while swimming: leap out of the water
   hookSpeed: 4200,     // how fast the hook flies out
-  releaseBoost: 1.0,   // speed kept when letting go: the slingshot
-  releaseLift: 80,     // a little upward kick on release
+  releaseBoost: 1.15,  // speed kept when letting go of a swing
+  releaseLift: 120,    // a pop upward on release
   airDrag: 0.04,       // per second
   hopUp: 470,          // jump
   walk: 150,           // walking speed on a roof
@@ -28,8 +27,8 @@ export const P = {
   pump: 620,           // push along the swing while holding a direction on the rope
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
-  swimSpeed: 90,
-  swimTime: 7,         // seconds in the water before she's pulled back to the checkpoint
+  swimSpeed: 150,
+  swimTime: 10,         // seconds in the water before she's pulled back to the checkpoint
   climbOut: 46,        // a platform this close above the water can be climbed onto
 };
 
@@ -66,7 +65,7 @@ export function course() {
     // body runs from its top down into the water.
     platforms: [
       { x: -260, w: 440, top: -110, kind: 'brick' },
-      { x: 520, w: 240, top: -150, kind: 'plaster' },
+      { x: 600, w: 220, top: -150, kind: 'plaster' },
       { x: 1040, w: 130, top: -22, kind: 'car' },
       { x: 1380, w: 230, top: -175, kind: 'brick' },
       { x: 1660, w: 150, top: -12, kind: 'raft' },
@@ -284,6 +283,12 @@ export function jump(g) {
     g.events.push('springoff');
     return;
   }
+  if (h.state === 'swim') {
+    // Leap out of the water.
+    h.vy = -P.waterLeap; h.vx += (g.dir || h.face || 1) * 80; h.state = 'air'; h.y -= 6; h.swimT = 0;
+    g.events.push('leap');
+    return;
+  }
   if (h.state !== 'ground') return;
   h.vy = -P.hopUp; h.state = 'air';
   g.events.push('hop');
@@ -312,8 +317,13 @@ function attach(g) {
     return;
   }
   const dx = k.x - h.x, dy = k.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
-  h.rope = { x: k.x, y: k.y, len: d, ledge: k.ledge || null, t: 0 };
+  // The rope is as long as the shot. If the bottom of that arc would drag
+  // her through the water, it will shorten itself smoothly to clear it.
+  const clear = -14 - P.halfH - P.handUp - k.y;
+  h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim' };
   if (P.bite) { h.vx += dx / d * P.bite; h.vy += dy / d * P.bite; }
+  // Shot from a roof: she's pulled off her feet into the swing.
+  if (h.state === 'ground') { h.vx += dx / d * P.launch; h.vy += dy / d * P.launch; h.y -= 2; }
   if (h.state === 'ground' || h.state === 'swim') h.state = 'air';
   g.events.push('attach');
 }
@@ -352,10 +362,18 @@ export function step(g, dt) {
   const onRope = !!h.rope;
   const dir = g.dir || 0;
   if (h.state !== 'ground' || onRope) {
-    const reeling = onRope && h.held && h.rope.len > P.minRope + 1;
-    h.vy += P.gravity * (reeling ? P.reelGravity : 1) * dt;
+    h.vy += P.gravity * dt;
     const drag = Math.max(0, 1 - P.airDrag * dt);
     h.vx *= drag; h.vy *= drag;
+    if (onRope && h.state === 'swing' && P.swingAssist) {
+      // Swing assist: below the anchor, push along the way she's moving.
+      const rx = h.x - h.rope.x, ry = h.y - P.handUp - h.rope.y, rl = Math.hypot(rx, ry) || 1;
+      if (ry > 0) {
+        let tx = ry / rl, ty = -rx / rl;
+        const along = h.vx * tx + h.vy * ty;
+        if (Math.abs(along) > 40) { const sgn = Math.sign(along); h.vx += tx * sgn * P.swingAssist * dt * (ry / rl); h.vy += ty * sgn * P.swingAssist * dt * (ry / rl); }
+      }
+    }
     if (dir && onRope && h.state === 'swing') {
       // Pump: push along the swing (perpendicular to the rope).
       const rx = h.x - h.rope.x, ry = h.y - P.handUp - h.rope.y, rl = Math.hypot(rx, ry) || 1;
@@ -370,16 +388,13 @@ export function step(g, dt) {
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
-  // Reel in while the hook is held: slow at first, building to full speed.
-  let reelNow = 0;
+  // The rope shortens only to keep her out of the water (or to haul her out of it).
   if (onRope) {
-    h.rope.t += dt;
-    if (h.held) {
-      reelNow = P.reelStart + (P.reel - P.reelStart) * Math.min(1, h.rope.t / Math.max(0.01, P.reelRamp));
-      h.rope.len = Math.max(P.minRope, h.rope.len - reelNow * dt);
-    }
-    // All the way in: steady her.
-    if (h.rope.len <= P.minRope + 1) { const k = Math.max(0, 1 - P.settle * dt); h.vx *= k; h.vy *= k; }
+    const r = h.rope;
+    r.t += dt;
+    const wet = h.y + P.halfH > -6;
+    if (wet) r.target = Math.min(r.target, r.len - 1);
+    if (r.len > r.target) r.len = Math.max(r.target, r.len - (wet ? P.waterPull : P.clearReel) * dt);
   }
   let nx = h.x + h.vx * dt, ny = h.y + h.vy * dt;
 
@@ -392,10 +407,15 @@ export function step(g, dt) {
     if (d > r.len) {
       const ux = dx / d, uy = dy / d;
       nx = r.x + ux * r.len; ny = r.y + uy * r.len + P.handUp;
-      // No stretching outward; while reeling, move in at least reel speed.
+      // The rope catches: speed that would stretch it is turned along the
+      // swing instead of lost.
       const out = h.vx * ux + h.vy * uy;
-      const want = h.held && r.len > P.minRope ? -reelNow : 0;
-      if (out > want) { h.vx -= (out - want) * ux; h.vy -= (out - want) * uy; }
+      if (out > 0) {
+        const speed = Math.hypot(h.vx, h.vy);
+        h.vx -= out * ux; h.vy -= out * uy;
+        const t = Math.hypot(h.vx, h.vy);
+        if (t > 1) { const k = Math.min(speed, t + out * 0.7) / t; h.vx *= k; h.vy *= k; }
+      }
       if (h.state !== 'ground') h.state = 'swing';
     }
   }
@@ -430,6 +450,8 @@ export function step(g, dt) {
   } else if (h.state === 'ground' && !res.landed) {
     h.state = onRope ? 'swing' : 'air';
   }
+  const sp = Math.hypot(h.vx, h.vy);
+  if (sp > P.maxSpeed) { h.vx *= P.maxSpeed / sp; h.vy *= P.maxSpeed / sp; }
   if (h.landT > 0) h.landT -= dt;
   if (dir) h.face = dir;
   else if (Math.abs(h.vx) > 30 && h.state !== 'swing' && h.state !== 'ground') h.face = Math.sign(h.vx);

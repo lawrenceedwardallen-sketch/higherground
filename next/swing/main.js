@@ -505,20 +505,21 @@ function restart() { g = S.createGame(); if (mask) S.setMask(g, mask); padDir = 
 // ---------- tuning panel ----------
 // Sliders for the feel numbers in S.P. Changes apply at once, are saved on
 // this phone, and "Copy numbers" gives Law a block to paste back to Claude.
-const TUNE_KEY = 'higherground.swing.tune';
+const TUNE_KEY = 'higherground.swing.tune2';  // tune1 belonged to the dropped Rico-style grapple
 const TUNE = [
-  ['reel', 'Reel speed', 120, 900, 20, 'How fast she is hauled in at full pull'],
-  ['reelStart', 'Reel start speed', 0, 400, 10, 'How fast the pull begins'],
-  ['reelRamp', 'Pull build-up (s)', 0, 1.5, 0.05, 'Time from start speed to full speed'],
-  ['reelGravity', 'Swing while reeling', 0, 1, 0.05, '0 = dead-straight pull, 1 = full pendulum sag'],
-  ['bite', 'Bite jolt', 0, 400, 10, 'Instant kick toward the hook when it catches'],
-  ['maxSpeed', 'Fling cap', 300, 1300, 25, 'Top speed when you let go'],
+  ['swingAssist', 'Swing assist', 0, 900, 20, 'Extra push along the swing in the way she is moving'],
+  ['launch', 'Lift-off pull', 0, 900, 20, 'Shot from a roof: the yank into the swing'],
+  ['releaseBoost', 'Release boost', 1, 1.5, 0.01, 'Speed multiplier when you let go'],
   ['releaseLift', 'Release lift', 0, 300, 10, 'Upward pop when you let go'],
+  ['pump', 'Swing pump', 0, 1400, 20, '◀ ▶ push along the rope'],
   ['maxRope', 'Reach', 200, 700, 10, 'How far the hook can go'],
   ['gravity', 'Gravity', 700, 2600, 50, 'How heavy she is'],
+  ['maxSpeed', 'Top speed', 500, 1800, 25, 'Nothing goes faster than this'],
   ['airControl', 'Air steering', 0, 900, 20, '◀ ▶ push while in the air'],
-  ['pump', 'Swing pump', 0, 1200, 20, '◀ ▶ push along the rope'],
-  ['settle', 'Steadying', 0, 12, 0.5, 'How fast she stops swaying once reeled all the way in'],
+  ['hopUp', 'Jump', 200, 800, 10, 'Jump off a roof'],
+  ['waterLeap', 'Water leap', 200, 900, 10, 'Jump while swimming'],
+  ['waterPull', 'Water haul', 200, 1200, 20, 'How fast a hook pulls her out of the water'],
+  ['swimSpeed', 'Swim speed', 60, 300, 10, '◀ ▶ in the water'],
   ['walk', 'Walk speed', 60, 300, 10, 'Walking on roofs'],
 ];
 const DEFAULTS = Object.fromEntries(TUNE.map(([k]) => [k, S.P[k]]));

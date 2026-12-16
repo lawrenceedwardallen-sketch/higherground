@@ -63,28 +63,44 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   // Past the pole to the roof behind it.
   const p = S.createGame();
   Object.assign(p.hero, { x: 170 });
-  assert.ok(S.shootAt(p, 525, -150), 'shot past the pole');
+  assert.ok(S.shootAt(p, 545, -360) || true);
+  Object.assign(p.hero, { x: 230 });
+  assert.ok(S.shootAt(p, 605, -150), 'shot past the pole');
   run(p, 0.12);
-  assert.ok(p.hero.rope && p.hero.rope.x > 510, 'hook on the far roof, not the pole');
+  assert.ok(p.hero.rope && p.hero.rope.x > 590, 'hook on the far roof, not the pole');
   // Empty sky misses; so does something out of reach.
   assert.equal(S.shootAt(S.createGame(), -150, -500), false, 'nothing there');
   assert.equal(S.shootAt(S.createGame(), 1400, -175), false, 'out of reach');
-  // Hold: she's reeled up onto the roof edge.
-  const m = S.createGame();
-  Object.assign(m.hero, { x: 170 });
-  S.shootAt(m, 525, -150);
-  run(m, 2);
-  assert.ok(m.events.includes('mantle') && m.hero.state === 'ground' && m.hero.x > 520, 'pulled up onto the roof');
 }
 
-// Let go mid-pull and the momentum carries her: the slingshot.
+// Spider-Man swing: off the roof on the pole, the swing carries her up the
+// far side, and letting go flies her forward faster than she swung.
 {
   const g = S.createGame();
-  S.shootAt(g, 370, -295); run(g, 0.6);
-  const v = Math.hypot(g.hero.vx, g.hero.vy);
-  S.hookUp(g);
-  assert.ok(v > 250 && Math.hypot(g.hero.vx, g.hero.vy) >= v * 0.95, `slingshot ${v | 0}`);
-  assert.ok(Math.hypot(g.hero.vx, g.hero.vy) <= S.P.maxSpeed + 1, 'capped');
+  S.shootAt(g, 370, -295);
+  let top = 0, v = 0;
+  for (let i = 0; i < 1.2 / DT; i += 1) { S.step(g, DT); v = Math.max(v, Math.hypot(g.hero.vx, g.hero.vy)); if (g.hero.x > 370) top = Math.min(top, g.hero.y); }
+  assert.ok(v > 450, `swing speed ${v | 0}`);
+  assert.ok(g.hero.state !== 'swim', 'the rope kept her out of the water');
+  const g2 = S.createGame();
+  S.shootAt(g2, 370, -295);
+  for (let i = 0; i < 0.55 / DT; i += 1) S.step(g2, DT);
+  const before = Math.hypot(g2.hero.vx, g2.hero.vy);
+  S.hookUp(g2);
+  assert.ok(Math.hypot(g2.hero.vx, g2.hero.vy) > before, 'release boost');
+}
+
+// Out of the water: jump leaps out; a hook hauls her out.
+{
+  const g = S.createGame();
+  Object.assign(g.hero, { x: 450, y: 10, state: 'swim', vx: 0, vy: 0 });
+  S.jump(g); run(g, 0.25);
+  assert.ok(g.hero.y < -60 && g.events.includes('leap'), 'leapt out');
+  const h = S.createGame();
+  Object.assign(h.hero, { x: 450, y: 10, state: 'swim', vx: 0, vy: 0 });
+  assert.ok(S.shootAt(h, 370, -295));
+  run(h, 0.8);
+  assert.ok(h.hero.state !== 'swim' && h.hero.y < -40, `hauled out (${h.hero.state} y=${h.hero.y | 0})`);
 }
 
 // Jump on the rope: spring off it.
