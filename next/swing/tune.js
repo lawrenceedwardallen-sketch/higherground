@@ -5,6 +5,7 @@
 export function setupTune($, S, setPaused) {
 const TUNE_KEY = 'higherground.swing.tune5';  // older keys held numbers from earlier swings
 const TUNE = [
+  ['airSlow', 'Air speed', 0.5, 1, 0.01, 'How fast she moves in the air (same arcs): lower = slower and floatier'],
   ['airBrake', 'Air brake', 0, 3, 0.05, 'Sideways speed lost per second after letting go: higher = shorter flights'],
   ['swingAssist', 'Swing assist', 0, 900, 20, 'Extra push along the swing in the way she is moving'],
   ['launch', 'Lift-off pull', 0, 900, 20, 'Shot from a roof: the yank into the swing'],

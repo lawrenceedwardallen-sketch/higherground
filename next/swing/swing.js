@@ -42,6 +42,7 @@ export const P = {
   releaseLift: 80,    // a pop upward on release
   releaseForward: 120, // and a push forward, the way she's going
   airDrag: 0.04,       // per second
+  airSlow: 0.85,       // in the air (not on the rope) she moves at this fraction of normal speed: same arcs, more hang time
   airBrake: 0.8,       // free flight (not on the rope): sideways speed lost per second, so a fling has a strong start and a short tail
   hopUp: 470,          // jump
   walk: 175,           // running speed on a roof
@@ -573,8 +574,12 @@ export function step(g, dt) {
   // Integrate.
   const onRope = !!h.rope;
   const dir = g.dir || 0;
+  // Free flight runs in slow motion (P.airSlow): the path is the same, it
+  // just takes longer. On the rope and on her feet, time is normal.
+  const fdt = !onRope && h.state === 'air' ? dt * P.airSlow : dt;
+  h.flightDt = fdt;
   if (h.state !== 'ground' || onRope) {
-    h.vy += P.gravity * dt;
+    h.vy += P.gravity * fdt;
     const drag = Math.max(0, 1 - P.airDrag * dt);
     h.vx *= drag; h.vy *= drag;
     if (onRope && h.state === 'swing' && P.swingAssist) {
@@ -597,7 +602,7 @@ export function step(g, dt) {
     } else if (dir && !onRope) {
       if (h.vx * dir < P.walk) h.vx += dir * P.airControl * dt;
     }
-    if (!onRope && h.state === 'air' && Math.abs(h.vx) > P.walk) h.vx *= Math.max(0, 1 - P.airBrake * dt);
+    if (!onRope && h.state === 'air' && Math.abs(h.vx) > P.walk) h.vx *= Math.max(0, 1 - P.airBrake * fdt);
   } else {
     if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * P.walk - h.vx));
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
@@ -628,7 +633,8 @@ export function step(g, dt) {
 function step2(g, dt, onRope, dir) {
   const h = g.hero;
   h.vyBefore = h.vy;
-  let nx = h.x + h.vx * dt, ny = h.y + h.vy * dt;
+  const mdt = h.flightDt ?? dt; h.flightDt = null;
+  let nx = h.x + h.vx * mdt, ny = h.y + h.vy * mdt;
 
   // Rope: an inextensible line from the anchor to her hand.
   if (onRope) {
