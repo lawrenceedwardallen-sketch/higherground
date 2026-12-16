@@ -37,12 +37,12 @@ export const P = {
   pick: 56,            // a touch this close to something solid counts as on it (forgiving: a thumb isn't precise)
   zipSpeed: 1000,
   glideFall: 130,      // parasol open: she sinks no faster than this (px/s)
-  glideCatch: 7,       // how quickly the parasol takes her fall down to that (per second)
-  glideDrag: 0.25,     // parasol open: sideways speed lost per second (a little)
-  glideSteer: 900,     // parasol open: ◀ ▶ push (px/s²), strong enough to turn round mid-air
-  glideSpeed: 320,     // parasol open: ◀ ▶ steer her up to this sideways speed
+  glideCatch: 12,       // how quickly the parasol takes her fall down to that (per second)
+  glideDrag: 0.8,     // parasol open: sideways speed lost per second (a little)
+  glideSteer: 1600,     // parasol open: ◀ ▶ push (px/s²), strong enough to turn round mid-air
+  glideSpeed: 420,     // parasol open: ◀ ▶ steer her up to this sideways speed
   glideDive: 2.4,      // parasol open, ▼: sinks this many times faster
-  glideFloat: 0.55,    // parasol open, ▲: sinks at this fraction (floatier)
+  glideFloat: 0.35,    // parasol open, ▲: sinks at this fraction (floatier)
   tautAbove: 0,
   catchKeep: 0.7,      // when the rope catches, how much of the speed along it is turned into swing (1 = none lost)
   ropeGive: 0.65,      // how much the rope gives as it catches (0 = rigid, snaps; higher = softer)        // above the anchor the rope holds its length (1) or goes slack (0)      // hooking something below her zips her down to it this fast
@@ -647,7 +647,7 @@ export function step(g, dt) {
       if (h.vx * dir < P.walk) h.vx += dir * P.airControl * dt;
     }
     if (!onRope && h.state === 'air' && Math.abs(h.vx) > P.walk) h.vx *= Math.max(0, 1 - P.airBrake * fdt);
-    if (!onRope && h.state === 'air' && h.parasol) h.vx *= Math.max(0, 1 - P.glideDrag * fdt);   // a little drag sideways
+    if (!onRope && h.state === 'air' && h.parasol && !dir) h.vx *= Math.max(0, 1 - P.glideDrag * fdt);   // let go of ◀ ▶: she drifts to a stop (precise landings)
   } else {
     if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * P.walk - h.vx));
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);

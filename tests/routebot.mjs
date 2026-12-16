@@ -120,6 +120,18 @@ export function solveRoute(level, opts = {}) {
           keep(t);
         }
       }
+      if (st === 'air' && !g.hero.rope) {
+        // Glide: open the parasol and steer toward the route, floating,
+        // plain or diving, until she lands (or for a while).
+        for (const vd of [-1, 0, 1]) for (const sec of [0.6, 1.5, 3, 6]) {
+          const t = structuredClone(g);
+          act(t, 'jump'); act(t, 'setPad', dir, vd);
+          run(t, sec, (q) => q.hero.state !== 'air');
+          act(t, 'setPad', 0, 0); act(t, 'jumpUp');
+          settle(t, g.hero.x);
+          keep(t);
+        }
+      }
       if (st === 'climb' || st === 'perch') for (const way of [dir, -dir]) {
         const t = structuredClone(g);
         act(t, 'setPad', way, 0); run(t, 0.05); act(t, 'setPad', 0, 0);
