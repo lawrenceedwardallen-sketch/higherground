@@ -1,6 +1,9 @@
 // Swing prototype: rendering, camera and one-thumb input.
 import * as S from './swing.js';
 import * as R from './rigmotion.js';
+import * as Wt from './water.js';
+import * as Rn from './rain.js';
+import * as Snd from './sound.js';
 
 const canvas = document.getElementById('view');
 const mainCtx = canvas.getContext('2d');
@@ -47,6 +50,10 @@ const anim = R.createAnimator();
 
 // ---------- game ----------
 let g = S.createGame();
+const WORLD_X = [-320, 4450];
+let water = Wt.createWater(WORLD_X[0], WORLD_X[1], g.c.platforms);
+const weather = Rn.createWeather(0.6);
+const waterY = (x) => Wt.height(water, x);
 const HERO_H = 60;               // her standing height, world px
 
 // ---------- canvas and camera ----------
@@ -109,7 +116,7 @@ function pattern(key, scale) {
 // The course never moves, so it is drawn once (and once mirrored for the
 // reflection) at the current zoom; each frame just copies the visible part.
 // The backdrop tiles are pre-scaled the same way.
-const WORLD = { x0: -320, x1: 4450, y0: -620, y1: 70 };
+const WORLD = { x0: WORLD_X[0], x1: WORLD_X[1], y0: -620, y1: 70 };
 let baked = null;
 function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 // Cut a baked layer into tiles and keep only the ones with something in
@@ -210,6 +217,23 @@ function tiles(c, y, k) {
   let x0 = -((cam.x * s * DPR * k) % ww); if (x0 > 0) x0 -= ww;
   for (let x = x0; x < W * DPR; x += ww - 1) ctx.drawImage(c, Math.round(x), Math.round(y));
 }
+function sliced(L, wx0, wy0, band, wobble) {
+  // Copy a baked layer in horizontal bands, each with its own sideways nudge.
+  const dx = sx(wx0) * DPR, dy = sy(wy0) * DPR, Wd = W * DPR, Hd = H * DPR;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const t of L.tiles) {
+    const x = dx + t.x, y = dy + t.y;
+    if (x - 40 > Wd || y > Hd || x + t.w + 40 < 0 || y + t.h < 0) continue;
+    for (let yy = 0; yy < t.h; yy += band) {
+      const Y = y + yy;
+      if (Y > Hd) break;
+      if (Y + band < 0) continue;
+      const hh = Math.min(band, t.h - yy);
+      ctx.drawImage(t.c, 0, yy, t.w, hh, Math.round(x + wobble(t.y + yy)), Math.round(Y), t.w, hh);
+    }
+  }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
 function blit(L, wx0, wy0, wobble) {
   // Copy the visible tiles of a baked world layer.
   const dx = sx(wx0) * DPR, dy = sy(wy0) * DPR, Wd = W * DPR, Hd = H * DPR;
@@ -294,7 +318,7 @@ function drawRigHero(now, dt) {
   const sqY = 1 - 0.16 * feel.squash + 0.1 * feel.stretch, sqX = 1 + 0.12 * feel.squash - 0.07 * feel.stretch;
   ctx.save();
   if (h.state === 'caught') ctx.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(now * 12));
-  const bob = h.state === 'swim' ? Math.sin(now * 2.4) * 1.2 : 0;
+  const bob = h.state === 'swim' ? waterY(h.x) : 0;   // she rides the waves
   // Squash and stretch about her feet.
   ctx.translate(sx(h.x), sy(h.y + S.P.halfH + bob));
   ctx.scale(sqX * s * anim.face, sqY * s);
@@ -449,17 +473,6 @@ function drawRope(now) {
 }
 
 // ---------- weather and birds ----------
-function drawRain(now) {
-  // A light drizzle in screen space, slanting with the wind.
-  ctx.strokeStyle = 'rgba(210,222,235,.22)'; ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let k = 0; k < 70; k += 1) {
-    const sp = 520 + (k % 7) * 40;
-    const x = ((k * 197.3 + now * 60) % (W + 60)) - 30, y = ((k * 131.7 + now * sp) % (H + 40)) - 20;
-    ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 11);
-  }
-  ctx.stroke();
-}
 const birds = { t: 4, flock: [] };
 function stepBirds(dt) {
   birds.t -= dt;
@@ -499,7 +512,7 @@ function stepParts(dt) {
     p.vy += (p.type === 'dust' ? -20 : 900) * dt;
     p.vx *= p.type === 'dust' ? 0.95 : 0.99;
     p.x += p.vx * dt; p.y += p.vy * dt;
-    if (p.type === 'drop' && p.y > 0 && p.vy > 0) { p.life = p.max; if (Math.random() < 0.15) ring(p.x, 0.3); }
+    if (p.type === 'drop' && p.y > waterY(p.x) && p.vy > 0) { p.life = p.max; Wt.splash(water, p.x, 0.4, 5); if (Math.random() < 0.3) ring(p.x, 0.3); }
   }
   for (let k = parts.length - 1; k >= 0; k -= 1) if (parts[k].life >= parts[k].max) parts.splice(k, 1);
 }
@@ -508,7 +521,7 @@ function drawParts() {
     const t = p.life / p.max, a = 1 - t;
     if (p.type === 'ring') {
       ctx.strokeStyle = `rgba(230,238,244,${0.55 * a})`; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.ellipse(sx(p.x), sy(0), (p.size + t * 34 * p.size / 10) * s, (p.size * 0.25 + t * 6) * s, 0, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(sx(p.x), sy(waterY(p.x)), (p.size + t * 34 * p.size / 10) * s, (p.size * 0.25 + t * 6) * s, 0, 0, 7); ctx.stroke();
     } else if (p.type === 'drop') {
       ctx.fillStyle = `rgba(220,232,240,${0.85 * a})`;
       ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), Math.max(1, p.size * s), 0, 7); ctx.fill();
@@ -525,10 +538,21 @@ let wakeT = 0;
 function ambient(dt) {
   const h = g.hero;
   stepBirds(dt);
-  // Drizzle pocks the water now and then.
-  if (Math.random() < dt * 5) ring(cam.x + (Math.random() - 0.5) * W / s, 0.25);
-  // A wake while she swims.
-  if (h.state === 'swim' && Math.abs(h.vx) > 30) { wakeT -= dt; if (wakeT <= 0) { ring(h.x - Math.sign(h.vx) * 8, 0.5); wakeT = 0.28; } }
+  // Water and weather.
+  Rn.stepWeather(weather, dt);
+  Snd.setRain(Rn.intensity(weather));
+  Wt.step(water, dt);
+  Rn.spawnHits(weather, dt, viewNow(), roofs(), waterY, (x) => Wt.splash(water, x, 0.18, 4));
+  // Swimming: a bow wave ahead and a wake behind, a stroke splash now and then.
+  if (h.state === 'swim') {
+    const v = Math.abs(h.vx);
+    if (v > 30) {
+      Wt.splash(water, h.x + Math.sign(h.vx) * 12, -0.9 * dt * 60 * v / 150, 7);
+      Wt.splash(water, h.x - Math.sign(h.vx) * 10, 0.5 * dt * 60 * v / 150, 9);
+      wakeT -= dt;
+      if (wakeT <= 0) { ring(h.x - Math.sign(h.vx) * 8, 0.5); puff('drop', h.x + Math.sign(h.vx) * 6, waterY(h.x) - 2, 3, { speed: 110, spread: 1.2, life: 0.4, size: 1.6 }); Snd.stroke(); wakeT = 0.42; }
+    } else Wt.splash(water, h.x, Math.sin(water.t * 3) * 0.08, 10);   // treading water
+  }
   // Shake decays.
   feel.shake = Math.max(0, feel.shake - dt * 4);
   const k = feel.shake * feel.shake * 7;
@@ -588,11 +612,14 @@ function drawDebris(now) {
   // Floating stepping stones, bobbing (drawn live, not baked).
   for (const p of g.c.platforms) {
     if (p.kind !== 'crates' && p.kind !== 'barrel') continue;
-    const bob = Math.sin(now * 1.7 + p.x) * 1.8;
+    const cx = p.x + p.w / 2, bob = waterY(cx) * 0.9;
     const i = images[p.kind];
     if (!ready(i)) continue;
     const h = p.w * i.naturalHeight / i.naturalWidth;
-    sprite(p.kind, p.x + p.w / 2, p.top + h * (p.kind === 'barrel' ? 0.82 : 0.72) + bob, h);
+    // Ride the surface, tipping with its slope.
+    const base = p.top + h * (p.kind === 'barrel' ? 0.82 : 0.72) + bob;
+    ctx.save(); ctx.translate(sx(cx), sy(base - h / 2)); ctx.rotate(Math.max(-0.25, Math.min(0.25, Wt.slope(water, cx) * 0.8)));
+    ctx.drawImage(i, -p.w * s / 2, -h * s / 2, p.w * s, h * s); ctx.restore();
   }
 }
 function drawWorld(now, dt) {
@@ -603,22 +630,14 @@ function drawWorld(now, dt) {
   drawHero(now, dt);
 }
 
+function viewNow(now = performance.now() / 1000) { return { ctx, sx, sy, s, W, H, cam, now }; }
+let roofCache = null;
+function roofs() {
+  if (!roofCache) roofCache = g.c.platforms.map((p) => ({ x0: p.x, x1: p.x + p.w, y: p.top }));
+  return roofCache;
+}
 function drawWaterFront(now) {
-  // Everything below the surface sits behind murky water; a bright line
-  // and slow ripples mark the surface.
-  const y0 = sy(0);
-  if (y0 >= H) return;
-  const gr = ctx.createLinearGradient(0, y0, 0, Math.min(H, y0 + 160 * s));
-  gr.addColorStop(0, 'rgba(78,96,112,.72)'); gr.addColorStop(1, 'rgba(40,54,66,.92)');
-  ctx.fillStyle = gr; ctx.fillRect(0, y0, W, H - y0);
-  ctx.fillStyle = 'rgba(225,232,238,.5)'; ctx.fillRect(0, y0, W, Math.max(1, s));
-  ctx.fillStyle = 'rgba(220,228,235,.12)';
-  for (let i = 0; i < 50; i += 1) {
-    const yy = y0 + 3 + ((i * 37) % 100) / 100 * (H - y0);
-    const depth = (yy - y0) / Math.max(1, H - y0);
-    const xx = (((i * 173) % (W + 80)) - (cam.x * s) * (0.6 + depth * 0.4) + now * (8 + depth * 12)) % (W + 80);
-    ctx.fillRect(xx < -40 ? xx + W + 80 : xx - 40, yy, 14 + depth * 40, 1 + depth * 1.5);
-  }
+  Wt.drawFront(water, viewNow(now), { wind: weather.wind, sun: 1 - 0.4 * Rn.intensity(weather) });
 }
 
 function drawReflection(now) {
@@ -628,7 +647,14 @@ function drawReflection(now) {
   if (y0 >= H) return;
   ctx.save();
   ctx.beginPath(); ctx.rect(0, y0, W, H - y0); ctx.clip();
-  blit(baked.refl, WORLD.x0, 0, (ty) => Math.sin(ty * 0.03 + now * 1.4) * (1 + ty * 0.01) * DPR);
+  // Cut into thin bands, each nudged sideways: the deeper, the more it
+  // breaks up. Bands near the surface also shift with the waves.
+  const band = 7 * DPR, k = 1 / (s * DPR);
+  sliced(baked.refl, WORLD.x0, 0, band, (ty) => {
+    const d = ty * k;   // world px below the surface
+    const a = (0.5 + d * 0.035) * s * DPR;
+    return Math.sin(d * 0.32 - now * 2.1) * a + Math.sin(d * 0.09 + now * 0.8) * a * 0.9;
+  });
   ctx.restore();
 }
 
@@ -641,9 +667,10 @@ function draw(now, dt = 1 / 60) {
   drawBirds();
   if (!off.world) drawWorld(now, dt);
   if (!off.water) drawWaterFront(now);
+  Rn.drawHits(ctx, viewNow(now), weather, waterY);
   drawParts();
   if (!off.drones) drawDrones(now);
-  drawRain(now);
+  if (!off.rain) Rn.drawRain(ctx, viewNow(now), weather);
   drawTarget(now);
   if (debug) {
     ctx.fillStyle = '#fff'; ctx.font = '12px monospace';
@@ -731,12 +758,12 @@ function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $(
 $('back').onclick = () => { location.href = '../'; };
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); if (mask) S.setMask(g, mask); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
+function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); water = Wt.createWater(WORLD_X[0], WORLD_X[1], g.c.platforms); roofCache = null; if (mask) S.setMask(g, mask); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
 
 // ---------- tuning panel ----------
 // Sliders for the feel numbers in S.P. Changes apply at once, are saved on
 // this phone, and "Copy numbers" gives Law a block to paste back to Claude.
-const TUNE_KEY = 'higherground.swing.tune2';  // tune1 belonged to the dropped Rico-style grapple
+const TUNE_KEY = 'higherground.swing.tune3';  // tune1 belonged to the dropped Rico-style grapple
 const TUNE = [
   ['swingAssist', 'Swing assist', 0, 900, 20, 'Extra push along the swing in the way she is moving'],
   ['launch', 'Lift-off pull', 0, 900, 20, 'Shot from a roof: the yank into the swing'],
@@ -800,8 +827,14 @@ function handleEvents() {
     if (ev === 'attach') { buzz(8); if (h.rope) puff('chip', h.rope.x, h.rope.y, 6, { speed: 120, spread: 6.2, life: 0.4, size: 2 }); }
     if (ev === 'springoff' || ev === 'walljump' || ev === 'hop' || ev === 'leap') { buzz(6); feel.stretch = 1; }
     if (ev === 'walljump') puff('dust', h.x + (h.vx < 0 ? 8 : -8), h.y, 5, { speed: 40, life: 0.5, size: 3 });
-    if (ev === 'leap') { puff('drop', h.x, -2, 14, { speed: 260, spread: 1.6, life: 0.7 }); ring(h.x, 1); }
-    if (ev === 'splash') { puff('drop', h.x, -2, 22, { speed: 300, spread: 1.4, life: 0.8 }); ring(h.x, 1.3); ring(h.x, 0.7); buzz(15); }
+    if (ev === 'leap') { puff('drop', h.x, waterY(h.x) - 2, 14, { speed: 260, spread: 1.6, life: 0.7 }); ring(h.x, 1); Wt.splash(water, h.x, -4, 14); Snd.splash(0.4); }
+    if (ev === 'splash') {
+      const hard = Math.min(1, Math.abs(h.vyBefore || h.vy || 400) / 900);
+      puff('drop', h.x, waterY(h.x) - 2, 16 + Math.round(hard * 20), { speed: 220 + hard * 200, spread: 1.4, life: 0.8 });
+      ring(h.x, 1.3); ring(h.x, 0.7); buzz(15);
+      Wt.splash(water, h.x, 5 + hard * 9, 16);
+      Snd.splash(0.5 + hard * 0.5);
+    }
     if (ev === 'grab') { buzz(6); puff('dust', h.x + h.face * 9, h.y - 10, 4, { speed: 30, life: 0.5, size: 2.5 }); }
     if (ev === 'pullup' || ev === 'climbup') puff('dust', h.x, h.y + S.P.halfH, 4, { speed: 40, life: 0.5, size: 3 });
     if (ev === 'land') {
@@ -810,7 +843,7 @@ function handleEvents() {
       puff('dust', h.x, h.y + S.P.halfH, 3 + Math.round(hard * 8), { speed: 70 + hard * 90, spread: 2.8, life: 0.6, size: 3 });
       if (hard > 0.55) feel.shake = hard;
     }
-    if (ev === 'yank') { buzz([20, 30, 20]); const d = g.drones.find((q) => q.down > 0); if (d) { puff('drop', d.x, -2, 16, { speed: 260, life: 0.8 }); ring(d.x, 1.4); } }
+    if (ev === 'yank') { buzz([20, 30, 20]); const d = g.drones.find((q) => q.down > 0); if (d) { puff('drop', d.x, -2, 16, { speed: 260, life: 0.8 }); ring(d.x, 1.4); Wt.splash(water, d.x, 10, 20); Snd.splash(0.9); } }
     if (ev === 'caught') { buzz(80); $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
   }
@@ -833,8 +866,10 @@ function frame(t) {
   draw(t / 1000, dt);
   requestAnimationFrame(frame);
 }
+// Sound can only start from a touch or key press.
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => Snd.start(), { capture: true });
 resize();
 moveCamera(0, true);
 requestAnimationFrame(frame);
 
-if (debug) window.__sw = { get g() { return g; }, S, cam, sx, sy, skip, get fps() { return fps; } };
+if (debug) window.__sw = { get g() { return g; }, S, cam, sx, sy, skip, get fps() { return fps; }, get water() { return water; }, weather, Wt };

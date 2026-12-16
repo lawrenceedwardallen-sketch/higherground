@@ -14,7 +14,8 @@ const DT = 1 / 120;
 // Each scenario: setup(g), input(g, t), times to capture.
 const SC = {
   idle: { setup: () => {}, input: () => {}, times: [0.2, 0.8, 1.4, 2.0] },
-  walk: { setup: () => {}, input: (g, t) => S.setDir(g, t < 2 ? 1 : 0), times: [0.3, 0.38, 0.46, 0.54, 0.62, 0.7, 0.78, 0.86] , start: { x: -150 } },
+  walk: { setup: () => {}, input: (g, t) => S.setDir(g, t < 1.2 ? 1 : 0), times: [0.04, 0.08, 0.5, 0.54, 0.58, 0.62, 0.66, 0.7, 0.74, 0.78, 1.24, 1.32], start: { x: -150 } },
+  stroll: { setup: () => {}, input: (g, t) => { g.dir = 0; g.hero.vx = 70; }, times: [0.5, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.92], start: { x: -150 } },
   jump: { setup: () => {}, input: (g, t, f) => { if (f === 12) S.jump(g); }, times: [0.12, 0.2, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0] , start: { x: -100 } },
   swing: { setup: (g) => S.shootAt(g, 370, -295), input: () => {}, times: [0.05, 0.12, 0.2, 0.3, 0.42, 0.55, 0.68, 0.8, 0.92, 1.05] },
   release: { setup: (g) => S.shootAt(g, 370, -295), input: (g, t, f) => { if (f === 115) S.hookUp(g); }, times: [0.98, 1.02, 1.1, 1.2, 1.3, 1.45, 1.6, 1.75] },

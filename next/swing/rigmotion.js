@@ -133,6 +133,53 @@ function walk(ph, speed) {
     shN: -0.42 * a * sin(ph), elN: 0.35 + 0.25 * a * Math.max(0, -sin(ph)), wrN: 0.1, handN: 'Open',
     shF: 0.42 * a * sin(ph), elF: 0.35 + 0.25 * a * Math.max(0, sin(ph)), wrF: 0.1, handF: 'Open' };
 }
+// Walking and running. The feet follow paths matched to her speed, so a
+// foot on the ground stays put while the body passes over it; slow is a
+// walk, fast is a run with a moment in the air between steps.
+const ST = solve(basePose());
+const ANKLE_H = Math.max(...soles(ST).slice(0, 2).map((q) => q[1])) - ST.bootN.J[1];
+const STAND_Y = -Math.max(...soles(ST).map((q) => q[1]));     // body offset that puts standing soles at 0
+function gait(an, speed, dt) {
+  const r = clamp((speed - 40) / 140, 0, 1);                  // 0 walk → 1 run
+  const cycle = lerp(30, 58, r), stance = lerp(0.58, 0.36, r);
+  an.walk += speed * dt / cycle;
+  const ph = an.walk % 1;
+  const S = stance * cycle;                                    // how far a planted foot travels under her
+  const lift = lerp(2.5, 9, r);
+  const foot = (q) => {
+    if (q < stance) { const u = q / stance; return { x: S / 2 - S * u, y: 0, boot: 0.1 - 0.5 * smooth(clamp((u - 0.6) / 0.4, 0, 1)) }; }
+    const u = (q - stance) / (1 - stance);
+    // Heel kicks up and back first, then the knee drives through.
+    return { x: -S / 2 + S * smooth(u), y: -lift * Math.sin(PI * Math.pow(u, 0.8)), boot: lerp(-0.6, 0.25, smooth(u)) };
+  };
+  const fN = foot(ph), fF = foot((ph + 0.5) % 1);
+  // The hips sit low enough that a foot at either end of its step still
+  // reaches the ground, and dip as each foot passes under her.
+  const legL = L.leg * 0.97;
+  const reachDrop = legL - Math.sqrt(Math.max(0, legL * legL - (S / 2 + 1) * (S / 2 + 1)));
+  const bounce = reachDrop + 0.3 + lerp(0.4, 1.4, r) * (0.5 + 0.5 * cos(4 * PI * (ph - stance / 2)));
+  const arm = (q) => -lerp(0.35, 0.85, r) * cos(2 * PI * q);   // swings opposite its leg
+  const rot = 0.04 + 0.24 * r;
+  return { pose: { rot, spine: 0.03 + 0.04 * r, neck: -rot * 0.8,
+    shN: arm(ph) + 0.08, elN: lerp(0.35, 1.6, r), wrN: 0.1, handN: r > 0.4 ? 'Grip' : 'Open',
+    shF: arm(ph + 0.5) + 0.08, elF: lerp(0.35, 1.6, r), wrF: 0.1, handF: r > 0.4 ? 'Grip' : 'Open' },
+  feet: { N: fN, F: fF }, bounce };
+}
+function placeGait(p, g, feetY, k) {
+  p.y = lerp(p.y, feetY + STAND_Y + g.bounce, Math.min(1, k * 2));
+  for (const side of ['N', 'F']) {
+    const f = g.feet[side];
+    const hip = solve(p)['thigh' + side].J;
+    const T = [hip[0] + 0.6 + f.x, feetY + f.y - ANKLE_H];
+    const old = { hip: p['hip' + side], kn: p['kn' + side] };
+    legTo(p, side, T, 1);
+    p['hip' + side] = old.hip + wrap(p['hip' + side] - old.hip) * Math.min(1, k * 3);
+    p['kn' + side] = old.kn + wrap(p['kn' + side] - old.kn) * Math.min(1, k * 3);
+    const As = -p.rot + p['hip' + side] + p['kn' + side];
+    p['an' + side] = wrap(f.boot - As);
+  }
+}
+
 function rise() {
   return { rot: -0.06, spine: 0.05, neck: -0.15, shN: 2.6, elN: 0.3, wrN: 0, handN: 'Reach', shF: 2.2, elF: 0.5, wrF: 0, handF: 'Open',
     hipN: 0.75, knN: -1.3, anN: 0.4, hipF: -0.1, knF: -0.45, anF: 0.25 };
@@ -191,14 +238,14 @@ export function animate(an, h, world, dt) {
   an.face = face;
   const vxl = h.vx * face, vy = h.vy;
   const feetY = world.halfH;
-  let target, rate = 14, plant = false, ik = null;
+  let target, rate = 14, plant = false, ik = null, gaitNow = null;
 
   if (h.state === 'ground' || h.state === 'caught') {
     plant = true;
     const speed = Math.abs(h.vx);
     if (h.state === 'caught') target = { ...crouch(0.7), shN: 2.3, elN: 1.7, shF: 2.1, elF: 1.8, neck: 0.3 };
+    else if (speed > 25) { gaitNow = gait(an, speed, dt); target = gaitNow.pose; rate = 16; plant = false; }
     else if (h.landT > 0) target = crouch(clamp(h.landT / 0.25, 0, 1) * clamp(0.5 + (h.impact || 0) / 900, 0.5, 1));
-    else if (speed > 25) { an.walk += speed * dt * (2 * PI / 36); target = walk(an.walk, speed); rate = 18; }
     else target = idle(an.t);
   } else if (h.state === 'swing' || (h.rope && h.state === 'air')) {
     target = swingPose(an, h, world, face);
@@ -232,14 +279,15 @@ export function animate(an, h, world, dt) {
   else if (ik === 'mantle') placeMantle(p, h, world, face);
   else {
     p.x = lerp(p.x, 0, k);
-    if (h.state === 'swim') p.y = lerp(p.y, Math.abs(h.vx) > 30 ? 6 : 10, k);
+    if (h.state === 'swim') p.y = lerp(p.y, Math.abs(h.vx) > 30 ? -3 : 2, k);   // back and head at the surface
   }
   if (ik !== 'climb') an.holds = null;
-  if (plant) {
+  if (gaitNow) placeGait(p, gaitNow, feetY, k);
+  else if (plant) {
     // Plant the lowest sole on the ground line.
     p.y = 0; const s0 = soles(solve(p));
     p.y = feetY - Math.max(...s0.map((q) => q[1]));
-  } else if (!ik && h.state !== 'swim') {
+  } else if (!ik && !gaitNow && h.state !== 'swim') {
     p.y = lerp(p.y, -2, k);
   }
 

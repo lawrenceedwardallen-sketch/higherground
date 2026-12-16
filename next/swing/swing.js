@@ -21,8 +21,8 @@ export const P = {
   releaseForward: 220, // and a push forward, the way she's going
   airDrag: 0.04,       // per second
   hopUp: 470,          // jump
-  walk: 150,           // walking speed on a roof
-  walkAccel: 1400,
+  walk: 175,           // running speed on a roof
+  walkAccel: 2400,
   walkFriction: 10,    // per second on a roof with no input
   airControl: 380,     // sideways push in the air (px/s²)
   pump: 620,           // push along the swing while holding a direction on the rope
