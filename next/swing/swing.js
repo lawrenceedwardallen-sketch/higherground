@@ -166,7 +166,7 @@ export function solidsOf(c) {
 function blocksOf(c) {
   // Poles (block.post) are for hooking and climbing only: she swings past
   // them, never into them.
-  return (c.blocks || []).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: true, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, ghost: !!b.post, block: b }));
+  return (c.blocks || []).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: !b.post, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, ghost: !!b.post, block: b }));
 }
 // Does the line from her hand to a spot pass through anything opaque?
 // (Touching the spot's own surface is fine; going through its body isn't.)
@@ -506,8 +506,10 @@ function attach(g) {
     g.events.push('yank');
     return;
   }
-  if (k.y > h.y + 10 && h.state !== 'climb') {
-    // Below her: no swing, she zips straight down to it.
+  if (k.y > h.y + 10 && k.ledge && k.ledge.x1 - k.ledge.x0 >= 40 && h.state !== 'climb') {
+    // The top of a roof or platform below her: no swing, she zips straight
+    // down onto it. (Anything else below her, a pole top included, is an
+    // ordinary swing: she falls until the rope catches.)
     h.zip = { x: k.x, y: k.y, ledge: k.ledge || null };
     h.state = 'air'; h.wall = null; h.perch = null; h.held = false;
     g.events.push('zip');

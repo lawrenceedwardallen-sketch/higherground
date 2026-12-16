@@ -238,3 +238,15 @@ console.log('ghost poles: passed');
   assert.ok(hit && !hit.nohook, 'chose the hookable ledge over the nearer slick wall');
 }
 console.log('zip and aim: passed');
+// Flying above a pole and hooking its top: an ordinary swing, she keeps
+// going (no zip, no stop on the pole).
+{
+  const g = S.createGame(level({ blocks: [{ x: 593, y: -420, w: 14, h: 1020, post: true }] }));
+  put(g, { x: 450, y: -520, state: 'air', vx: 450, vy: -100 });
+  assert.ok(S.shootAt(g, 600, -420));
+  run(g, 0.05);
+  assert.ok(!g.hero.zip && !g.events.includes('zip'), 'no zip to a pole top');
+  run(g, 0.6);
+  assert.ok(g.hero.x > 640 && g.hero.state !== 'ground', `swung on past the pole (x ${Math.round(g.hero.x)}, ${g.hero.state})`);
+}
+console.log('pole tops below her: passed');
