@@ -357,10 +357,11 @@ function draw(now, dt) {
     [...air.children].forEach((c, i) => c.classList.toggle('gone', i >= left));
     air.style.display = 'flex';
   } else air.style.display = 'none';
-  if (debug) {
-    ctx.fillStyle = '#fff'; ctx.font = '12px monospace';
-    ctx.fillText(`${fps.toFixed(0)} fps · ${h.state} · x ${h.x | 0} y ${h.y | 0} · water ${g.waterY | 0}`, 8, H - 10);
-  }
+  // A small readout (always on while we're testing rooms): what the game
+  // thinks she's doing and what the d-pad is sending, so recordings show it.
+  ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '11px monospace';
+  const w = h.wall;
+  ctx.fillText(`${h.state}${w ? (w.facade ? ' front' : w.post ? ' pole' : ' edge') : ''} · pad ${g.dir || 0},${g.vdir || 0} · x ${h.x | 0} y ${h.y | 0}${debug ? ` · ${fps.toFixed(0)} fps · water ${g.waterY | 0}` : ''}`, 8, H - 8);
 }
 
 function handleEvents(now) {
