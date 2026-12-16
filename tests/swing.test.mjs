@@ -186,6 +186,34 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   S.setDir(g, 1);
   run(g, 1.5);
   assert.ok(g.hero.state === 'climb' && g.hero.y < -60, `on the pole (${g.hero.state} y=${g.hero.y | 0})`);
+  // Keep climbing: she pulls up onto the top and perches there.
+  run(g, 6);
+  assert.equal(g.hero.state, 'perch', `perched on top (${g.hero.state})`);
+  // Jump with nothing held: a leap forward, the way she was going.
+  S.setDir(g, 0); S.jump(g);
+  assert.ok(g.hero.vx > 0 && g.hero.vy < 0, 'leaps forward off the top');
+}
+// Jumping off a pole goes where you aim; with nothing held, onward past it.
+{
+  const g = S.createGame();
+  Object.assign(g.hero, { x: 340, y: 12, state: 'swim', vx: 0, vy: 0 });
+  S.setDir(g, 1); run(g, 1.2);
+  assert.equal(g.hero.state, 'climb');
+  const px = g.hero.x;
+  S.setDir(g, 0); S.jump(g);
+  assert.ok(g.hero.vx > 0 && g.hero.x > px + 10, 'jumps on past the pole, not back');
+  const k = S.createGame();
+  Object.assign(k.hero, { x: 340, y: 12, state: 'swim', vx: 0, vy: 0 });
+  S.setDir(k, 1); run(k, 1.2);
+  S.setDir(k, -1); S.jump(k);
+  assert.ok(k.hero.vx < 0, 'holding back jumps back');
+}
+// Flying past a pole fast doesn't snag her on it.
+{
+  const g = S.createGame(); g.drones = [];
+  Object.assign(g.hero, { x: 300, y: -120, vx: 500, vy: 0, state: 'air' });
+  S.setDir(g, 1); run(g, 0.3);
+  assert.notEqual(g.hero.state, 'climb', 'flew past the pole');
 }
 // Debris floats in the gaps and can be climbed onto from the water.
 {

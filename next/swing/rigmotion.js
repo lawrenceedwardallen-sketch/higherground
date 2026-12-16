@@ -240,12 +240,17 @@ export function animate(an, h, world, dt) {
   const feetY = world.halfH;
   let target, rate = 14, plant = false, ik = null, gaitNow = null;
 
-  if (h.state === 'ground' || h.state === 'caught') {
+  if (h.state === 'ground' || h.state === 'caught' || h.state === 'perch') {
     plant = true;
     const speed = Math.abs(h.vx);
     if (h.state === 'caught') target = { ...crouch(0.7), shN: 2.3, elN: 1.7, shF: 2.1, elF: 1.8, neck: 0.3 };
     else if (speed > 25) { gaitNow = gait(an, speed, dt); target = gaitNow.pose; rate = 16; plant = false; }
     else if (h.landT > 0) target = crouch(clamp(h.landT / 0.25, 0, 1) * clamp(0.5 + (h.impact || 0) / 900, 0.5, 1));
+    else if (h.state === 'perch') {
+      // Balancing on a pole top: arms out a little, a slow sway.
+      const w = Math.sin(an.t * 1.6);
+      target = { ...idle(an.t), rot: 0.03 * w, shN: 0.55 + 0.12 * w, elN: 0.35, shF: 0.45 - 0.12 * w, elF: 0.35, hipN: 0.04, hipF: -0.04 };
+    }
     else target = idle(an.t);
   } else if (h.state === 'swing' || (h.rope && h.state === 'air')) {
     target = swingPose(an, h, world, face);
@@ -419,7 +424,7 @@ function placeMantle(p, h, world, face) {
   const m = h.mantle, k = h.mantleK || 0;
   if (!m) return;
   // The roof corner she's pulling over, in body-local coordinates.
-  const Cx = m.tx - m.side * (world.halfW + 8), Cy = m.ty + world.halfH;
+  const Cx = m.cx ?? m.tx - m.side * (world.halfW + 8), Cy = m.ty + world.halfH;
   const cx = (Cx - h.x) * face, cy = Cy - h.y;
   p.x = 0; p.y = 0;
   const s0 = solve(p);
