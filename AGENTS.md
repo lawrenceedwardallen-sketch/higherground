@@ -38,11 +38,11 @@ Update `HANDOFF.md` (finished, half-done, next; questions for Law under "Questio
 
 - **Plain JavaScript, no build step.** ES modules, canvas 2D, no frameworks, no bundler, no npm runtime dependencies, unless `docs/DECISIONS.md` says otherwise.
 - **Mobile first.** A phone held upright, touch input, about 390×844 CSS pixels. Desktop with a mouse must also work.
-- **Controls:** one thumb plays. Hold to hook, release to let go. Two fingers move the camera where a camera move is needed (the tower).
+- **Controls (swing):** landscape only; on a phone held upright the game box is turned 90° (`layout()` in `next/swing/main.js`). Left thumb: a ◀ ▶ pad (walk, swim, pump the swing). Right thumb: jump and a hook button (hold to swing, let go to fly). Every button takes its own finger. Two fingers move the camera in the tower.
 - **Performance budget:** 60 fps on a mid-range phone. Cache what doesn't change every frame (see `paintLayer` in `next/tower/main.js`); measure with CPU throttling before pushing visual work.
 - **Platform layer:** anything that exists only in the app version (ads, purchases, haptics beyond `navigator.vibrate`, cloud saves) goes behind one module, `platform.js`, with browser stand-ins.
 - **Game logic is testable.** Keep rules and physics free of rendering and DOM code so they run in Node. Run `for t in tests/*.test.mjs; do node $t || exit 1; done` before every commit and add a test for every new rule.
-- **Size the canvas from its real box** (`getBoundingClientRect`), never from `100vh` or `innerHeight`.
+- **Size the canvas from its real box** (`getBoundingClientRect`), never from `100vh` or `innerHeight`. Exception: inside the turned landscape box, use its `clientWidth`/`clientHeight` (the bounding rect reports the turned size).
 - **Art:** Law supplies painted art made from the prompts in his doc "Higher Ground art prompts". Keep it in the prototype's `art/` folder. Code-drawn art must match its palette: muted blue-grey and olive, warm amber lamplight.
 
 ## Where things are

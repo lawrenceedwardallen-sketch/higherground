@@ -5,6 +5,7 @@ const canvas = document.getElementById('view');
 const mainCtx = canvas.getContext('2d');
 let ctx = mainCtx;  // helpers draw into whichever context is current (the screen or a baked layer)
 const $ = (id) => document.getElementById(id);
+const gameEl = $('game');
 const debug = new URLSearchParams(location.search).has('debug');
 
 // ---------- art ----------
@@ -12,7 +13,7 @@ const ART = '../art/';
 const SPR = './sprites/';
 const images = {};
 function img(key, src) { const i = new Image(); i.src = src; images[key] = i; return i; }
-for (const n of ['hero-hang', 'hero-tuck', 'hero-fly', 'hero-land', 'hero-swim', 'hero-stand', 'kid', 'hook', 'drone',
+for (const n of ['hero-idle', 'hero-walk', 'hero-jump', 'hero-hang', 'hero-tuck', 'hero-fly', 'hero-land', 'hero-swim', 'hero-stand', 'kid', 'hook', 'drone',
   'pole', 'light', 'sign', 'tree', 'billboard', 'car', 'shelter', 'boat', 'raft', 'roofedge', 'window', 'wall', 'tower']) img(n, `${SPR}${n}.png`);
 img('sky', `${ART}backdrops/act1-sky.jpg`);
 img('far', `${ART}backdrops/act1-far.png`);
@@ -26,19 +27,32 @@ const ready = (i) => i && i.complete && i.naturalWidth > 0;
 
 // ---------- game ----------
 let g = S.createGame();
-const HERO_H = 54;               // her standing height, world px
+const HERO_H = 60;               // her standing height, world px
 
 // ---------- canvas and camera ----------
 let W = 0, H = 0, DPR = 1, s = 1;
 const cam = { x: 0, y: -200 };
+// Always landscape: on a phone held upright the whole game is turned 90
+// degrees clockwise, so it reads right when the phone is turned sideways
+// (rotation lock on or off).
+let turned = false;
+function layout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  turned = vh > vw;
+  const w = turned ? vh : vw, h = turned ? vw : vh;
+  Object.assign(gameEl.style, { width: `${w}px`, height: `${h}px`,
+    left: turned ? `${vw}px` : '0px', transform: turned ? 'rotate(90deg)' : 'none' });
+}
 function resize() {
-  const r = canvas.getBoundingClientRect();
+  layout();
+  // Size from the game box's own layout size (not getBoundingClientRect,
+  // which reports the turned box).
   DPR = Math.min(2, window.devicePixelRatio || 1);
-  W = r.width; H = r.height;
+  W = gameEl.clientWidth; H = gameEl.clientHeight;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   // Landscape: see about 760 world px across. Portrait: get closer (520),
   // so she isn't tiny, and lean the camera ahead of her instead.
-  s = Math.min(W / (W > H ? 760 : 520), H / 560);
+  s = Math.min(W / 760, H / 560);
   baked = null;
 }
 window.addEventListener('resize', resize);
@@ -46,12 +60,12 @@ const sx = (x) => (x - cam.x) * s + W / 2;
 const sy = (y) => (y - cam.y) * s + H / 2;
 function camTargetY() {
   // Keep the water low on screen; follow her up when she climbs.
-  const lowest = -((W > H ? 0.22 : 0.33) * H) / s;
+  const lowest = -(0.2 * H) / s;
   return Math.min(g.hero.y + 20, lowest);
 }
 function moveCamera(dt, snap) {
   const h = g.hero;
-  const lead = Math.max(-140, Math.min(140, h.vx * 0.35)) + h.face * (W > H ? 50 : 90);
+  const lead = Math.max(-140, Math.min(140, h.vx * 0.35)) + h.face * 60;
   const tx = Math.max(-200 + (W / 2) / s, Math.min(g.c.length - (W / 2) / s + 100, h.x + lead));
   const k = snap ? 1 : Math.min(1, dt * 3.5);
   cam.x += (tx - cam.x) * k;
@@ -211,13 +225,17 @@ function drawKid(now) {
 function heroFrame(h) {
   if (h.state === 'swing' || (h.rope && h.state !== 'ground')) return 'hero-hang';
   if (h.state === 'swim') return 'hero-swim';
-  if (h.state === 'ground' || h.state === 'caught') return h.landT > 0 ? 'hero-land' : 'hero-stand';
-  if (h.vy < -120) return 'hero-tuck';
+  if (h.state === 'ground' || h.state === 'caught') {
+    if (h.landT > 0) return 'hero-land';
+    if (Math.abs(h.vx) > 25) return Math.floor(g.t / 0.16) % 2 ? 'hero-walk' : 'hero-idle';
+    return 'hero-stand';
+  }
+  if (h.vy < -120) return h.rope === null && Math.abs(h.vx) < 200 ? 'hero-jump' : 'hero-tuck';
   return Math.abs(h.vx) > 180 ? 'hero-fly' : 'hero-tuck';
 }
 // World scale for each frame: the pose sheet and the standing art were
 // drawn at different sizes.
-const FRAME_H = { 'hero-hang': HERO_H * 1.28, 'hero-tuck': HERO_H * 0.86, 'hero-fly': HERO_H * 0.96, 'hero-land': HERO_H * 0.66, 'hero-swim': HERO_H * 0.42, 'hero-stand': HERO_H };
+const FRAME_H = { 'hero-idle': HERO_H, 'hero-walk': HERO_H, 'hero-jump': HERO_H * 0.9, 'hero-hang': HERO_H * 1.28, 'hero-tuck': HERO_H * 0.86, 'hero-fly': HERO_H * 0.96, 'hero-land': HERO_H * 0.66, 'hero-swim': HERO_H * 0.42, 'hero-stand': HERO_H };
 
 function drawHero(now) {
   const h = g.hero;
@@ -241,7 +259,7 @@ function drawHero(now) {
   } else {
     let base = h.y + S.P.halfH;
     if (key === 'hero-swim') base = 9 + Math.sin(now * 2.4) * 1.5;  // head and shoulders above the surface, bobbing
-    if (key === 'hero-tuck' || key === 'hero-fly') base = h.y + fh / 2;
+    if (key === 'hero-tuck' || key === 'hero-fly' || key === 'hero-jump') base = h.y + fh / 2;
     ctx.translate(sx(h.x), sy(base));
     if (key === 'hero-fly') ctx.rotate(Math.atan2(h.vy, Math.abs(h.vx)) * 0.4 * (flip ? -1 : 1));
     if (flip) ctx.scale(-1, 1);
@@ -381,28 +399,60 @@ function draw(now) {
   }
 }
 
-// ---------- input: one thumb ----------
-// Press on her right side to reach right, left side to reach left.
-let pointer = null;
-canvas.addEventListener('pointerdown', (e) => {
-  if (pointer !== null) return;
-  pointer = e.pointerId;
-  canvas.setPointerCapture(e.pointerId);
-  const dir = e.clientX < sx(g.hero.x) ? -1 : 1;
-  S.press(g, dir);
-  hideHint();
-});
-const lift = (e) => { if (e.pointerId !== pointer) return; pointer = null; S.release(g); };
-canvas.addEventListener('pointerup', lift);
-canvas.addEventListener('pointercancel', lift);
-const keys = new Set();
+// ---------- input: buttons ----------
+// Left thumb: a two-way pad (slide between ◀ and ▶). Right thumb: jump,
+// and the hook (hold to swing, let go to fly). Each takes its own finger.
+let padDir = 0, keyDir = 0;
+const pushDir = () => S.setDir(g, padDir || keyDir);
+function holdButton(el, down, up, move) {
+  let id = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (id !== null) return;
+    id = e.pointerId; el.setPointerCapture(id); el.classList.add('on');
+    down(e); hideHint();
+  });
+  if (move) el.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  const end = (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('on'); up(e); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
+}
+function padFrom(e) {
+  // Which half of the pad is the thumb over? Works turned or not.
+  const r = $('pad').getBoundingClientRect();
+  const along = turned ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+  const d = along < 0.5 ? -1 : 1;
+  if (d !== padDir) { padDir = d; pushDir(); }
+  $('padL').classList.toggle('on', d < 0); $('padR').classList.toggle('on', d > 0);
+}
+holdButton($('pad'), padFrom, () => { padDir = 0; pushDir(); $('padL').classList.remove('on'); $('padR').classList.remove('on'); }, padFrom);
+holdButton($('hook'), () => S.hookDown(g), () => S.hookUp(g));
+holdButton($('jump'), () => S.jump(g), () => {});
+
+const keys = { left: false, right: false };
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  const dir = e.key === 'ArrowLeft' || e.key === 'a' ? -1 : e.key === 'ArrowRight' || e.key === 'd' || e.key === ' ' ? (e.key === ' ' ? g.hero.face || 1 : 1) : 0;
-  if (!dir) return;
-  e.preventDefault(); keys.add(e.key); S.press(g, dir); hideHint();
+  const k = e.key;
+  if (k === 'ArrowLeft' || k === 'a') keys.left = true;
+  else if (k === 'ArrowRight' || k === 'd') keys.right = true;
+  else if (k === ' ' || k === 'z' || k === 'Shift') S.hookDown(g);
+  else if (k === 'ArrowUp' || k === 'w' || k === 'x') S.jump(g);
+  else return;
+  e.preventDefault(); keyDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); pushDir(); hideHint();
 });
-window.addEventListener('keyup', (e) => { if (keys.delete(e.key)) S.release(g); });
+window.addEventListener('keyup', (e) => {
+  const k = e.key;
+  if (k === 'ArrowLeft' || k === 'a') keys.left = false;
+  else if (k === 'ArrowRight' || k === 'd') keys.right = false;
+  else if (k === ' ' || k === 'z' || k === 'Shift') S.hookUp(g);
+  keyDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); pushDir();
+});
+
+$('full').onclick = async () => {
+  // Android: full screen and lock to landscape. iPhone ignores this; the
+  // game still draws sideways.
+  try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch (e) { /* not supported */ }
+};
 
 let hintTimer = setTimeout(() => {}, 0);
 function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = '0'; }, 2500); }
@@ -410,7 +460,7 @@ function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $(
 $('back').onclick = () => { location.href = '../'; };
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { g = S.createGame(); $('card').style.display = 'none'; moveCamera(0, true); }
+function restart() { g = S.createGame(); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
 
 // ---------- events → feel ----------
 function buzz(ms) { try { navigator.vibrate?.(ms); } catch (e) { /* no haptics */ } }

@@ -12,15 +12,38 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   assert.ok(Math.abs(g.hero.y + g.hero.halfH - -110) < 1 || Math.abs(g.hero.y - (-110 - S.P.halfH)) < 1, 'stands on the roof');
 }
 
-// Tap = hop; hold = hook.
+// Jump button; hook button hooks the pole ahead.
 {
   const g = S.createGame();
-  S.press(g, 1); S.step(g, 0.05); S.release(g);
-  assert.ok(g.events.includes('hop'), 'a quick tap hops');
+  S.jump(g); S.step(g, 0.05);
+  assert.ok(g.events.includes('hop') && g.hero.vy < 0, 'jump');
   const h = S.createGame();
-  S.press(h, 1); run(h, 0.4);
-  assert.ok(h.events.includes('attach'), 'holding hooks the pole');
+  S.hookDown(h); run(h, 0.4);
+  assert.ok(h.events.includes('attach'), 'holding the hook button hooks the pole');
   assert.ok(h.hero.rope, 'on the rope');
+}
+
+// Walking: right walks right and stops at the roof edge? (She walks off it.)
+{
+  const g = S.createGame();
+  S.setDir(g, 1); run(g, 0.5);
+  assert.ok(g.hero.vx > 100 && g.hero.x > 170, 'walking right');
+  S.setDir(g, 0); run(g, 0.4);
+  assert.ok(Math.abs(g.hero.vx) < 20 || g.hero.state !== 'ground', 'stops when let go');
+}
+
+// Pumping: holding a direction on the rope adds energy.
+{
+  const peak = (pump) => {
+    const g = S.createGame();
+    S.hookDown(g); let v = 0;
+    for (let i = 0; i < 2 / DT; i += 1) {
+      if (pump && g.hero.rope) S.setDir(g, g.hero.vx >= 0 ? 1 : -1);
+      S.step(g, DT); v = Math.max(v, Math.hypot(g.hero.vx, g.hero.vy));
+    }
+    return v;
+  };
+  assert.ok(peak(true) > peak(false) + 20, 'pumping swings harder');
 }
 
 // Targeting: right picks the pole ahead; left from the start finds nothing.
@@ -64,9 +87,8 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   run(g, 1);
   assert.equal(g.hero.state, 'swim');
   assert.ok(Math.abs(g.hero.y) < 20, 'floating at the surface');
-  S.press(g, 1); g.hero.hook = null; // swim, don't hook
-  // Swim right until the car (low platform) is reached.
-  for (let i = 0; i < 600 && g.hero.state === 'swim'; i += 1) { g.hero.hook = null; g.hero.rope = null; S.step(g, DT); }
+  S.setDir(g, 1); // swim right
+  for (let i = 0; i < 600 && g.hero.state === 'swim'; i += 1) S.step(g, DT);
   assert.equal(g.hero.state, 'ground', 'climbed onto the car');
 }
 
@@ -100,9 +122,9 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
 {
   const g = S.createGame();
   const d = g.drones[0];
-  Object.assign(g.hero, { x: 2300, y: -300, vx: 0, vy: 0, state: 'air' });
+  Object.assign(g.hero, { x: 2300, y: -200, vx: 0, vy: 0, state: 'air', face: 1 });
   d.x = 2360; d.y = -345;
-  S.press(g, 1); run(g, 0.2);
+  S.hookDown(g); run(g, 0.2);
   assert.ok(g.events.includes('yank'), 'yanked');
   assert.ok(d.down > 0, 'drone is down');
 }
@@ -115,37 +137,59 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
 }
 
 function solve() {
-  let g = S.createGame();
-  g.drones = [];  // the bot ignores the drone; a person hides or yanks it
-  let swings = 0;
-  for (let guard = 0; guard < 60 && !g.rescued; guard += 1) {
-    // Hook toward the right (or hop if nothing's in reach) and try each release time.
-    let best = null;
-    for (let k = 2; k <= 70; k += 2) {
-      const trial = structuredClone(g);
-      S.press(trial, 1);
-      let ok = true;
-      for (let i = 0; i < k * 0.025 / DT; i += 1) S.step(trial, DT);
-      if (!trial.hero.rope && trial.hero.state !== 'ground') ok = trial.hero.state !== 'swim';
-      S.release(trial);
-      // Fly until landing, grabbing nothing, or splashing.
-      for (let i = 0; i < 3 / DT; i += 1) {
-        S.step(trial, DT);
-        if (trial.hero.state === 'ground' || trial.hero.state === 'swim' || trial.rescued) break;
-        // Mid-air, try hooking the next anchor if one is ahead.
-        if (S.pickTarget(trial, 1) && trial.hero.vy > 0 && trial.hero.x > g.hero.x + 40) break;
-      }
-      if (!ok || trial.hero.state === 'swim') continue;
-      // Only keep states she can carry on from: on a roof, or with something to hook.
-      if (!trial.rescued && trial.hero.state !== 'ground' && !S.pickTarget(trial, 1)) continue;
-      const score = trial.hero.x + (trial.rescued ? 1e6 : 0);
-      if (!best || score > best.score) best = { score, g: trial };
+  // Beam search: each round, every kept state tries every way of acting
+  // (hold the hook for k steps with or without pumping, or walk and jump),
+  // and the best few distinct results carry on. Only states she can carry
+  // on from count: on a roof, or in the air with something to hook.
+  const start = S.createGame();
+  start.drones = [];  // the bot ignores the drone; a person hides or yanks it
+  let beam = [start];
+  const flyOut = (trial, x0) => {
+    for (let i = 0; i < 3 / DT; i += 1) {
+      S.step(trial, DT);
+      if (trial.hero.state === 'ground' || trial.hero.state === 'swim' || trial.rescued) break;
+      if (S.pickTarget(trial, 1) && trial.hero.vy > 0 && trial.hero.x > x0 + 40) break;
     }
-    if (!best) break;
-    if (best.g.hero.x <= g.hero.x + 1 && !best.g.rescued) break;
-    g = best.g; swings += 1;
+  };
+  let farthest = start, rounds = 0;
+  for (; rounds < 40; rounds += 1) {
+    const next = [];
+    const keep = (trial, from) => {
+      if (trial.hero.state === 'swim') return;
+      if (!trial.rescued && trial.hero.state !== 'ground' && !S.pickTarget(trial, 1)) return;
+      if (trial.hero.x <= from.hero.x + 5 && !trial.rescued) return;
+      next.push(trial);
+    };
+    for (const g of beam) {
+      for (const pump of [0, 1]) for (let k = 2; k <= 70; k += 3) {
+        const trial = structuredClone(g);
+        S.setDir(trial, 1); S.hookDown(trial); S.setDir(trial, pump);
+        for (let i = 0; i < k * 0.025 / DT; i += 1) S.step(trial, DT);
+        S.setDir(trial, 0); S.hookUp(trial);
+        flyOut(trial, g.hero.x);
+        keep(trial, g);
+      }
+      if (g.hero.state === 'ground') for (let k = 0; k <= 30; k += 3) {
+        const trial = structuredClone(g);
+        S.setDir(trial, 1);
+        for (let i = 0; i < k * 0.025 / DT; i += 1) S.step(trial, DT);
+        S.jump(trial);
+        for (let i = 0; i < 0.3 / DT; i += 1) S.step(trial, DT);
+        S.setDir(trial, 0);
+        flyOut(trial, g.hero.x);
+        keep(trial, g);
+      }
+    }
+    const done = next.find((t) => t.rescued);
+    if (done) return { rescued: true, x: done.hero.x, swings: rounds + 1, t: done.t };
+    if (!next.length) break;
+    next.sort((a, b) => b.hero.x - a.hero.x);
+    // Keep up to 8, at least 60 px apart, so the beam doesn't collapse to one spot.
+    beam = [];
+    for (const t of next) if (beam.length < 8 && beam.every((b) => Math.abs(b.hero.x - t.hero.x) > 60 || b.hero.state !== t.hero.state)) beam.push(t);
+    if (beam[0].hero.x > farthest.hero.x) farthest = beam[0];
   }
-  return { rescued: g.rescued, x: g.hero.x, swings, t: g.t };
+  return { rescued: false, x: farthest.hero.x, swings: rounds, t: farthest.t };
 }
 
 console.log('swing: all passed');

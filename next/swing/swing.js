@@ -13,14 +13,17 @@ export const P = {
   releaseBoost: 1.1,   // speed kept when letting go of a swing
   releaseLift: 90,     // a little upward kick on release
   airDrag: 0.04,       // per second
-  hopUp: 430, hopSide: 230,
+  hopUp: 470,          // jump
+  walk: 150,           // walking speed on a roof
+  walkAccel: 1400,
   walkFriction: 10,    // per second on a roof with no input
+  airControl: 260,     // sideways push in the air (px/s²)
+  pump: 520,           // push along the swing while holding a direction on the rope
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 90,
   swimTime: 7,         // seconds in the water before she's pulled back to the checkpoint
   climbOut: 46,        // a platform this close above the water can be climbed onto
-  tapTime: 0.14,       // a press shorter than this on a roof is a hop
 };
 
 export const DRONE = {
@@ -69,7 +72,7 @@ export function course() {
     props: [
       { type: 'pole', x: 370, h: 340 },
       { type: 'light', x: 905, h: 360 },
-      { type: 'sign', x: 1210, h: 340 },
+      { type: 'sign', x: 1210, h: 380 },
       { type: 'tree', x: 1820, h: 350 },
       { type: 'billboard', x: 1990, h: 330 },
       { type: 'pole', x: 2800, h: 350 },
@@ -113,6 +116,7 @@ export function createGame(c = course()) {
     },
     drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0 })),
     rescued: false,
+    dir: 0,
     events: [],
   };
   return g;
@@ -139,32 +143,35 @@ export function pickTarget(g, dir) {
 }
 
 // ---------- input ----------
-// press(dir): a finger goes down on her left (-1) or right (1).
-// release(): the finger lifts.
-export function press(g, dir) {
+// Three controls: a direction (-1, 0, 1) from the left-hand buttons, a hook
+// button (hold to swing, let go to fly) and a jump button.
+export function setDir(g, dir) {
+  const h = g.hero;
+  g.dir = dir;
+  if (dir) h.face = dir;
+}
+export function hookDown(g) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught') return;
-  h.face = dir;
-  h.pressT = 0; h.pressDir = dir; h.held = true;
-  // On a roof a short press is a hop; wait to see. Anywhere else, hook now.
-  if (h.state !== 'ground') fireHook(g, dir);
+  h.held = true;
+  if (!h.rope && !h.hook) fireHook(g, g.dir || h.face || 1);
 }
-export function release(g) {
+export function hookUp(g) {
   const h = g.hero;
-  if (!h.held) return;
   h.held = false;
-  if (h.state === 'ground' && !h.rope && !h.hook && h.pressT < P.tapTime) {
-    hop(g, h.pressDir);
-  }
   h.hook = null;
   if (h.rope) letGo(g);
 }
-
-function hop(g, dir) {
+export function jump(g) {
   const h = g.hero;
-  h.vy = -P.hopUp; h.vx = dir * P.hopSide; h.state = 'air'; h.face = dir;
+  if (h.state !== 'ground' || h.rope) return;
+  h.vy = -P.hopUp; h.state = 'air';
   g.events.push('hop');
 }
+// The old one-thumb scheme, kept for tests and the keyboard: press = hook
+// toward dir, release = let go.
+export function press(g, dir) { setDir(g, dir); hookDown(g); }
+export function release(g) { setDir(g, 0); hookUp(g); }
 
 function fireHook(g, dir) {
   const h = g.hero;
@@ -210,13 +217,6 @@ export function step(g, dt) {
     if (h.caughtT <= 0) respawn(g);
     return;
   }
-  if (h.held) h.pressT += dt;
-  // A held press on a roof turns into a hook once it's clearly not a tap.
-  if (h.held && h.state === 'ground' && !h.rope && !h.hook && h.pressT >= P.tapTime && !h.triedHook) {
-    h.triedHook = true;
-    fireHook(g, h.pressDir);
-  }
-  if (!h.held) h.triedHook = false;
 
   // Hook in flight.
   if (h.hook) {
@@ -228,12 +228,23 @@ export function step(g, dt) {
 
   // Integrate.
   const onRope = !!h.rope;
+  const dir = g.dir || 0;
   if (h.state !== 'ground' || onRope) {
     h.vy += P.gravity * dt;
     const drag = Math.max(0, 1 - P.airDrag * dt);
     h.vx *= drag; h.vy *= drag;
+    if (dir && onRope && h.state === 'swing') {
+      // Pump: push along the swing (perpendicular to the rope).
+      const rx = h.x - h.rope.x, ry = h.y - P.handUp - h.rope.y, rl = Math.hypot(rx, ry) || 1;
+      let tx = ry / rl, ty = -rx / rl;           // a tangent
+      if (tx * dir < 0) { tx = -tx; ty = -ty; }  // the one pointing the way she's pushing
+      h.vx += tx * P.pump * dt; h.vy += ty * P.pump * dt;
+    } else if (dir && !onRope) {
+      if (h.vx * dir < P.walk) h.vx += dir * P.airControl * dt;
+    }
   } else {
-    h.vx *= Math.max(0, 1 - P.walkFriction * dt);
+    if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * P.walk - h.vx));
+    else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
   if (onRope && h.held && h.rope.len > P.minRope) h.rope.len = Math.max(P.minRope, h.rope.len - P.reel * dt);
@@ -274,7 +285,8 @@ export function step(g, dt) {
     h.state = onRope ? 'swing' : 'air';
   }
   if (h.landT > 0) h.landT -= dt;
-  if (Math.abs(h.vx) > 5 && h.state !== 'swing') h.face = Math.sign(h.vx);
+  if (dir) h.face = dir;
+  else if (Math.abs(h.vx) > 30 && h.state !== 'swing' && h.state !== 'ground') h.face = Math.sign(h.vx);
 
   // Into the water.
   if (h.y - P.halfH * 0.3 > 0) {
@@ -293,7 +305,8 @@ function stepSwim(g, dt) {
   // Float with the head just above the surface.
   const rest = P.halfH * 0.55;
   h.vy += (rest - h.y) * 30 * dt; h.vy *= Math.max(0, 1 - 6 * dt);
-  if (h.held && !h.hook && !h.rope) h.vx += (h.pressDir * P.swimSpeed - h.vx) * Math.min(1, 4 * dt);
+  const dir = g.dir || 0;
+  if (dir) h.vx += (dir * P.swimSpeed - h.vx) * Math.min(1, 4 * dt);
   else h.vx *= Math.max(0, 1 - 3 * dt);
   h.x += h.vx * dt; h.y += h.vy * dt;
   if (Math.abs(h.vx) > 5) h.face = Math.sign(h.vx);
@@ -320,6 +333,7 @@ function stepSwim(g, dt) {
 export function respawn(g) {
   const h = g.hero;
   Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false });
+  g.dir = 0;
   g.events.push('respawn');
 }
 
@@ -411,7 +425,7 @@ function checkDetection(g, dt) {
 
 function checkRescue(g) {
   const h = g.hero, s = g.c.survivor;
-  if (Math.abs(h.x - s.x) < 60 && Math.abs(h.y + P.halfH - s.y) < 30 && h.state === 'ground') {
+  if (Math.abs(h.x - s.x) < 70 && Math.abs(h.y + P.halfH - s.y) < 30 && h.state === 'ground') {
     g.rescued = true; g.events.push('rescued');
   }
 }
