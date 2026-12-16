@@ -410,7 +410,7 @@ export function shootAt(g, wx, wy) {
     g.events.push('clink');
     return false;
   }
-  if (hit && !hit.drone) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
+  if (hit && !hit.drone && !(g.c.water && isBuilding(hit.solid) && hit.solid.plat)) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
   const d = hit ? Math.hypot(hit.x - ox, hit.y - oy) : Infinity;
   if (!hit || d > P.maxRope) {
     const a = Math.atan2(wy - oy, wx - ox), L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
@@ -447,7 +447,7 @@ export function jump(g) {
   if (h.state === 'climb') {
     // The jump button: aimed with left or right if held; otherwise onward
     // past a pole, or away from a wall.
-    leapOff(g, g.dir || (h.wall.post ? h.wall.side : -h.wall.side));
+    leapOff(g, g.dir || (h.wall.facade ? h.face || 1 : h.wall.post ? h.wall.side : -h.wall.side));
     return;
   }
   if (h.state === 'perch') {
@@ -535,6 +535,7 @@ function attach(g) {
       const top = bld && (k.ledge || Math.abs(k.y - k.solid.y0) < P.pick);
       const side = k.x >= h.x ? 1 : -1;
       h.zip = top || !bld ? { x: k.x, y: (k.ledge || k.solid).y0, ledge: k.ledge || k.solid, t: 0 }
+        : k.solid.plat ? { x: k.x, y: k.y, front: true, t: 0 }          // a building's front: to the spot, and hold on
         : { x: k.x, y: k.y, wall: { side, face: side > 0 ? k.solid.x0 : k.solid.x1 }, t: 0 };
       h.state = 'air'; h.wall = null; h.perch = null; h.held = false; h.rope = null;
       g.events.push('zip');
@@ -784,6 +785,7 @@ function stepZip(g, dt) {
   let tx = z.x, ty = z.y - P.halfH;
   if (z.ledge) tx = Math.max(z.ledge.x0 + P.halfW, Math.min(z.ledge.x1 - P.halfW, tx));
   if (z.wall) { tx = z.wall.face - z.wall.side * P.halfW; ty = z.y + P.handUp; }
+  if (z.front) { tx = z.x; ty = z.y + P.handUp; }
   const dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy), stp = P.zipSpeed * dt;
   const k = d <= stp ? 1 : stp / d;
   h.vx = dx / (d || 1) * P.zipSpeed; h.vy = dy / (d || 1) * P.zipSpeed;
@@ -794,6 +796,11 @@ function stepZip(g, dt) {
     h.zip = null; h.state = 'ground'; h.vx = 0; h.vy = 0; h.landT = 0.2; h.impact = 300;
     g.events.push('land');
     if (!h.lit && !res.box.plat?.float) setCheckpoint(g);
+  } else if (z.front && k === 1) {
+    // At the spot on the building's front: hold on there.
+    h.zip = null; h.vx = 0; h.vy = 0;
+    const w = grabbable(g, h);
+    if (w) startClimb(g, w);
   } else if (z.wall && (res.hitX || k === 1)) {
     // At the wall: grab it.
     h.zip = null; h.vx = 0; h.vy = 0;
@@ -888,6 +895,13 @@ function climbables(g) {
 // Up on the pad grabs whatever she's at: a pole she's across, or a wall
 // she's touching.
 function grabbable(g, h) {
+  // A data level: the front of any building she's in front of (below its
+  // roof) is a climbing face, wherever she is on it.
+  if (g.c.water) {
+    const b = g.boxes.find((q) => q.plat && !q.plat.float && !q.broken && q.surf !== 'nohook'
+      && h.x >= q.x0 && h.x <= q.x1 && h.y + P.halfH > q.y0 + 6 && h.y - P.halfH < (q.plat.bottom ?? 0) + 2);
+    if (b) return { facade: true, x: h.x, side: h.face || 1, x0: b.x0, x1: b.x1, top: b.y0, bottom: b.plat.bottom ?? 0, ledge: b.plat };
+  }
   for (const c of climbables(g)) {
     if (c.box && c.box.broken) continue;
     if (h.y + P.halfH < c.top + 6 || h.y - P.halfH > c.bottom + 2) continue;  // her body must overlap its height
@@ -904,19 +918,6 @@ function grabbable(g, h) {
 export function canGrab(g) { const h = g.hero; return ['air', 'ground', 'swim', 'swing'].includes(h.state) && !!grabbable(g, h); }
 function tryGrab(g, h) {
   if (!(g.vdir < 0)) return false;
-  // Swimming in front of a building (data levels): ▲ takes her to its
-  // nearest wall to climb out.
-  if (h.state === 'swim' && g.c.water) {
-    const b = g.boxes.find((q) => q.plat && !q.plat.float && !q.broken && q.surf !== 'nohook' && h.x > q.x0 && h.x < q.x1 && q.y0 < h.y);
-    if (b) {
-      const c = climbables(g).find((q) => q.ledge === b.plat);
-      if (c) {
-        const left = h.x - b.x0 < b.x1 - h.x;
-        startClimb(g, { x: left ? b.x0 : b.x1, side: left ? 1 : -1, top: c.top, bottom: c.bottom, ledge: c.ledge });
-        return true;
-      }
-    }
-  }
   const w = grabbable(g, h);
   if (!w) return false;
   startClimb(g, w);
@@ -924,6 +925,7 @@ function tryGrab(g, h) {
 }
 function leapOff(g, way) {
   const h = g.hero, w = h.wall;
+  if (w.facade) { h.vx = way * P.wallJumpX; h.vy = -P.wallJumpY; h.face = way; h.state = 'air'; h.wall = null; h.kickT = 0.3; g.events.push('walljump'); return; }
   if (w.post && way === w.side) h.x = (w.side > 0 ? w.x1 : w.x0) + w.side * (P.halfW + 1);   // round to the far side
   if (!w.post && way === w.side) { h.vx = -w.side * 40; h.vy = -P.wallJumpY * 1.05; }      // up the wall
   else { h.vx = way * P.wallJumpX; h.vy = -P.wallJumpY; h.face = way; }
@@ -932,8 +934,9 @@ function leapOff(g, way) {
 }
 function startClimb(g, w) {
   const h = g.hero;
-  h.state = 'climb'; h.wall = w; h.vx = 0; h.vy = 0; h.face = w.side; h.rope = null; h.swimT = 0;
-  h.x = w.x - w.side * P.halfW;
+  h.state = 'climb'; h.wall = w; h.vx = 0; h.vy = 0; h.face = w.side; h.rope = null; h.swimT = 0; h.zip = null;
+  if (w.facade) h.x = Math.max(w.x0 + 2, Math.min(w.x1 - 2, h.x));   // on the front: right where she is
+  else h.x = w.x - w.side * P.halfW;
   if (h.y > g.waterY - P.halfH * 0.6) h.y = Math.max(w.top + P.halfH, g.waterY - P.halfH * 0.6);  // pull up out of the water a little
   g.events.push('grab');
 }
@@ -965,7 +968,15 @@ function stepClimb(g, dt) {
   // Left or right: jump that way (a fresh press, not one already held).
   // Toward a building's wall there's nowhere to go, so it does nothing.
   const tap = g.tap || 0;
-  if (tap && (w.post || tap === -w.side)) { leapOff(g, tap); return; }
+  if (w.facade) {
+    // On a building's front: ◀ ▶ shimmy sideways; off its edge she lets go.
+    const dir = g.dir || 0;
+    if (dir) {
+      h.face = dir; w.side = dir;
+      h.x += dir * P.climbSpeed * dt;
+      if (h.x < w.x0 - 2 || h.x > w.x1 + 2) { h.state = 'air'; h.wall = null; h.vx = dir * 60; h.vy = 0; h.kickT = 0.25; return; }
+    }
+  } else if (tap && (w.post || tap === -w.side)) { leapOff(g, tap); return; }
   if (vd < 0) {                                              // up, unless a floor or ceiling is in the way
     const ny = h.y - P.climbSpeed * dt, head = ny - P.halfH;
     const blocked = g.boxes.some((b) => !b.broken && !b.ghost && b !== (w.box || null) && b.plat !== w.ledge && h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1 && b.y1 > head && b.y1 <= h.y - P.halfH + 0.5);
@@ -987,7 +998,7 @@ function stepClimb(g, dt) {
     h.y = w.top + 8 - P.halfH;
   } else if (h.y - P.halfH + 6 <= w.top) {
     h.state = 'mantle'; h.wall = null;
-    const tx = w.post ? (w.x0 + w.x1) / 2 : w.x + w.side * (P.halfW + 8);
+    const tx = w.facade ? Math.max(w.x0 + P.halfW, Math.min(w.x1 - P.halfW, h.x)) : w.post ? (w.x0 + w.x1) / 2 : w.x + w.side * (P.halfW + 8);
     h.mantle = { t: 0, dur: P.mantleTime, side: w.side, fx: h.x, fy: h.y, tx, ty: w.top - P.halfH, cx: w.x, perch: !!w.post };
     g.events.push('pullup');
   }
@@ -1007,7 +1018,7 @@ export function respawn(g) {
 // stop at sides.
 export function collide(g, ox, oy, nx, ny) {
   const out = { x: nx, y: ny, landed: false, hitX: false, ceiling: false, platform: null, box: null };
-  const airborne = ['air', 'swing'].includes(g.hero.state) && !g.hero.zip;
+  const airborne = ['air', 'swing'].includes(g.hero.state) && (!g.hero.zip || g.hero.zip.front);   // (pulled to a building's front: in front of walls too)
   // In a data level, swinging on the rope she goes straight through
   // buildings (platforms): only off the rope do their roofs catch her.
   const roped = !!(g.c.water && g.hero.rope);

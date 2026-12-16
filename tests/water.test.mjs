@@ -345,10 +345,30 @@ console.log('rope through buildings: passed');
   const c = S.createGame(lv());
   put(c, { x: 560, y: 12, state: 'swim' });
   S.setPad(c, 0, -1); run(c, 0.1);
-  assert.ok(c.hero.state === 'climb' && Math.abs(c.hero.x - (500 - S.P.halfW)) < 1, `▲ grabbed the near wall (${c.hero.state}, x ${Math.round(c.hero.x)})`);
+  assert.ok(c.hero.state === 'climb' && Math.abs(c.hero.x - 560) < 1, `▲ grabbed the building's front right there (${c.hero.state}, x ${Math.round(c.hero.x)})`);
   const k = S.createGame(level({ blocks: [{ x: 500, y: -300, w: 200, h: 900, surf: 'nohook' }] }));
   put(k, { x: 400, y: 12, state: 'swim' });
   S.setPad(k, 1, 0); run(k, 2.5);
   assert.ok(k.hero.x <= 500 - S.P.halfW + 0.5, 'a slick wall still stops her');
 }
 console.log('swimming past buildings: passed');
+// Climbing a building's front anywhere: grab where she is, shimmy, climb to
+// the top and pull up onto the roof right there. Hooking the front pulls
+// her to that spot and she holds on.
+{
+  const lv = () => level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 400, w: 300, top: -300, kind: 'brick' }] });
+  const g = S.createGame(lv());
+  put(g, { x: 520, y: -150, state: 'air', vx: 0, vy: 0 });
+  S.setPad(g, 0, -1); run(g, 0.05);
+  assert.ok(g.hero.state === 'climb' && Math.abs(g.hero.x - 520) < 1, `grabbed the front where she was (${g.hero.state}, x ${Math.round(g.hero.x)})`);
+  S.setPad(g, 1, 0); run(g, 0.5);
+  assert.ok(g.hero.x > 540 && g.hero.state === 'climb', 'shimmied right');
+  S.setPad(g, 0, -1); run(g, 4);
+  assert.ok(g.hero.state === 'ground' && Math.abs(g.hero.y - (-300 - S.P.halfH)) < 1 && g.hero.x > 520 && g.hero.x < 600, `pulled up onto the roof right there (${g.hero.state}, x ${Math.round(g.hero.x)})`);
+  const z = S.createGame(lv());
+  put(z, { x: 150, y: -122, state: 'ground' });
+  assert.ok(S.shootAt(z, 480, -200), 'hooked the front');
+  run(z, 0.8);
+  assert.ok(z.hero.state === 'climb' && Math.abs(z.hero.x - 480) < 2, `pulled to the spot and holding on (${z.hero.state}, x ${Math.round(z.hero.x)})`);
+}
+console.log('climbing fronts: passed');
