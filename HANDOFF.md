@@ -22,7 +22,15 @@ Law is generating art with ChatGPT from his doc "Higher Ground art prompts". The
 - Rendering: painted sky is a CSS layer (`#sky`); far and mid backdrops are pre-scaled tiles; the course and its reflection are baked once per zoom and cut into non-empty 256 px tiles. 37–56 fps on an emulated Pixel 7 at 4x CPU throttle (software rendering; real phones should do better).
 - Tuning: every feel number is in `P` and `DRONE` at the top of `swing.js`. The ⚙ panel in the game tunes 18 of them live; when Law pastes a "Higher Ground swing tune: {...}" line, copy those values into `P` as the new defaults.
 
+## Workflow tools (s22)
+
+`scripts/record.mjs` films the bot playing the swing prototype (mp4 at 915×412); `scripts/playtest.mjs` prints the playtest report; `tests/bot.mjs` holds the bot, `replay` and `releaseWindows`. The swing page's `?rec` mode has no clock: `window.__rec.load(plan)` then `__rec.frame()` per video frame. Rules for using them are in AGENTS.md under Workflow. Frame rate: this cloud machine measured s21 and s22 alike at 15–24 fps under 4x throttle (DPR 2.6, software rendering); earlier sessions' 37–56 fps were on a faster machine, so compare builds side by side on the same machine.
+
 ## Next
+
+The demo level, agreed with Law on 2026-12-16 (he wants the level design done by the agent): a blockout first (grey shapes, the level as data, not baked art), climbing from near the water to high above it. Beats: start roof (rise begins when she leaves it) → crossing with a low and a high route, the first surge drowns the low one → a high chill rooftop the water can't reach → a crate or boat floated up by a surge to reach a window → a climb shaft between tall buildings (camera zooms out, moves up only when she lands or grabs; drone from above, water tank as cover) → a flooding stairwell interior (the one real threat; checkpoint at the door) → out to the water tower and the survivor. Surfaces: hookable (grey), no-hook (dark blue-black; the hook clinks off, the aim ring shows ✕), rotten (brown; holds one swing, then snaps). Proposal for the water rules is in `docs/design.md`. Keep the painted course at `/next/swing/` playable.
+
+Before that, still open: 
 
 Law plays the swing on his phone (landscape) and says whether it feels right. Then tune, then P3 (mission to tower).
 

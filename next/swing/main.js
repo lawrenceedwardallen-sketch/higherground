@@ -232,7 +232,7 @@ function bakeMask() {
 }
 function bake() {
   if (!mask) bakeMask();
-  S.setMask(g, mask);
+  if (!rec) S.setMask(g, mask);
   const k = s * DPR;
   const ww = (WORLD.x1 - WORLD.x0) * k, wh = (WORLD.y1 - WORLD.y0) * k;
   const world = makeCanvas(ww, wh), refl = makeCanvas(ww, (0 - WORLD.y0) * k);
@@ -941,7 +941,7 @@ function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $(
 $('back').onclick = () => { location.href = '../'; };
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); water = Wt.createWater(WORLD_X[0], WORLD_X[1], g.c.platforms); roofCache = null; if (mask) S.setMask(g, mask); padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; moveCamera(0, true); }
+function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); water = Wt.createWater(WORLD_X[0], WORLD_X[1], g.c.platforms); roofCache = null; if (mask && !rec) S.setMask(g, mask); padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; moveCamera(0, true); }
 
 // ---------- tuning panel ----------
 // Sliders for the feel numbers in S.P. Changes apply at once, are saved on
@@ -1040,24 +1040,47 @@ function handleEvents() {
 // ---------- loop ----------
 let last = performance.now(), acc = 0, fps = 60;
 const skip = {};  // debug: switch off parts of the frame to measure them
+const STEP = 1 / 120;
+// ?rec: filming mode (scripts/record.mjs). No clock of its own: the recorder
+// loads a bot's input log and calls __rec.frame() once per video frame,
+// which runs the physics a fixed number of steps, doing each logged input
+// at the step it was made. Hooks use the same collision as the bot (no
+// painted mask), so the run plays out exactly as the bot played it.
+const rec = new URLSearchParams(location.search).has('rec');
+const recState = { plan: [], k: 0, n: 0 };
+function physics() {
+  if (!rec) { while (acc >= STEP) { S.step(g, STEP); acc -= STEP; } return; }
+  const { plan } = recState;
+  while (acc >= STEP - 1e-9) {
+    while (recState.k < plan.length && plan[recState.k].i <= recState.n) { const p = plan[recState.k++]; S[p.a](g, ...p.args); }
+    S.step(g, STEP); recState.n += 1; acc -= STEP;
+  }
+}
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   acc += dt;
-  const STEP = 1 / 120;
   if (paused) acc = 0;
-  while (acc >= STEP) { S.step(g, STEP); acc -= STEP; }
+  physics();
   handleEvents();
   if (!paused) { stepRope(dt); stepParts(dt); ambient(dt); }
   moveCamera(dt);
   draw(t / 1000, dt);
-  requestAnimationFrame(frame);
+  if (!rec) requestAnimationFrame(frame);
 }
 // Sound can only start from a touch or key press.
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => Snd.start(), { capture: true });
 resize();
 moveCamera(0, true);
-requestAnimationFrame(frame);
+if (!rec) requestAnimationFrame(frame);
+else {
+  let clock = 0;
+  window.__rec = {
+    load(plan, opts = {}) { restart(); g.mask = null; if (opts.noDrones) g.drones = []; recState.plan = plan; recState.k = 0; recState.n = 0; acc = 0; last = clock; moveCamera(0, true); },
+    frame(fpsOut = 30) { clock += 1000 / fpsOut; frame(clock); return { t: g.t, rescued: !!g.rescued, x: g.hero.x, y: g.hero.y }; },
+    ready() { return rigReady() && !!mask; },
+  };
+}
 
 if (!debug) $('build').style.display = 'none';
 // ▲ glows when she's at something she can grab, so walls and poles

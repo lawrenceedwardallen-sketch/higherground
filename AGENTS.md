@@ -30,6 +30,17 @@ The game was rebuilt from scratch on 2026-12-16. The old falling-sand constructi
 - **Bump the cache version on every push** that changes a prototype: the `v=` values in its import map and script tag, and its visible build label.
 - **Commit messages describe the change.** Squash work into a few meaningful commits.
 
+## Workflow (from 2026-12-16, Law on the Max plan)
+
+Law has more usage now, but asked not to burn it. Spend it where it catches problems before he plays, not on ceremony.
+
+- **A video with every playable build.** `node scripts/record.mjs out.mp4` films the course bot playing the prototype on an emulated Pixel 7 (915×412 landscape) and writes an mp4. Watch it yourself (a contact sheet: `ffmpeg -i out.mp4 -vf "fps=1,scale=458:-1,tile=2x5" -frames:v 1 sheet.jpg`), then send it to Law with the live link. Film once per push, not per tweak.
+- **A playtest report on every level change.** `node scripts/playtest.mjs`: did the bot finish, how long, and for every let-go how much earlier or later a thumb could release and still make the next shot. Tight moments (under 100 ms in total) are the hardest spots; say where they are.
+- **A second pair of eyes on big builds only.** A new level, a new system, or a physics change: before pushing, start one fresh agent that hasn't seen the work to read the diff, play the video and the tests, and report problems. Not for small fixes or tuning.
+- **Long unattended runs.** Law can hand over a whole milestone and walk away. Keep the task list current, decide reasonable things yourself and note them in HANDOFF.md, and send him a clip whenever there's something worth playing. Stop only for calls that are his (story, design direction, anything hard to undo).
+- **Usage budget.** One helper agent at a time unless parallel side jobs were agreed; don't re-read big files you already have; don't re-film or re-run the reviewer to check trivial changes.
+- **Tools in a cloud session:** Playwright's own browser download is blocked; install the npm package (`npm i playwright` in a scratch folder, `PLAYWRIGHT=/that/folder/node_modules/playwright`) and use the system Chrome (`CHROME`, default `/usr/bin/google-chrome`). ffmpeg is installed.
+
 ## End of every session (required)
 
 Update `HANDOFF.md` (finished, half-done, next; questions for Law under "Questions for Law"; known bugs), the milestone status in `ROADMAP.md`, and add any new decision to `docs/DECISIONS.md` with the date. The next session may be a different agent with no memory of yours: these files are the only memory.
@@ -52,6 +63,9 @@ Update `HANDOFF.md` (finished, half-done, next; questions for Law under "Questio
 | `index.html` | Redirects to the current prototype |
 | `next/tower/` | Tower home-base prototype: `tower.js` (logic), `main.js` (render and UI), `art/` |
 | `tests/*.test.mjs` | Node tests |
+| `tests/bot.mjs` | The course bot (beam search), replay and let-go windows |
+| `scripts/record.mjs` | Films the bot playing a build (mp4) |
+| `scripts/playtest.mjs` | Playtest report |
 | `HANDOFF.md` | Session-to-session handoff |
 | `ROADMAP.md` | Milestones and "done when" lists |
 | `docs/design.md` | The design |
