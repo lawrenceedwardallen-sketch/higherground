@@ -88,8 +88,11 @@ function moveCamera(dt, snap) {
     return;
   }
   snapY = null;
-  s += (sBase - s) * k(2.2);
-  const want = Math.max(-170, Math.min(170, h.vx * 0.4)) + h.face * 50;
+  // Fast or gliding: pull back to see further ahead (up to a third more).
+  const speed = Math.hypot(h.vx, h.vy), airborne = ['air', 'swing'].includes(h.state);
+  const pull = airborne ? Math.max(h.parasol ? 0.8 : 0, Math.min(1, (speed - 250) / 550)) : 0;
+  s += (sBase * (1 - 0.25 * pull) - s) * k(1.6);
+  const want = Math.max(-320, Math.min(320, h.vx * 0.6)) + h.face * 90;
   camLead += (want - camLead) * k(1.6);
   const tx = Math.max(-260 + (W / 2) / s, Math.min(g.c.length - (W / 2) / s + 160, h.x + camLead));
   cam.x += (tx - cam.x) * k(3.5);
@@ -124,6 +127,16 @@ function drawSky(now) {
 function drawBacks() {
   // The stairwell's inside wall, so the rooms read as rooms.
   for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, COL.back);
+}
+function drawPennant(b, now) {
+  // A red pennant on a pole: sling up here, then open the parasol.
+  const x = (b.x0 + b.x1) / 2, y = b.y0;
+  const X = sx(x), Y = sy(y), k = s;
+  ctx.strokeStyle = '#3b2a22'; ctx.lineWidth = Math.max(1, 2 * k);
+  ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y - 34 * k); ctx.stroke();
+  const f = Math.sin(now * 5 + x) * 4 * k;
+  ctx.fillStyle = '#a8473a';
+  ctx.beginPath(); ctx.moveTo(X, Y - 34 * k); ctx.quadraticCurveTo(X + 16 * k, Y - 30 * k + f * 0.5, X + 30 * k, Y - 26 * k + f); ctx.quadraticCurveTo(X + 16 * k, Y - 22 * k + f * 0.5, X, Y - 18 * k); ctx.closePath(); ctx.fill();
 }
 function drawBox(b) {
   if (b.broken) return;
@@ -291,11 +304,31 @@ function drawLabels() {
   }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
+// What's next, when it's off screen: an arrow at the edge pointing to the
+// next roof along the level's route (only roofs: places to land).
+function drawAhead(now) {
+  const h = g.hero, route = g.c.route;
+  if (!route) return;
+  const roofs = route.filter(([x, y]) => g.boxes.some((b) => b.plat && Math.abs(b.y0 - (y + S.P.halfH)) < 3 && x >= b.x0 && x <= b.x1));
+  const next = roofs.find(([x]) => x > h.x + 60);
+  if (!next) return;
+  const X = sx(next[0]), Y = sy(next[1]);
+  const m = 34;
+  if (X > m && X < W - m && Y > m && Y < H - m) return;
+  const cx = Math.max(m, Math.min(W - m, X)), cy = Math.max(m + 30, Math.min(H - m - 20, Y));
+  const a = Math.atan2(Y - cy, X - cx) || (X > W / 2 ? 0 : Math.PI);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+  ctx.globalAlpha = 0.65 + 0.25 * Math.sin(now * 4);
+  ctx.fillStyle = 'rgba(255,248,236,.9)'; ctx.strokeStyle = 'rgba(24,30,38,.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
 function draw(now, dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawSky(now);
   drawBacks();
   for (const b of g.boxes) if (!(b.plat && b.plat.float)) drawBox(b);
+  for (const b of g.boxes) if (b.block && b.block.glide) drawPennant(b, now);
   drawSurvivor(now);
   drawRope();
   drawHero(dt);
@@ -306,6 +339,7 @@ function draw(now, dt) {
   drawLabels();
   drawDrones(now);
   drawMarks(now);
+  drawAhead(now);
   // HUD
   $('surge').classList.toggle('on', !!g.surge.active);
   const air = $('air'), h = g.hero;

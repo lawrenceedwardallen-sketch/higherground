@@ -4,6 +4,7 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-16 | Telegraphing what's next: a red pennant (the parasol's red) on poles meant for gliding; plain poles mean swing. An arrow at the screen edge points to the next roof when it's off screen. The camera looks further ahead (up to about 400 px) and pulls back up to a quarter when she's fast or gliding. Stairstep swing poles moved 0.4 of the way across and 0.45 R up (physics check of 90 sloppy swings: wall hits 28 → 16, landings 30 → 39). | Law: smacking into buildings in the second half; "half the time, i cant see whats ahead"; "We need some way to telegraph whats coming" (swing or parasol). "Do all three". |
 | 2026-12-16 | Stairstep spacing: swing gaps 1.3 R (pole halfway), the hop before a climb 0.5 R. | Law: "I need more building space. Im smacking into them". |
 | 2026-12-16 | No more bot runs, playtest reports, videos or reviewer agents unless Law asks; unit tests still run before every push. Supersedes the morning's workflow upgrade. | Law: "stop the bots and videos. Youre wasting time." |
 | 2026-12-16 | Levels stairstep: every roof higher than the last (swing +0.15 R, climb +0.4 R, glide lands +0.07 R above the roof before the sling); each surge takes the water to just under the roof she has left. First rise rebuilt from beats with `stairs()`: roofs climb from -120 to -794 over seven beats; the bot finishes in about 31 s. | Law: "If the waters rising, then we need the level to stairstep". |
