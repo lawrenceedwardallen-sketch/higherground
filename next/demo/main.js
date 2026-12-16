@@ -441,7 +441,7 @@ function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
 function restart() { parasolK = 0; g = S.createGame(makeLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
-setInterval(() => { $('padU').classList.toggle('hintOn', S.canGrab(g) && g.hero.state !== 'climb'); }, 150);
+// (No ▲ glow here: in front of a building she can almost always grab, so it said nothing.)
 
 // ---------- loop ----------
 const STEP = 1 / 120;

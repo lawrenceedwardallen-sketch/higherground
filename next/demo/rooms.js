@@ -85,7 +85,7 @@ function parasol() {
   const platforms = [roof(-240, 440, -120), roof(820, 160, -120), roof(1250, 160, -160), roof(1750, 160, -100)];
   const blocks = [post(330, -470)];
   const labels = [{ x: 900, y: 34, text: 'near' }, { x: 1330, y: 34, text: 'middle' }, { x: 1830, y: 34, text: 'far' }];
-  return base({ name: 'Parasol test', hint: 'Sling off the pole, then hold ⤒ in the air: ◀ ▶ steer, ▼ dive, ▲ float.', length: 2100, start: { x: 60, y: -120 }, platforms, blocks, labels,
+  return base({ name: 'Parasol test', hint: 'Sling off the pole, then hold ⤒ in the air: ◀ ▶ steer, ▼ dive.', length: 2100, start: { x: 60, y: -120 }, platforms, blocks, labels,
     route: [[60, -142], [330, -420], [900, -142]], survivor: { x: 99999, y: 0 } });
 }
 

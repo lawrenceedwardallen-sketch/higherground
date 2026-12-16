@@ -80,7 +80,7 @@ The base pattern (Law: "perfect"; buildings "good restart points"):
 | Roof above the water | 0.2 R | 120 |
 | Rhythm | one building per swing, as a restart point, not a required stop: Law chains pole to pole at 1.4 R straight over the roofs | |
 
-Parasol glide (Law: "felt right", recording of d14): leaping off a pole top 470 up (0.85 R) and holding ▶, she glides about 2000 across (3.6 R) in about 6.4 s before reaching the water: **4.4 across for every 1 down**. Holding ▲ as well stretches that to about 12 to 1 (5600 across); levels must allow for it or ▲ gets weakened.
+Parasol glide (Law: "felt right", recording of d14): leaping off a pole top 470 up (0.85 R) and holding ▶, she glides about 2000 across (3.6 R) in about 6.4 s before reaching the water: **4.4 across for every 1 down**. (▲ float was removed: ▲ is grab and climb.)
 
 Stairstep (Law: "If the waters rising, then we need the level to stairstep"): every roof is higher than the last. A swing steps up 0.15 R across a gap of 1.3 R, the pole 0.4 of the way across and 0.45 R above the higher roof (a shallower swing from a nearer pole carries her up and over: in a physics check of 90 sloppy swings it cut wall hits from 28 to 16), a climb 0.4 R after a 0.5 R hop; after a glide (1.9 R of open water from a sling pole 0.55 R above the roof) the landing is still 0.07 R higher than the roof before the sling. Each surge raises the water at 24 px/s to just under the roof she has just left, so the step behind her drowns next. `stairs(beats)` in `next/demo/rooms.js` builds a room from a list of beats this way.
 

@@ -42,7 +42,6 @@ export const P = {
   glideSteer: 1600,     // parasol open: ◀ ▶ push (px/s²), strong enough to turn round mid-air
   glideSpeed: 420,     // parasol open: ◀ ▶ steer her up to this sideways speed
   glideDive: 2.4,      // parasol open, ▼: sinks this many times faster
-  glideFloat: 0.35,    // parasol open, ▲: sinks at this fraction (floatier)
   tautAbove: 0,
   catchKeep: 0.7,      // when the rope catches, how much of the speed along it is turned into swing (1 = none lost)
   ropeGive: 0.65,      // how much the rope gives as it catches (0 = rigid, snaps; higher = softer)        // above the anchor the rope holds its length (1) or goes slack (0)      // hooking something below her zips her down to it this fast
@@ -624,7 +623,7 @@ export function step(g, dt) {
   if (h.state !== 'ground' || onRope) {
     if (gliding) {
       // The parasol holds her fall to a gentle sink; ▼ dives, ▲ floats.
-      const vd = g.vdir || 0, sink = P.glideFall * (vd > 0 ? P.glideDive : vd < 0 ? P.glideFloat : 1);
+      const vd = g.vdir || 0, sink = P.glideFall * (vd > 0 ? P.glideDive : 1);   // ▼ dives (▲ is grab and climb, not float)
       h.vy += (sink - h.vy) * Math.min(1, P.glideCatch * fdt);
     }
     else h.vy += P.gravity * fdt;
@@ -667,7 +666,7 @@ export function step(g, dt) {
     r.t += dt;
     // Up and down on the pad: climb the rope or let it out.
     const vd = g.vdir || 0;
-    if (vd) {
+    if (vd && !g.c.water) {   // (data levels: ▲ ▼ don't work the rope; ▲ grabs a building instead)
       r.len = Math.max(P.minRope, Math.min(P.maxRope, r.len + (vd < 0 ? -P.reelIn : P.reelOut) * dt));
       r.target = r.len;
     }
