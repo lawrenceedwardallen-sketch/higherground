@@ -12,7 +12,7 @@ What exists:
 
 Law is generating art with ChatGPT from his doc "Higher Ground art prompts". The materials and building-piece prompts there are obsolete since building in the world was dropped.
 
-## Swing prototype (P1, build s16)
+## Swing prototype (P1, build s17)
 
 `next/swing/`: `swing.js` (physics and course, no DOM; tested by `tests/swing.test.mjs`, which includes a beam-search bot that aims at the tops and corners of things, like a thumb, and must finish the course), `main.js` (render, camera, input), `sprites/` (cut from `next/art/` with a manifest of grip points; props and the old single-frame hero poses, still reachable with `?sprites`). The hero is a cutout rig: `rigmotion.js` (skeleton, forward kinematics, two-bone IK, a pose for every state, springs for the coat and pack) drawing the painted parts in `rig/` with their joints in `rig/pivots.js` (cut from `next/art/characters/hero-rig-parts.png`). `water.js` (the live water surface and everything drawn in front of the flood: murk, light shafts, ripples, crest glints, wall foam), `rain.js` (weather: rain layers, wind, gusts, drops landing; `weather.rain` 0–1 is the knob for levels), `sound.js` (generated rain hiss, splashes, swim strokes; starts on first touch). `riglab.html?s=walk,swing,climb,mantle,swim,jump,release,idle` runs the real physics with scripted input and lays out frames for checking each move. The site root opens a menu (`next/index.html`) with Swing and Tower.
 

@@ -408,8 +408,7 @@ function stepRope(dt) {
   const h = g.hero;
   const hand = { x: h.x, y: h.y - S.P.handUp };
   let end = null, len = 0, hookFlying = false;
-  rope.fixed = h.rope && h.rope.bends && h.rope.bends.length ? [{ x: h.rope.x, y: h.rope.y }, ...h.rope.bends] : null;
-  if (h.rope) { const pv = S.ropePivot(h.rope); end = { x: pv.x, y: pv.y }; len = h.rope.len; }
+  if (h.rope) { end = { x: h.rope.x, y: h.rope.y }; len = h.rope.len; }
   else if (h.hook) {
     const f = Math.min(1, h.hook.t / h.hook.dur);
     end = { x: hand.x + (h.hook.x - hand.x) * f, y: hand.y + (h.hook.y - hand.y) * f };
@@ -460,15 +459,10 @@ function drawRope(now) {
     }
     ctx.lineTo(sx(pts[ROPE_N - 1].x), sy(pts[ROPE_N - 1].y));
   };
-  // Wrapped round corners: the taut stretch from the hook to the last corner.
-  const fixed = rope.loose > 0 ? null : rope.fixed;
-  const taut = () => { ctx.beginPath(); ctx.moveTo(sx(fixed[0].x), sy(fixed[0].y)); for (const q of fixed.slice(1)) ctx.lineTo(sx(q.x), sy(q.y)); };
-  ctx.strokeStyle = 'rgba(60,45,30,.55)'; ctx.lineWidth = Math.max(2, 3.2 * s); path(); ctx.stroke(); if (fixed) { taut(); ctx.stroke(); }
-  ctx.strokeStyle = '#cdb68c'; ctx.lineWidth = Math.max(1.2, 1.9 * s); path(); ctx.stroke(); if (fixed) { taut(); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(60,45,30,.55)'; ctx.lineWidth = Math.max(2, 3.2 * s); path(); ctx.stroke();
+  ctx.strokeStyle = '#cdb68c'; ctx.lineWidth = Math.max(1.2, 1.9 * s); path(); ctx.stroke();
   // The hook, along the last stretch of rope.
-  const hk = images.hook;
-  let e = pts[ROPE_N - 1], p = pts[ROPE_N - 3];
-  if (fixed) { e = fixed[0]; p = fixed[1]; }
+  const hk = images.hook, e = pts[ROPE_N - 1], p = pts[ROPE_N - 3];
   if (ready(hk)) {
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
     const hw = 22, hh = hw * hk.naturalHeight / hk.naturalWidth;

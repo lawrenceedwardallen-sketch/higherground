@@ -311,7 +311,7 @@ function swingPose(an, h, world, face) {
   // Legs follow the swing: trail behind on the way down, kick through at
   // the bottom, tuck at the top. Pumping (◀ ▶ toward the swing) drives
   // the legs harder.
-  const r = h.rope.bends && h.rope.bends.length ? h.rope.bends[h.rope.bends.length - 1] : h.rope;   // the corner she swings from
+  const r = h.rope;
   const hx = 0, hy = -world.handUp;
   const ax = (r.x - h.x) * face, ay = r.y - h.y;
   const ra = Math.atan2(ax - hx, ay - hy);          // hand → anchor
@@ -325,7 +325,7 @@ function swingPose(an, h, world, face) {
     hipF: 0.1 + 0.45 * w + kick * 0.8, knF: -0.55 - 0.5 * Math.max(0, -w), anF: 0.35 };
 }
 function placeOnRope(an, p, h, world, face) {
-  const r = h.rope.bends && h.rope.bends.length ? h.rope.bends[h.rope.bends.length - 1] : h.rope;   // the corner she swings from
+  const r = h.rope;
   const grip = [0, -world.handUp];
   const ax = (r.x - h.x) * face, ay = r.y - h.y;
   const ra = Math.atan2(ax - grip[0], ay - grip[1]);   // up the rope
