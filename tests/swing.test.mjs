@@ -62,26 +62,29 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   assert.ok(g.hero.rope && Math.abs(g.hero.rope.x - 370) < 2 && Math.abs(g.hero.rope.y + 295) < 8, 'roped right where pointed');
   // Past the pole to the roof behind it.
   const p = S.createGame();
-  assert.ok(S.shootAt(p, 560, -150), 'shot past the pole');
+  Object.assign(p.hero, { x: 170 });
+  assert.ok(S.shootAt(p, 525, -150), 'shot past the pole');
   run(p, 0.12);
-  assert.ok(p.hero.rope && p.hero.rope.x > 540, 'hook on the far roof, not the pole');
+  assert.ok(p.hero.rope && p.hero.rope.x > 510, 'hook on the far roof, not the pole');
   // Empty sky misses; so does something out of reach.
   assert.equal(S.shootAt(S.createGame(), -150, -500), false, 'nothing there');
   assert.equal(S.shootAt(S.createGame(), 1400, -175), false, 'out of reach');
   // Hold: she's reeled up onto the roof edge.
   const m = S.createGame();
-  S.shootAt(m, 530, -150);
-  run(m, 1.2);
+  Object.assign(m.hero, { x: 170 });
+  S.shootAt(m, 525, -150);
+  run(m, 2);
   assert.ok(m.events.includes('mantle') && m.hero.state === 'ground' && m.hero.x > 520, 'pulled up onto the roof');
 }
 
 // Let go mid-pull and the momentum carries her: the slingshot.
 {
   const g = S.createGame();
-  S.shootAt(g, 370, -295); run(g, 0.25);
+  S.shootAt(g, 370, -295); run(g, 0.6);
   const v = Math.hypot(g.hero.vx, g.hero.vy);
   S.hookUp(g);
-  assert.ok(v > 400 && Math.hypot(g.hero.vx, g.hero.vy) >= v, `slingshot ${v | 0}`);
+  assert.ok(v > 250 && Math.hypot(g.hero.vx, g.hero.vy) >= v * 0.95, `slingshot ${v | 0}`);
+  assert.ok(Math.hypot(g.hero.vx, g.hero.vy) <= S.P.maxSpeed + 1, 'capped');
 }
 
 // Jump on the rope: spring off it.

@@ -5,11 +5,15 @@
 
 export const P = {
   gravity: 1500,
-  maxRope: 520,        // how far the hook reaches
+  maxRope: 380,        // how far the hook reaches
   minRope: 34,         // reeled all the way in: she hangs this far below the hook
-  reel: 640,           // how fast the rope hauls her in while held (px/s)
-  bite: 180,           // a jolt toward the hook the moment it bites
-  maxSpeed: 950,       // a fling is capped here so one pull can't cross the whole town
+  reel: 380,           // top reel-in speed while held (px/s)
+  reelStart: 90,       // reel speed the moment the hook bites...
+  reelRamp: 0.6,       // ...building to full over this many seconds: a pull, not a yank
+  bite: 0,             // an instant jolt toward the hook when it bites (0 = none)
+  settle: 5,           // once reeled all the way in, her swinging dies down this fast (per second)
+  reelGravity: 0.4,    // share of gravity while being reeled in: 1 = full pendulum sag, 0 = dead-straight pull
+  maxSpeed: 600,       // a fling is capped here so one pull can't cross the whole town
   pick: 26,            // a touch this close to something solid counts as on it
   jumpOff: 430,        // jump while on the rope: let go and spring up
   hookSpeed: 4200,     // how fast the hook flies out
@@ -308,9 +312,8 @@ function attach(g) {
     return;
   }
   const dx = k.x - h.x, dy = k.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
-  h.rope = { x: k.x, y: k.y, len: d, ledge: k.ledge || null };
-  // The bite: a jolt toward the hook.
-  h.vx += dx / d * P.bite; h.vy += dy / d * P.bite;
+  h.rope = { x: k.x, y: k.y, len: d, ledge: k.ledge || null, t: 0 };
+  if (P.bite) { h.vx += dx / d * P.bite; h.vy += dy / d * P.bite; }
   if (h.state === 'ground' || h.state === 'swim') h.state = 'air';
   g.events.push('attach');
 }
@@ -349,7 +352,8 @@ export function step(g, dt) {
   const onRope = !!h.rope;
   const dir = g.dir || 0;
   if (h.state !== 'ground' || onRope) {
-    h.vy += P.gravity * dt;
+    const reeling = onRope && h.held && h.rope.len > P.minRope + 1;
+    h.vy += P.gravity * (reeling ? P.reelGravity : 1) * dt;
     const drag = Math.max(0, 1 - P.airDrag * dt);
     h.vx *= drag; h.vy *= drag;
     if (dir && onRope && h.state === 'swing') {
@@ -366,8 +370,17 @@ export function step(g, dt) {
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
-  // Reel in while the hook is held.
-  if (onRope && h.held) h.rope.len = Math.max(P.minRope, h.rope.len - P.reel * dt);
+  // Reel in while the hook is held: slow at first, building to full speed.
+  let reelNow = 0;
+  if (onRope) {
+    h.rope.t += dt;
+    if (h.held) {
+      reelNow = P.reelStart + (P.reel - P.reelStart) * Math.min(1, h.rope.t / Math.max(0.01, P.reelRamp));
+      h.rope.len = Math.max(P.minRope, h.rope.len - reelNow * dt);
+    }
+    // All the way in: steady her.
+    if (h.rope.len <= P.minRope + 1) { const k = Math.max(0, 1 - P.settle * dt); h.vx *= k; h.vy *= k; }
+  }
   let nx = h.x + h.vx * dt, ny = h.y + h.vy * dt;
 
   // Rope: an inextensible line from the anchor to her hand.
@@ -381,7 +394,7 @@ export function step(g, dt) {
       nx = r.x + ux * r.len; ny = r.y + uy * r.len + P.handUp;
       // No stretching outward; while reeling, move in at least reel speed.
       const out = h.vx * ux + h.vy * uy;
-      const want = h.held && r.len > P.minRope ? -P.reel : 0;
+      const want = h.held && r.len > P.minRope ? -reelNow : 0;
       if (out > want) { h.vx -= (out - want) * ux; h.vy -= (out - want) * uy; }
       if (h.state !== 'ground') h.state = 'swing';
     }
