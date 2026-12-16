@@ -132,7 +132,11 @@ Law: "we built a sand game with villagers"; building should be the core. Agreed 
 - **Payoff**: `houseHappiness`, `villageHappiness`, `delivery` in `home.js`; `progress.home` ({ housed, total, happiness }) and `progress.delivery` (waiting to be collected at home) in the progress save; `ERA_HOUSED` and `housedNeeded` in `levels.js`; `levelOpen` in `main.js` gates story levels; results show what was sent and offer Go home.
 - Tests: `tests/houses.test.mjs`, `tests/home.test.mjs`, more in `tests/lab.test.mjs`.
 
-## Next
+## Tower prototype (2026-12-16)
+
+`next/tower/` (logic `tower.js`, tested in `tests/tower.test.mjs`; UI `main.js`). Live: /higherground/next/tower/. Law is weighing a bigger direction: play as a character, rising sea levels forcing the tower upward, narrative missions, quiet post-apocalyptic world, fallout-shelter home base. The tower prototype tests the home-base feel for that.
+
+## Next (before the tower)
 
 Law plays the loop: Home → build houses → story levels → deliveries → better homes. Open: balance of start stock, delivery size and era gates; whether residents should walk out and about (they stay in their house now); weather at home (peaceful for now); moving villagers in by walking rather than appearing; furniture you place yourself. Then: the homeworld (saved map, houses detected as rooms with a door, villagers move in), then gate eras on housed villagers.
 

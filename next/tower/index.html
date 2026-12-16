@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Higher Ground · Tower prototype</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1b3a; overflow: hidden; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #2b2118; -webkit-user-select: none; user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; display: flex; gap: 6px; padding: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+  .chip { background: rgba(255,248,236,.92); border-radius: 14px; padding: 5px 9px; font-size: 14px; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; }
+  #hud .grow { flex: 1; }
+  #hud button { pointer-events: auto; }
+  #bar { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0) + 10px); left: 10px; right: 10px; display: flex; gap: 10px; }
+  #bar button, .sheet button.big { flex: 1; min-height: 52px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 700; background: #fff3dc; color: #3a2a1a; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  #bar button.on { background: #ffcf6b; }
+  #side { position: fixed; right: 8px; top: 40%; display: flex; flex-direction: column; gap: 10px; }
+  #side button, #hud button { width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(255,248,236,.85); font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  #banner { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0) + 76px); left: 50%; transform: translateX(-50%); background: #2f7d4a; color: #fff; padding: 8px 14px; border-radius: 14px; font-weight: 600; display: none; align-items: center; gap: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  #banner button { border: 0; border-radius: 10px; padding: 6px 10px; font-weight: 700; background: #fff; color: #2f7d4a; min-height: 36px; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; background: #fff8ec; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.35); padding: 14px 14px calc(env(safe-area-inset-bottom, 0) + 16px); transform: translateY(105%); transition: transform .2s ease; }
+  .sheet.open { transform: none; }
+  .sheet h2 { margin: 0 0 4px; font-size: 20px; display: flex; align-items: center; }
+  .sheet h2 .x { margin-left: auto; border: 0; background: #eadfcd; border-radius: 18px; width: 40px; height: 40px; font-size: 18px; }
+  .sheet h3 { margin: 14px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: #8a7358; }
+  .sheet .sub { color: #6d5a45; font-size: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 54px; height: 54px; border-radius: 12px; border: 3px solid transparent; position: relative; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .sw.sel { border-color: #e08a1e; }
+  .sw.lock { filter: grayscale(1) brightness(.6); }
+  .sw.lock::after { content: '🔒'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; }
+  .sw span { position: absolute; bottom: -16px; left: -6px; right: -6px; font-size: 10px; text-align: center; color: #6d5a45; }
+  .swrow { gap: 10px 8px; padding-bottom: 14px; }
+  .pill { border: 0; border-radius: 14px; padding: 9px 12px; background: #efe3cf; font-size: 15px; font-weight: 600; min-height: 40px; }
+  .pill.dim { opacity: .4; }
+  .pill.in { background: #ffd89a; }
+  .card { flex: 1 1 44%; border: 0; border-radius: 14px; padding: 10px; background: #efe3cf; text-align: left; min-height: 64px; }
+  .card b { display: block; font-size: 16px; }
+  .card small { color: #6d5a45; }
+  .card.no { opacity: .45; }
+  .person { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eadfcd; }
+  .person .dot { width: 22px; height: 22px; border-radius: 11px; }
+  .person .grow { flex: 1; }
+  #toasts { position: fixed; top: 112px; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+  .toast { background: rgba(43,33,24,.92); color: #fff; padding: 9px 14px; border-radius: 14px; font-size: 15px; max-width: 92%; text-align: center; animation: pop .25s ease; }
+  .toast.find { background: #7b3fa0; font-weight: 600; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+  #build { position: fixed; bottom: 4px; left: 6px; font-size: 10px; color: rgba(255,255,255,.55); pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "./tower.js": "./tower.js?v=t1",
+  "./main.js": "./main.js?v=t1"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <button id="back" title="Back to the game">←</button>
+  <span class="chip" id="stock"></span>
+  <span class="grow"></span>
+  <span class="chip" id="clock"></span>
+  <button id="reset" title="New tower">⟲</button>
+</div>
+<div id="side"><button id="up">▲</button><button id="down">▼</button></div>
+<div id="banner"><span id="bannerText"></span><button id="bannerCancel">Cancel</button></div>
+<div id="toasts"></div>
+<div id="bar"><button id="bBuild">🔨 Build</button><button id="bScav">🎒 Scavenge</button></div>
+<div class="sheet" id="sheet"></div>
+<div id="build">tower prototype · t1</div>
+<script type="module" src="./main.js?v=t1"></script>
+</body>
+</html>
