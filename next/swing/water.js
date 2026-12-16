@@ -72,113 +72,79 @@ export function step(w, dt) {
 }
 
 // ---------- drawing ----------
-// view: { ctx, sx, sy, s, W, H, cam, now }
-function surfacePath(w, view, close) {
-  const { ctx, sx, sy, s, W, H } = view;
-  const xl = view.cam.x - W / 2 / s - DX, xr = view.cam.x + W / 2 / s + DX;
-  ctx.beginPath();
-  let first = true;
-  const stepX = Math.max(DX, 3 / s);
-  for (let x = xl; x <= xr + stepX; x += stepX) {
-    const X = sx(x), Y = sy(height(w, x));
-    if (first) { ctx.moveTo(X, Y); first = false; } else ctx.lineTo(X, Y);
-  }
-  if (close) { ctx.lineTo(W + 2, H + 2); ctx.lineTo(-2, H + 2); ctx.closePath(); }
-}
+// Painted art (next/art/water/) laid over the simulation: the surface
+// strip is drawn in thin columns that each ride the wave height, so the
+// painting itself rises and falls; deep water is a tiling texture.
+// view: { ctx, sx, sy, s, W, H, cam, now }; art: loaded images/patterns.
+const STRIP_FW = 1000, STRIP_FH = 156, STRIP_FRAMES = 8;
+const BAND = 90;                       // world px the strip covers below the surface
+const STRIP_WW = STRIP_FW * BAND / STRIP_FH;   // world px per repeat of the strip
 
-const motes = Array.from({ length: 36 }, (_, k) => ({ x: (k * 137.5) % 1, y: ((k * 61.8) % 1), z: 0.4 + ((k * 0.37) % 0.6), ph: k * 1.7 }));
-
-export function drawFront(w, view, light) {
-  const { ctx, sx, sy, s, W, H, now } = view;
+export function drawFront(w, view, art, light) {
+  const { ctx, sx, sy, s, W, H, now, cam } = view;
   const y0 = sy(0);
   if (y0 - 6 * s >= H) return;
-  // Murk: lighter and greener near the top, near-black deep down.
-  surfacePath(w, view, true);
-  const gr = ctx.createLinearGradient(0, y0 - 4 * s, 0, Math.min(H, y0 + 220 * s));
-  gr.addColorStop(0, 'rgba(84,104,116,.70)');
-  gr.addColorStop(0.18, 'rgba(62,84,96,.82)');
-  gr.addColorStop(1, 'rgba(18,30,38,.96)');
-  ctx.fillStyle = gr; ctx.fill();
-
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  // Light shafts slanting down from the surface, drifting slowly.
-  const depth = Math.min(H - y0, 200 * s);
-  if (depth > 10) {
-    for (let k = 0; k < 6; k += 1) {
-      const base = ((k * 211 + now * (6 + k)) - view.cam.x * s * 0.5) % (W + 300);
-      const x = (base < 0 ? base + W + 300 : base) - 150;
-      const wdt = (18 + (k % 3) * 14) * s, slant = (0.35 + light.wind) * depth;
-      const a = (0.035 + 0.025 * Math.sin(now * 0.7 + k * 2.1)) * light.sun;
-      const sg = ctx.createLinearGradient(0, y0, 0, y0 + depth);
-      sg.addColorStop(0, `rgba(200,220,215,${a})`); sg.addColorStop(1, 'rgba(200,220,215,0)');
-      ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.moveTo(x, y0 + 2); ctx.lineTo(x + wdt, y0 + 2); ctx.lineTo(x + wdt * 1.8 + slant, y0 + depth); ctx.lineTo(x + slant, y0 + depth); ctx.closePath(); ctx.fill();
+  // Deep water: the tiling texture, then darker with depth.
+  const sk = light.skip || {};
+  if (art.depthAt && !sk.depth) {
+    // Deep water: the tiling texture darkening with depth, baked once per
+    // screen size and slid sideways with the camera.
+    const dpr = view.dpr || 1, top = y0 + 8 * s;
+    if (top < H) {
+      const d = art.depthAt(Math.ceil(W * dpr), Math.ceil(H * dpr), s * dpr);
+      const off = Math.round(((cam.x * s * 0.92 * dpr) % d.tile + d.tile) % d.tile);
+      const T = Math.round(top * dpr), hh = Math.min(d.c.height, Math.ceil(H * dpr) - T);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (hh > 0) ctx.drawImage(d.c, off, 0, Math.ceil(W * dpr), hh, 0, T, Math.ceil(W * dpr), hh);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
-  // Specks drifting in the water.
-  ctx.fillStyle = 'rgba(190,205,200,.16)';
-  for (const m of motes) {
-    const yy = y0 + 6 * s + m.y * Math.max(0, H - y0);
-    if (yy > H) continue;
-    let xx = (m.x * (W + 40) - view.cam.x * s * m.z + now * 4 * m.z + Math.sin(now * 0.6 + m.ph) * 6) % (W + 40);
-    if (xx < 0) xx += W + 40;
-    ctx.fillRect(xx - 20, yy + Math.sin(now * 0.5 + m.ph) * 4, 1.4 * m.z * Math.max(1, s), 1.4 * m.z * Math.max(1, s));
+  // The surface band, column by column on the waves. art.stripAt(px) gives
+  // the strip pre-scaled to px tall (device pixels), so each column is a
+  // straight copy, not a resample.
+  if (art.stripAt && !sk.strip) {
+    const dpr = view.dpr || 1, hgt = Math.round(BAND * s * dpr);
+    const st = art.stripAt(hgt);
+    const fw = st.width / STRIP_FRAMES;               // device px per frame
+    const frame = Math.floor(now * 5) % STRIP_FRAMES;
+    // Columns 3 CSS px wide follow the waves; neighbours at the same height
+    // (to the device pixel) are drawn as one piece, so calm water costs a
+    // handful of copies and only the moving parts are cut fine.
+    const colW = 3, cw = Math.round(colW * dpr), devPerWorld = fw / STRIP_WW;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    let runX = 0, runTop = null, runU = 0, runW = 0;
+    const flush = () => { if (runW > 0) ctx.drawImage(st, frame * fw + runU, 0, runW, hgt, runX, runTop, runW, hgt); };
+    for (let X = 0; X < W; X += colW) {
+      const wx = cam.x + (X + colW / 2 - W / 2) / s;
+      const top = Math.round(sy(height(w, wx)) * dpr);
+      const DX = Math.round(X * dpr);
+      const u = Math.round(((cam.x - W / 2 / s + X / s) * devPerWorld % fw + fw) % fw);
+      if (runTop === top && runU + runW === u && u + cw <= fw) { runW = DX + cw - runX; continue; }
+      flush();
+      runX = DX; runTop = top; runU = Math.min(u, fw - cw); runW = cw;
+    }
+    flush();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // (The light rays are painted into the deep-water bake.)
+  // Foam where the water slaps against walls: the painted loop, each edge
+  // out of step with the others.
+  if (art.foam && !sk.foam) {
+    const xl = cam.x - W / 2 / s - 40, xr = cam.x + W / 2 / s + 40;
+    const fw = 128, fh = 48, ww = 40, wh = ww * fh / fw;
+    for (let e = 0; e < w.edges.length; e += 1) {
+      const x = w.edges[e];
+      if (x < xl || x > xr) continue;
+      const side = e % 2 === 0 ? -1 : 1;
+      const f = Math.floor(now * 8 + e * 2.3) % 6;
+      ctx.save();
+      ctx.translate(sx(x + side * ww * 0.45), sy(height(w, x + side * 6)) - wh * s * 0.55);
+      if (side > 0) ctx.scale(-1, 1);
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(art.foam, f * fw, 0, fw, fh, -ww * s / 2, 0, ww * s, wh * s);
+      ctx.restore();
+    }
   }
   ctx.restore();
-
-  // The water's face seen from just above: wind-blown ripple streaks,
-  // packed close near the surface line and spreading out as they come
-  // nearer, drifting with the wind.
-  const band = Math.min(H - y0, 150 * s);
-  if (band > 4) {
-    ctx.fillStyle = 'rgba(214,226,234,.14)';
-    for (let i = 0; i < 46; i += 1) {
-      const f = ((i * 0.618) % 1);
-      const yy = y0 + 3 * s + f * f * band;               // squeezed toward the horizon line
-      const near = f;                                      // 0 far, 1 near
-      const len = (10 + near * 46) * s * (0.6 + ((i * 7) % 5) * 0.15);
-      const speed = (6 + near * 22) * (0.6 + light.wind * 2);
-      let xx = ((i * 173.3) - view.cam.x * s * (0.75 + near * 0.25) + now * speed) % (W + len + 40);
-      if (xx < 0) xx += W + len + 40;
-      const a = 0.5 + 0.5 * Math.sin(now * (0.8 + near) + i * 1.3);
-      ctx.globalAlpha = a;
-      ctx.fillRect(xx - len - 20, yy, len, Math.max(1, (0.6 + near * 1.4) * s));
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  // The surface itself: a bright skin, a soft band under it.
-  surfacePath(w, view, false);
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(150,172,184,.35)'; ctx.lineWidth = 5 * s; ctx.stroke();
-  ctx.strokeStyle = 'rgba(232,238,242,.62)'; ctx.lineWidth = Math.max(1, 1.2 * s); ctx.stroke();
-
-  // Crests catch the light: short glints where the water is rising steeply.
-  ctx.strokeStyle = 'rgba(245,248,250,.55)'; ctx.lineWidth = Math.max(1, 1.4 * s);
-  ctx.beginPath();
-  const xl = view.cam.x - W / 2 / s, xr = view.cam.x + W / 2 / s;
-  const i0 = Math.max(1, Math.floor((xl - w.x0) / DX)), i1 = Math.min(w.n - 2, Math.ceil((xr - w.x0) / DX));
-  for (let i = i0; i <= i1; i += 1) {
-    if (w.wall[i]) continue;
-    const dh = w.h[i + 1] - w.h[i - 1];
-    if (Math.abs(dh) < 1.2 && w.h[i] > -1.5) continue;
-    const x = w.x0 + i * DX, y = sy(height(w, x)) - 0.5;
-    ctx.moveTo(sx(x) - 3 * s, y); ctx.lineTo(sx(x) + 3 * s, y);
-  }
-  ctx.stroke();
-
-  // Foam where the water slaps against walls.
-  for (let e = 0; e < w.edges.length; e += 1) {
-    const x = w.edges[e];
-    if (x < xl - 20 || x > xr + 20) continue;
-    const side = e % 2 === 0 ? -1 : 1;    // left edge: foam to the left of it
-    const bob = Math.sin(now * 2.3 + x) * 1.2;
-    ctx.fillStyle = 'rgba(232,238,240,.42)';
-    for (let k = 0; k < 4; k += 1) {
-      const fx = x + side * (2 + k * 3.5 + Math.sin(now * 1.7 + k * 2 + x) * 1.5);
-      const fy = height(w, fx) + bob * 0.3;
-      ctx.beginPath(); ctx.ellipse(sx(fx), sy(fy), (3.2 - k * 0.6) * s, 1 * s, 0, 0, 7); ctx.fill();
-    }
-  }
 }

@@ -4,6 +4,7 @@ import * as R from './rigmotion.js';
 import * as Wt from './water.js';
 import * as Rn from './rain.js';
 import * as Snd from './sound.js';
+import * as Fx from './fx.js';
 
 const canvas = document.getElementById('view');
 const mainCtx = canvas.getContext('2d');
@@ -47,6 +48,78 @@ for (const n of R.PIECES) {
 }
 const rigReady = () => rigLoaded === R.PIECES.length;
 const anim = R.createAnimator();
+
+// Painted water and weather (next/art/water, next/art/weather). The rain
+// layers are very faint as painted, so their opacity is boosted once on
+// load; tiling ones become canvas patterns.
+const fxArt = {}, waterArt = {}, rainArt = {};
+// Rain is drawn at a third of the resolution into its own canvas over the
+// game canvas, which the browser stretches on the GPU: full-screen layers
+// are the costliest thing on a phone.
+const rainCanvas = document.getElementById('rain'), rainCtx = rainCanvas.getContext('2d');
+function loadArt(src, done) { const i = new Image(); i.onload = () => done(i); i.src = src; }
+function boosted(i, k) {
+  const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height);
+  for (let p = 3; p < d.data.length; p += 4) d.data[p] = Math.min(255, d.data[p] * k);
+  x.putImageData(d, 0, 0);
+  return c;
+}
+for (const k of Object.keys(Fx.SHEETS)) loadArt(`${ART}${k === 'drip' || k === 'roof-splash' ? 'weather' : 'water'}/${k}.png`, (i) => { fxArt[k] = i; });
+loadArt(`${ART}water/surface-strip.jpg`, (i) => {
+  const faded = fadedStrip(i);
+  let cache = null;
+  // The strip at a given height in device pixels, made once per size.
+  waterArt.stripAt = (hgt) => {
+    if (!cache || cache.height !== hgt) {
+      const c = document.createElement('canvas'); c.height = hgt; c.width = Math.round(faded.width * hgt / faded.height);
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(faded, 0, 0, c.width, c.height);
+      cache = c;
+    }
+    return cache;
+  };
+});
+loadArt(`${ART}water/light-rays.png`, (i) => { waterArt.rays = i; });
+loadArt(`${ART}water/foam-edge.png`, (i) => { waterArt.foam = i; });
+loadArt(`${ART}water/depth-tile.png`, (i) => {
+  let cache = null;
+  // Deep water for a screen of w x h device px: the tile repeated (one tile
+  // wider than the screen, so it can slide), darkening downward. Opaque.
+  waterArt.depthAt = (w, h, k) => {
+    const tile = Math.round(512 * 0.6 * k);
+    if (!cache || cache.w !== w || cache.h !== h || cache.tile !== tile || cache.rays !== !!waterArt.rays) {
+      const c = document.createElement('canvas'); c.width = w + tile; c.height = h;
+      const x = c.getContext('2d');
+      for (let ty = 0; ty < h; ty += tile) for (let tx = 0; tx < c.width; tx += tile) x.drawImage(i, tx, ty, tile, tile);
+      // Light coming down from the surface, painted in once.
+      if (waterArt.rays) {
+        x.globalAlpha = 0.35;
+        const rw = Math.round(260 * k / 2), rh = rw * 768 / 512;
+        for (let rx = -rw / 3; rx < c.width; rx += rw * 1.15) x.drawImage(waterArt.rays, rx, -4, rw, rh);
+        x.globalAlpha = 1;
+      }
+      const gr = x.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, 'rgba(8,18,24,0)'); gr.addColorStop(0.15, 'rgba(8,18,24,.05)'); gr.addColorStop(0.7, 'rgba(8,18,24,.5)'); gr.addColorStop(1, 'rgba(8,18,24,.6)');
+      x.fillStyle = gr; x.fillRect(0, 0, c.width, h);
+      cache = { c, w, h, tile, rays: !!waterArt.rays };
+    }
+    return cache;
+  };
+});
+for (const [k, boost] of [['far', 3.5], ['mid', 2.5], ['near', 1.8], ['sheet', 1.5]]) loadArt(`${ART}weather/rain-${k}.png`, (i) => { rainArt[k] = rainCtx.createPattern(boosted(i, boost), 'repeat'); });
+// The surface strip fades out toward its bottom so it melts into the deep
+// water instead of ending in a hard line.
+function fadedStrip(i) {
+  const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(i, 0, 0);
+  x.globalCompositeOperation = 'destination-in';
+  const gr = x.createLinearGradient(0, 0, 0, c.height);
+  gr.addColorStop(0, 'rgba(0,0,0,.92)'); gr.addColorStop(0.5, 'rgba(0,0,0,.72)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+const fx = Fx.createFx();
 
 // ---------- game ----------
 let g = S.createGame();
@@ -504,11 +577,10 @@ function puff(type, x, y, n, opts = {}) {
     parts.push({ type, x, y, vx: Math.cos(a) * sp + (opts.vx || 0), vy: Math.sin(a) * sp, life: 0, max: (opts.life ?? 0.6) * (0.7 + Math.random() * 0.5), size: (opts.size ?? 3) * (0.6 + Math.random() * 0.8) });
   }
 }
-function ring(x, big = 1) { parts.push({ type: 'ring', x, y: 0, vx: 0, vy: 0, life: 0, max: 0.9 * big, size: 10 * big }); }
+function ring(x, big = 1) { Fx.play(fx, 'ripple-ring', x, 0, { w: 46 * big, fps: 10, onWater: true, alpha: 0.85, max: 40 }); }
 function stepParts(dt) {
   for (const p of parts) {
     p.life += dt;
-    if (p.type === 'ring') continue;
     p.vy += (p.type === 'dust' ? -20 : 900) * dt;
     p.vx *= p.type === 'dust' ? 0.95 : 0.99;
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -519,12 +591,14 @@ function stepParts(dt) {
 function drawParts() {
   for (const p of parts) {
     const t = p.life / p.max, a = 1 - t;
-    if (p.type === 'ring') {
-      ctx.strokeStyle = `rgba(230,238,244,${0.55 * a})`; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.ellipse(sx(p.x), sy(waterY(p.x)), (p.size + t * 34 * p.size / 10) * s, (p.size * 0.25 + t * 6) * s, 0, 0, 7); ctx.stroke();
-    } else if (p.type === 'drop') {
-      ctx.fillStyle = `rgba(220,232,240,${0.85 * a})`;
-      ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), Math.max(1, p.size * s), 0, 7); ctx.fill();
+    if (p.type === 'drop') {
+      const dr = fxArt.drip;
+      if (dr) {
+        // A painted drop, stretched along its fall.
+        ctx.save(); ctx.globalAlpha = 0.9 * a; ctx.translate(sx(p.x), sy(p.y)); ctx.rotate(Math.atan2(-p.vx, p.vy));
+        const hh = Math.max(3, p.size * 3 * s);
+        ctx.drawImage(dr, 16, 0, 16, 32, -hh / 4, -hh / 2, hh / 2, hh); ctx.restore();
+      }
     } else if (p.type === 'dust') {
       ctx.fillStyle = `rgba(190,180,165,${0.45 * a})`;
       ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), (p.size + t * 8) * s, 0, 7); ctx.fill();
@@ -534,7 +608,7 @@ function drawParts() {
     }
   }
 }
-let wakeT = 0;
+let wakeT = 0, wake = null;
 function ambient(dt) {
   const h = g.hero;
   stepBirds(dt);
@@ -542,7 +616,12 @@ function ambient(dt) {
   Rn.stepWeather(weather, dt);
   Snd.setRain(Rn.intensity(weather));
   Wt.step(water, dt);
-  Rn.spawnHits(weather, dt, viewNow(), roofs(), waterY, (x) => Wt.splash(water, x, 0.18, 4));
+  Rn.spawnHits(weather, dt, viewNow(), roofs(), (x) => {
+    Wt.splash(water, x, 0.18, 4);
+    if (Math.random() < 0.35) Fx.play(fx, 'splash-small', x, 0, { w: 9 + Math.random() * 5, fps: 18, onWater: true, alpha: 0.8, max: 30 });
+    else Fx.play(fx, 'ripple-ring', x, 0, { w: 12 + Math.random() * 8, fps: 12, onWater: true, alpha: 0.55, max: 60 });
+  }, (x, y) => Fx.play(fx, 'roof-splash', x, y, { w: 11 + Math.random() * 5, fps: 20, alpha: 0.8, max: 25 }));
+  Fx.step(fx, dt);
   // Swimming: a bow wave ahead and a wake behind, a stroke splash now and then.
   if (h.state === 'swim') {
     const v = Math.abs(h.vx);
@@ -550,8 +629,16 @@ function ambient(dt) {
       Wt.splash(water, h.x + Math.sign(h.vx) * 12, -0.9 * dt * 60 * v / 150, 7);
       Wt.splash(water, h.x - Math.sign(h.vx) * 10, 0.5 * dt * 60 * v / 150, 9);
       wakeT -= dt;
-      if (wakeT <= 0) { ring(h.x - Math.sign(h.vx) * 8, 0.5); puff('drop', h.x + Math.sign(h.vx) * 6, waterY(h.x) - 2, 3, { speed: 110, spread: 1.2, life: 0.4, size: 1.6 }); Snd.stroke(); wakeT = 0.42; }
+      if (wakeT <= 0) { Fx.play(fx, 'splash-small', h.x + Math.sign(h.vx) * 10, 0, { w: 16, fps: 16, onWater: true, alpha: 0.85 }); Snd.stroke(); wakeT = 0.42; }
     } else Wt.splash(water, h.x, Math.sin(water.t * 3) * 0.08, 10);   // treading water
+  }
+  // The painted wake trails behind her while she swims.
+  const moving = h.state === 'swim' && Math.abs(h.vx) > 30;
+  if (moving && !wake) wake = Fx.play(fx, 'wake', h.x, 0, { w: 70, fps: 10, onWater: true, loop: true, alpha: 0 });
+  if (wake) {
+    wake.x = h.x + Math.sign(h.vx || 1) * 4; wake.flip = h.vx < 0;
+    wake.alpha += ((moving ? 0.85 : 0) - wake.alpha) * Math.min(1, dt * 5);
+    if (!moving && wake.alpha < 0.03) { fx.list.splice(fx.list.indexOf(wake), 1); wake = null; }
   }
   // Shake decays.
   feel.shake = Math.max(0, feel.shake - dt * 4);
@@ -630,14 +717,14 @@ function drawWorld(now, dt) {
   drawHero(now, dt);
 }
 
-function viewNow(now = performance.now() / 1000) { return { ctx, sx, sy, s, W, H, cam, now }; }
+function viewNow(now = performance.now() / 1000) { return { ctx, sx, sy, s, W, H, cam, now, dpr: DPR }; }
 let roofCache = null;
 function roofs() {
   if (!roofCache) roofCache = g.c.platforms.map((p) => ({ x0: p.x, x1: p.x + p.w, y: p.top }));
   return roofCache;
 }
 function drawWaterFront(now) {
-  Wt.drawFront(water, viewNow(now), { wind: weather.wind, sun: 1 - 0.4 * Rn.intensity(weather) });
+  Wt.drawFront(water, viewNow(now), waterArt, { wind: weather.wind, sun: 1 - 0.4 * Rn.intensity(weather), skip });
 }
 
 function drawReflection(now) {
@@ -646,7 +733,7 @@ function drawReflection(now) {
   const y0 = sy(0);
   if (y0 >= H) return;
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, y0, W, H - y0); ctx.clip();
+  ctx.beginPath(); ctx.rect(0, y0, W, Math.min(H - y0, 70 * s)); ctx.clip();   // below that the deep water hides it
   // Cut into thin bands, each nudged sideways: the deeper, the more it
   // breaks up. Bands near the surface also shift with the waves.
   const band = 7 * DPR, k = 1 / (s * DPR);
@@ -658,19 +745,30 @@ function drawReflection(now) {
   ctx.restore();
 }
 
+const timing = {};   // debug: milliseconds spent per part of the frame, smoothed
+function timed(name, f) {
+  if (!debug) return f();
+  const t0 = performance.now(); f();
+  timing[name] = (timing[name] || 0) * 0.95 + (performance.now() - t0) * 0.05;
+}
 function draw(now, dt = 1 / 60) {
   if (!baked) { if (!allLoaded()) { mainCtx.fillStyle = '#2c3c48'; mainCtx.fillRect(0, 0, canvas.width, canvas.height); return; } bake(); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const off = skip;
-  if (!off.back) drawBackdrop(now);
-  if (!off.refl) drawReflection(now);
+  if (!off.back) timed('back', () => drawBackdrop(now));
+  if (!off.refl) timed('refl', () => drawReflection(now));
   drawBirds();
-  if (!off.world) drawWorld(now, dt);
-  if (!off.water) drawWaterFront(now);
-  Rn.drawHits(ctx, viewNow(now), weather, waterY);
-  drawParts();
-  if (!off.drones) drawDrones(now);
-  if (!off.rain) Rn.drawRain(ctx, viewNow(now), weather);
+  if (!off.world) timed('world', () => drawWorld(now, dt));
+  if (!off.water) timed('water', () => drawWaterFront(now));
+  timed('fx', () => { Fx.draw(fx, viewNow(now), fxArt, waterY); drawParts(); });
+  if (!off.drones) timed('drones', () => drawDrones(now));
+  if (!off.rain) timed('rain', () => {
+    const rw = Math.ceil(W / 3), rh = Math.ceil(H / 3);
+    if (rainCanvas.width !== rw || rainCanvas.height !== rh) { rainCanvas.width = rw; rainCanvas.height = rh; }
+    rainCtx.setTransform(1, 0, 0, 1, 0, 0); rainCtx.clearRect(0, 0, rw, rh);
+    rainCtx.setTransform(1 / 3, 0, 0, 1 / 3, 0, 0);
+    Rn.drawRain(rainCtx, viewNow(now), weather, rainArt);
+  });
   drawTarget(now);
   if (debug) {
     ctx.fillStyle = '#fff'; ctx.font = '12px monospace';
@@ -840,11 +938,14 @@ function handleEvents() {
     if (ev === 'attach') { buzz(8); if (h.rope) puff('chip', h.rope.x, h.rope.y, 6, { speed: 120, spread: 6.2, life: 0.4, size: 2 }); }
     if (ev === 'springoff' || ev === 'walljump' || ev === 'hop' || ev === 'leap') { buzz(6); feel.stretch = 1; }
     if (ev === 'walljump') puff('dust', h.x + (h.vx < 0 ? 8 : -8), h.y, 5, { speed: 40, life: 0.5, size: 3 });
-    if (ev === 'leap') { puff('drop', h.x, waterY(h.x) - 2, 14, { speed: 260, spread: 1.6, life: 0.7 }); ring(h.x, 1); Wt.splash(water, h.x, -4, 14); Snd.splash(0.4); }
+    if (ev === 'leap') { Fx.play(fx, 'splash-small', h.x, 0, { w: 40, fps: 16, onWater: true }); ring(h.x, 1); puff('drop', h.x, waterY(h.x) - 4, 6, { speed: 220, spread: 1.4, life: 0.6, size: 1.6 }); Wt.splash(water, h.x, -4, 14); Snd.splash(0.4); }
     if (ev === 'splash') {
       const hard = Math.min(1, Math.abs(h.vyBefore || h.vy || 400) / 900);
-      puff('drop', h.x, waterY(h.x) - 2, 16 + Math.round(hard * 20), { speed: 220 + hard * 200, spread: 1.4, life: 0.8 });
-      ring(h.x, 1.3); ring(h.x, 0.7); buzz(15);
+      Fx.play(fx, 'splash-big', h.x, 0, { w: 95 + 55 * hard, fps: 17, onWater: true });
+      Fx.play(fx, 'bubbles', h.x - 4, 16, { w: 18, fps: 9, onWater: true, vy: -18, alpha: 0.7 });
+      Fx.play(fx, 'bubbles', h.x + 6, 24, { w: 14, fps: 8, onWater: true, vy: -22, alpha: 0.6 });
+      puff('drop', h.x, waterY(h.x) - 4, 6 + Math.round(hard * 8), { speed: 200 + hard * 180, spread: 1.4, life: 0.8, size: 1.8 });
+      ring(h.x, 1.4); buzz(15);
       Wt.splash(water, h.x, 5 + hard * 9, 16);
       Snd.splash(0.5 + hard * 0.5);
     }
@@ -856,7 +957,7 @@ function handleEvents() {
       puff('dust', h.x, h.y + S.P.halfH, 3 + Math.round(hard * 8), { speed: 70 + hard * 90, spread: 2.8, life: 0.6, size: 3 });
       if (hard > 0.55) feel.shake = hard;
     }
-    if (ev === 'yank') { buzz([20, 30, 20]); const d = g.drones.find((q) => q.down > 0); if (d) { puff('drop', d.x, -2, 16, { speed: 260, life: 0.8 }); ring(d.x, 1.4); Wt.splash(water, d.x, 10, 20); Snd.splash(0.9); } }
+    if (ev === 'yank') { buzz([20, 30, 20]); const d = g.drones.find((q) => q.down > 0); if (d) { Fx.play(fx, 'splash-huge', d.x, 0, { w: 160, fps: 16, onWater: true }); ring(d.x, 2); Wt.splash(water, d.x, 10, 20); Snd.splash(0.9); } }
     if (ev === 'caught') { buzz(80); $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
   }
@@ -885,4 +986,4 @@ resize();
 moveCamera(0, true);
 requestAnimationFrame(frame);
 
-if (debug) window.__sw = { get g() { return g; }, S, cam, sx, sy, skip, get fps() { return fps; }, get water() { return water; }, weather, Wt };
+if (debug) window.__sw = { get g() { return g; }, S, cam, sx, sy, skip, get fps() { return fps; }, get water() { return water; }, weather, Wt, timing };
