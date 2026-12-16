@@ -2,11 +2,13 @@
 
 The game was rebuilt on 2026-12-16 as a grappling-hook platformer (see `docs/design.md`). The old milestones belong to the archived sand game.
 
-## P0: Brainstorm and art (in progress)
+## P0: Brainstorm and art (done)
 
-Law is shaping the design and generating art with ChatGPT from his "Higher Ground art prompts" doc. No code until he says go.
+Art batches 1–5 are in `next/art/`.
 
-## P1: The swing
+## P1: The swing (built, waiting on Law's feel check)
+
+`next/swing/`. Everything below is in except Law's verdict.
 
 Her, a hook and a few rooftops over water. Nothing else.
 
@@ -18,7 +20,7 @@ Done when:
 - 60 fps on an emulated mid-range phone at 4x CPU throttle
 - Law says the swing feels right in the first 30 seconds
 
-## P2: One drone
+## P2: One drone (first version included in P1)
 
 An evacuation drone with a sweeping searchlight; lock-on sends her to the last checkpoint; she can hide, or hook it into the water.
 

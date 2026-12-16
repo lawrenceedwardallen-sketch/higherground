@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Higher Ground · Swing prototype</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2c3c48; overflow: hidden; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #sky { position: fixed; inset: 0; background: #7f8a9c url(../art/backdrops/act1-sky.jpg) 68% top / auto 100% no-repeat; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .btn { position: fixed; top: calc(env(safe-area-inset-top, 0) + 10px); width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(255,248,236,.8); font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  #back { left: 10px; } #restart { right: 10px; }
+  #hint { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0) + 18px); transform: translateX(-50%); color: rgba(255,248,236,.92); background: rgba(30,36,44,.55); padding: 8px 14px; border-radius: 14px; font-size: 14px; white-space: nowrap; pointer-events: none; transition: opacity .6s; }
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(circle, rgba(255,255,255,0) 30%, rgba(200,40,30,.45)); }
+  #card { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(20,26,34,.45); }
+  #card div { background: #fff8ec; color: #2b2118; border-radius: 20px; padding: 22px 26px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+  #card b { display: block; font-size: 24px; margin-bottom: 6px; }
+  #card button { margin-top: 14px; border: 0; border-radius: 14px; padding: 12px 20px; font-size: 17px; font-weight: 700; background: #ffcf6b; color: #3a2a1a; min-height: 48px; }
+  #build { position: fixed; bottom: 3px; right: 6px; font-size: 10px; color: rgba(255,255,255,.5); pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "./swing.js": "./swing.js?v=s3",
+  "./main.js": "./main.js?v=s3"
+} }
+</script>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="view"></canvas>
+<button class="btn" id="back" title="Prototypes">←</button>
+<button class="btn" id="restart" title="Restart">⟲</button>
+<div id="hint">Hold to swing · let go to fly · tap to hop</div>
+<div id="flash"></div>
+<div id="card"><div><b>Rescued</b><span>End of the test course.</span><br><button id="again">Play again</button></div></div>
+<div id="build">swing prototype · s3</div>
+<script type="module" src="./main.js?v=s3"></script>
+</body>
+</html>

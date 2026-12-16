@@ -4,6 +4,10 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-16 | Swing controls: press on her right or left side to reach that way. Hold = hook the best anchor in reach (320 px) on that side and above her, reeling in while held; let go = fly, keeping 110% of the speed plus a small lift. A quick tap on a roof is a hop. Grabs longer than 230 px yank her in to 230 so swings stay above the water. | First pass at "feel first"; all numbers are in `P` at the top of `next/swing/swing.js` for tuning. |
+| 2026-12-16 | Falling in: she floats and swims (hold to swim that way); low wrecks, rafts and boats can be climbed onto; after 7 s she's pulled back to the last roof she landed on. | A setback, not death (design). |
+| 2026-12-16 | Drones sweep a searchlight; once it touches her it locks on and follows until she breaks line of sight (the bus shelter roof is cover) or leaves its reach. 1.2 s in the light = caught, back to the last roof. Hooking a drone yanks it into the water for 10 s. | Portal-style rule: predictable, telegraphed, beaten without combat. |
+| 2026-12-16 | Swing prototype camera: about 760 world px across in landscape, 520 in portrait. Landscape plays best. | Side-scrolling needs width. |
 | 2026-12-16 | The game is rebuilt as a side-view grappling-hook platformer in a flooded, emptied world, with a tower home base. The falling-sand construction game is archived (removed from `main`, kept in history at `709a00e`). | Law: building in the sand game wasn't fun; the village concept and the flooded world are the game. |
 | 2026-12-16 | No building out in the world; the hook is the only tool (swing, pull, pin ropes). | Law. |
 | 2026-12-16 | No combat. Threats follow Portal's turrets: evacuation drones (main antagonist), something under the water, crows, the storm. | Law: enemies without combat, like Portal. |

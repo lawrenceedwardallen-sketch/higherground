@@ -12,9 +12,18 @@ What exists:
 
 Law is generating art with ChatGPT from his doc "Higher Ground art prompts". The materials and building-piece prompts there are obsolete since building in the world was dropped.
 
+## Swing prototype (P1, build s3)
+
+`next/swing/`: `swing.js` (physics and course, no DOM; tested by `tests/swing.test.mjs`, which includes a search bot that must finish the course), `main.js` (render, camera, input), `sprites/` (cut from `next/art/` with a manifest of grip points). The site root opens a menu (`next/index.html`) with Swing and Tower.
+
+- One thumb: press right or left of her; hold to hook and reel; let go to fly; tap on a roof to hop. Keyboard: arrows / A D / space.
+- Course: start roof → pole → light → sign (car to climb onto) → roof → tree → billboard → bus-shelter roof with a drone overhead → poles (boat) → roof → light → water tower with the kid. About 10 swings.
+- Rendering: painted sky is a CSS layer (`#sky`); far and mid backdrops are pre-scaled tiles; the course and its reflection are baked once per zoom and cut into non-empty 256 px tiles. 37–56 fps on an emulated Pixel 7 at 4x CPU throttle (software rendering; real phones should do better).
+- Tuning: every feel number is in `P` and `DRONE` at the top of `swing.js`.
+
 ## Next
 
-P1 in `ROADMAP.md`: the swing prototype. Wait for Law's go-ahead; he asked for brainstorming only.
+Law plays the swing on his phone (landscape) and says whether it feels right. Then tune, then P3 (mission to tower).
 
 ## Questions for Law
 
@@ -24,5 +33,7 @@ P1 in `ROADMAP.md`: the swing prototype. Wait for Law's go-ahead; he asked for b
 - Her name; whether there is a radio voice.
 
 ## Known bugs
+
+- Swing: hanging pose is the art's single "hang" frame rotated along the rope; no in-between frames yet. The swim pose reads as crawling (Law has a redo prompt).
 
 - Tower prototype: the "Quarry" room is ground-only and doesn't fit a tower in water; scavenging is a timer, not a mission.
