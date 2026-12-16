@@ -5,15 +5,16 @@
 
 export const P = {
   gravity: 1500,
-  maxRope: 360,        // how far the hook reaches
-  minRope: 60,
-  snap: 0.94,          // the rope takes up this share of the shot distance when it bites: a little tug
-  zip: 60,             // jump on the rope: pull in this much...
-  zipKick: 260,        // ...with this burst toward the anchor
-  assist: [0.06, -0.06, 0.12, -0.12, 0.2, -0.2],  // radians tried either side when a shot misses
-  hookSpeed: 2600,     // how fast the hook flies out
-  releaseBoost: 1.12,  // speed kept when letting go of a swing
-  releaseLift: 110,    // a little upward kick on release
+  maxRope: 520,        // how far the hook reaches
+  minRope: 34,         // reeled all the way in: she hangs this far below the hook
+  reel: 640,           // how fast the rope hauls her in while held (px/s)
+  bite: 180,           // a jolt toward the hook the moment it bites
+  maxSpeed: 950,       // a fling is capped here so one pull can't cross the whole town
+  pick: 26,            // a touch this close to something solid counts as on it
+  jumpOff: 430,        // jump while on the rope: let go and spring up
+  hookSpeed: 4200,     // how fast the hook flies out
+  releaseBoost: 1.0,   // speed kept when letting go: the slingshot
+  releaseLift: 80,     // a little upward kick on release
   airDrag: 0.04,       // per second
   hopUp: 470,          // jump
   walk: 150,           // walking speed on a roof
@@ -109,7 +110,7 @@ export function anchorsOf(c) {
 // Everything a shot can stick to, as rects in world space.
 export function solidsOf(c) {
   const out = [];
-  for (const p of c.platforms) out.push({ x0: p.x, y0: p.top, x1: p.x + p.w, y1: 0 });
+  for (const p of c.platforms) out.push({ x0: p.x, y0: p.top, x1: p.x + p.w, y1: 0, ledge: true });
   for (const p of c.props) {
     const spec = PROPS[p.type];
     const w = p.h * spec.aspect, left = p.x - w / 2, topY = spec.sink - p.h;
@@ -196,28 +197,40 @@ export function hookDown(g) {
   h.held = true;
   if (!h.rope && !h.hook) fireHook(g, g.dir || h.face || 1);
 }
-// Point and shoot: fire the hook at a world point. It sticks to the first
-// solid thing on the line, within reach; near misses get a little help.
+// Point and shoot: the hook goes exactly where you point, past anything in
+// the way. A touch on (or right next to) something solid hooks that spot;
+// a touch on empty sky, or out of reach, misses.
+export function pickAt(g, wx, wy) {
+  let best = null;
+  for (const d of g.drones) {
+    if (d.down > 0) continue;
+    const dist = Math.hypot(wx - d.x, wy - d.y);
+    if (dist < 40 && (!best || dist < best.dist)) best = { x: d.x, y: d.y, dist, drone: d };
+  }
+  for (const r of g.solids) {
+    const cx = Math.max(r.x0, Math.min(r.x1, wx)), cy = Math.max(r.y0, Math.min(r.y1, wy));
+    const dist = Math.hypot(wx - cx, wy - cy);
+    if (cy > -2) continue;  // nothing under the water
+    if (dist <= P.pick && (!best || dist < best.dist - 0.5)) best = { x: cx, y: cy, dist, ledge: r.ledge && Math.abs(cy - r.y0) < P.pick ? r : null };
+  }
+  return best;
+}
 export function shootAt(g, wx, wy) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught') return false;
   h.held = true;
-  if (h.rope) h.rope = null;
+  h.rope = null;
   const ox = h.x, oy = h.y - P.handUp;
-  const base = Math.atan2(wy - oy, wx - ox);
   if (wx !== ox) h.face = Math.sign(wx - ox);
-  let hit = null;
-  for (const da of [0, ...P.assist]) {
-    hit = raycast(g, ox, oy, Math.cos(base + da), Math.sin(base + da), P.maxRope);
-    if (hit) break;
-  }
-  if (!hit) {
-    const L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
-    h.hook = { miss: true, x: ox + Math.cos(base) * L, y: oy + Math.sin(base) * L, t: 0, dur: L / P.hookSpeed };
+  const hit = pickAt(g, wx, wy);
+  const d = hit ? Math.hypot(hit.x - ox, hit.y - oy) : Infinity;
+  if (!hit || d > P.maxRope) {
+    const a = Math.atan2(wy - oy, wx - ox), L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
+    h.hook = { miss: true, x: ox + Math.cos(a) * L, y: oy + Math.sin(a) * L, t: 0, dur: L / P.hookSpeed };
     g.events.push('miss');
     return false;
   }
-  h.hook = { x: hit.x, y: hit.y, drone: hit.drone || null, t: 0, dur: hit.t / P.hookSpeed };
+  h.hook = { x: hit.x, y: hit.y, drone: hit.drone || null, ledge: hit.ledge || null, t: 0, dur: d / P.hookSpeed };
   return true;
 }
 
@@ -230,11 +243,10 @@ export function hookUp(g) {
 export function jump(g) {
   const h = g.hero;
   if (h.rope) {
-    // Zip: haul in on the rope with a burst toward the anchor.
-    const r = h.rope, dx = r.x - h.x, dy = r.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
-    r.len = Math.max(P.minRope, r.len - P.zip);
-    h.vx += dx / d * P.zipKick; h.vy += dy / d * P.zipKick;
-    g.events.push('zip');
+    // Spring off: let go and kick upward.
+    h.rope = null; h.held = false;
+    h.vy = Math.min(h.vy, 0) - P.jumpOff; h.state = 'air';
+    g.events.push('springoff');
     return;
   }
   if (h.state !== 'ground') return;
@@ -264,18 +276,10 @@ function attach(g) {
     g.events.push('yank');
     return;
   }
-  const d = Math.hypot(k.x - h.x, k.y - (h.y - P.handUp));
-  // Smart rope, as in the Spider-Man games: never long enough to drag her
-  // feet through the water at the bottom of the arc. A longer shot hauls
-  // her in to that length with a tug.
-  const clear = -14 - P.halfH - P.handUp - k.y;
-  const len = Math.max(P.minRope, Math.min(d * P.snap, clear));
-  h.rope = { x: k.x, y: k.y, len };
-  if (d > len + 4) {
-    const u = (d - len) / d;
-    h.vx += (k.x - h.x) * u * 3.5; h.vy += (k.y - h.y) * u * 3.5;
-    g.events.push('tug');
-  }
+  const dx = k.x - h.x, dy = k.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
+  h.rope = { x: k.x, y: k.y, len: d, ledge: k.ledge || null };
+  // The bite: a jolt toward the hook.
+  h.vx += dx / d * P.bite; h.vy += dy / d * P.bite;
   if (h.state === 'ground' || h.state === 'swim') h.state = 'air';
   g.events.push('attach');
 }
@@ -284,6 +288,8 @@ function letGo(g) {
   const h = g.hero;
   h.rope = null;
   h.vx *= P.releaseBoost; h.vy = h.vy * P.releaseBoost - P.releaseLift;
+  const sp = Math.hypot(h.vx, h.vy);
+  if (sp > P.maxSpeed) { h.vx *= P.maxSpeed / sp; h.vy *= P.maxSpeed / sp; }
   if (h.state === 'swing') h.state = 'air';
   g.events.push('release');
 }
@@ -329,6 +335,8 @@ export function step(g, dt) {
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
+  // Reel in while the hook is held.
+  if (onRope && h.held) h.rope.len = Math.max(P.minRope, h.rope.len - P.reel * dt);
   let nx = h.x + h.vx * dt, ny = h.y + h.vy * dt;
 
   // Rope: an inextensible line from the anchor to her hand.
@@ -340,17 +348,24 @@ export function step(g, dt) {
     if (d > r.len) {
       const ux = dx / d, uy = dy / d;
       nx = r.x + ux * r.len; ny = r.y + uy * r.len + P.handUp;
-      // Turn the velocity that would stretch the rope along the swing
-      // instead of throwing it away: momentum carries into the arc.
+      // No stretching outward; while reeling, move in at least reel speed.
       const out = h.vx * ux + h.vy * uy;
-      if (out > 0) {
-        const speed = Math.hypot(h.vx, h.vy);
-        h.vx -= out * ux; h.vy -= out * uy;
-        const t = Math.hypot(h.vx, h.vy);
-        if (t > 1) { const k = Math.min(speed * 0.97, t + out * 0.6) / t; h.vx *= k; h.vy *= k; }
-      }
+      const want = h.held && r.len > P.minRope ? -P.reel : 0;
+      if (out > want) { h.vx -= (out - want) * ux; h.vy -= (out - want) * uy; }
       if (h.state !== 'ground') h.state = 'swing';
     }
+  }
+
+  // Hooked onto a roof edge and hauled up to it: climb over onto the roof.
+  if (onRope && h.rope.ledge && Math.hypot(nx - h.rope.x, ny - P.handUp - h.rope.y) < 46) {
+    const L = h.rope.ledge;
+    nx = Math.max(L.x0 + P.halfW, Math.min(L.x1 - P.halfW, h.rope.x + Math.sign(h.rope.x - h.x || 1) * 14));
+    ny = L.y0 - P.halfH; h.vx *= 0.3; h.vy = 0; h.rope = null; h.held = false;
+    h.state = 'ground'; h.landT = 0.2; g.events.push('mantle');
+    h.x = nx; h.y = ny;
+    if (!h.lit) h.checkpoint = { x: h.x, y: h.y };
+    checkDetection(g, dt); checkRescue(g);
+    return;
   }
 
   // Platforms.

@@ -54,31 +54,42 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   assert.equal(S.pickTarget(g, -1), null, 'nothing behind the start');
 }
 
-// Point and shoot: aim at the pole's crossbar and the hook sticks there;
-// aim at open sky and it misses.
+// Point and shoot: the hook goes exactly where you point.
 {
   const g = S.createGame();
-  assert.ok(S.shootAt(g, 370, -300), 'hit the pole');
-  run(g, 0.3);
-  assert.ok(g.hero.rope && Math.abs(g.hero.rope.x - 370) < 40, 'roped to the pole');
+  assert.ok(S.shootAt(g, 370, -295), 'hit the pole crossbar');
+  run(g, 0.1);
+  assert.ok(g.hero.rope && Math.abs(g.hero.rope.x - 370) < 2 && Math.abs(g.hero.rope.y + 295) < 8, 'roped right where pointed');
+  // Past the pole to the roof behind it.
+  const p = S.createGame();
+  assert.ok(S.shootAt(p, 560, -150), 'shot past the pole');
+  run(p, 0.12);
+  assert.ok(p.hero.rope && p.hero.rope.x > 540, 'hook on the far roof, not the pole');
+  // Empty sky misses; so does something out of reach.
+  assert.equal(S.shootAt(S.createGame(), -150, -500), false, 'nothing there');
+  assert.equal(S.shootAt(S.createGame(), 1400, -175), false, 'out of reach');
+  // Hold: she's reeled up onto the roof edge.
   const m = S.createGame();
-  assert.equal(S.shootAt(m, -200, -500), false, 'nothing up there');
-  // A shot that just misses the pole gets help.
-  const n = S.createGame();
-  assert.ok(S.shootAt(n, 430, -330), 'aim assist');
-  // Walls count: shoot the side of the next building.
-  const w = S.createGame();
-  Object.assign(w.hero, { x: 430, y: -200, state: 'air' });
-  assert.ok(S.shootAt(w, 600, -120), 'stuck to a wall');
+  S.shootAt(m, 530, -150);
+  run(m, 1.2);
+  assert.ok(m.events.includes('mantle') && m.hero.state === 'ground' && m.hero.x > 520, 'pulled up onto the roof');
 }
 
-// Zip: jump on the rope hauls her in.
+// Let go mid-pull and the momentum carries her: the slingshot.
 {
   const g = S.createGame();
-  S.shootAt(g, 370, -300); run(g, 0.4);
-  const len = g.hero.rope.len;
+  S.shootAt(g, 370, -295); run(g, 0.25);
+  const v = Math.hypot(g.hero.vx, g.hero.vy);
+  S.hookUp(g);
+  assert.ok(v > 400 && Math.hypot(g.hero.vx, g.hero.vy) >= v, `slingshot ${v | 0}`);
+}
+
+// Jump on the rope: spring off it.
+{
+  const g = S.createGame();
+  S.shootAt(g, 370, -295); run(g, 0.3);
   S.jump(g);
-  assert.ok(g.hero.rope.len < len && g.events.includes('zip'), 'zipped');
+  assert.ok(!g.hero.rope && g.hero.vy < 0 && g.events.includes('springoff'), 'sprang off');
 }
 
 // The rope never stretches.
@@ -150,8 +161,10 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   const g = S.createGame();
   const d = g.drones[0];
   Object.assign(g.hero, { x: 2300, y: -200, vx: 0, vy: 0, state: 'air', face: 1 });
-  d.x = 2360; d.y = -345;
-  S.hookDown(g); run(g, 0.2);
+  d.x = 2360; d.y = -345; d.dir = 0;
+  const sp = S.DRONE.speed; S.DRONE.speed = 0;
+  S.shootAt(g, d.x, d.y); run(g, 0.2);
+  S.DRONE.speed = sp;
   assert.ok(g.events.includes('yank'), 'yanked');
   assert.ok(d.down > 0, 'drone is down');
 }

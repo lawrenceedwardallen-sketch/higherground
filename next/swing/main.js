@@ -488,7 +488,7 @@ function buzz(ms) { try { navigator.vibrate?.(ms); } catch (e) { /* no haptics *
 function handleEvents() {
   for (const ev of g.events) {
     if (ev === 'attach') buzz(8);
-    if (ev === 'zip' || ev === 'tug') buzz(6);
+    if (ev === 'springoff' || ev === 'mantle') buzz(6);
     if (ev === 'land') buzz(12);
     if (ev === 'yank') buzz([20, 30, 20]);
     if (ev === 'caught') { buzz(80); $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
