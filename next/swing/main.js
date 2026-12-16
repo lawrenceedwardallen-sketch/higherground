@@ -108,7 +108,26 @@ function chunk(c) {
   return out;
 }
 function allLoaded() { return Object.values(images).every(ready); }
+// The hook mask: the foreground art drawn once at a quarter scale; every
+// 4x4 world-pixel cell with paint in it can be hooked.
+let mask = null;
+function bakeMask() {
+  const cell = 4, k = 1 / cell;
+  const w = Math.ceil((WORLD.x1 - WORLD.x0) * k), h = Math.ceil((0 - WORLD.y0) * k);
+  const c = makeCanvas(w, h);
+  const save = { s, W, H, DPR, x: cam.x, y: cam.y, ctx };
+  s = k; W = 0; H = 0; DPR = 1; cam.x = WORLD.x0; cam.y = WORLD.y0;
+  ctx = c.getContext('2d', { willReadFrequently: true });
+  drawProps(g.c); drawBuildings(g.c); drawScenery(g.c);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  ({ s, W, H, DPR } = save); cam.x = save.x; cam.y = save.y; ctx = save.ctx;
+  const data = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i += 1) data[i] = px[i * 4 + 3] > 60 ? 1 : 0;
+  mask = { x0: WORLD.x0, y0: WORLD.y0, cell, w, h, data };
+}
 function bake() {
+  if (!mask) bakeMask();
+  S.setMask(g, mask);
   const k = s * DPR;
   const ww = (WORLD.x1 - WORLD.x0) * k, wh = (WORLD.y1 - WORLD.y0) * k;
   const world = makeCanvas(ww, wh), refl = makeCanvas(ww, (0 - WORLD.y0) * k);
@@ -481,7 +500,7 @@ function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $(
 $('back').onclick = () => { location.href = '../'; };
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { g = S.createGame(); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
+function restart() { g = S.createGame(); if (mask) S.setMask(g, mask); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
 
 // ---------- events → feel ----------
 function buzz(ms) { try { navigator.vibrate?.(ms); } catch (e) { /* no haptics */ } }

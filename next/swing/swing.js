@@ -147,7 +147,7 @@ export function raycast(g, ox, oy, dx, dy, len) {
 // ---------- state ----------
 export function createGame(c = course()) {
   const g = {
-    c, anchors: anchorsOf(c), solids: solidsOf(c),
+    c, anchors: anchorsOf(c), solids: solidsOf(c), mask: null,
     t: 0,
     hero: {
       x: c.start.x, y: c.start.y - P.halfH, vx: 0, vy: 0, face: 1,
@@ -200,12 +200,43 @@ export function hookDown(g) {
 // Point and shoot: the hook goes exactly where you point, past anything in
 // the way. A touch on (or right next to) something solid hooks that spot;
 // a touch on empty sky, or out of reach, misses.
+// g.mask, when the renderer provides one, is the foreground art itself as
+// a grid of solid/empty cells: anything drawn can be hooked. Without it
+// (tests), the rough boxes in solidsOf stand in.
+export function setMask(g, mask) { g.mask = mask; }
+function maskHit(g, wx, wy) {
+  const m = g.mask;
+  const r = Math.ceil(P.pick / m.cell);
+  const ci = Math.floor((wx - m.x0) / m.cell), cj = Math.floor((wy - m.y0) / m.cell);
+  let best = null;
+  for (let j = cj - r; j <= cj + r; j += 1) {
+    if (j < 0 || j >= m.h) continue;
+    for (let i = ci - r; i <= ci + r; i += 1) {
+      if (i < 0 || i >= m.w || !m.data[j * m.w + i]) continue;
+      const x = m.x0 + (i + 0.5) * m.cell, y = m.y0 + (j + 0.5) * m.cell;
+      if (y > -2) continue;  // nothing under the water
+      const d = Math.hypot(x - wx, y - wy);
+      if (d <= P.pick && (!best || d < best.dist)) best = { x, y, dist: d };
+    }
+  }
+  if (!best) return null;
+  // On a roof's top edge? Then it's a ledge she can climb onto.
+  for (const r2 of g.solids) {
+    if (r2.ledge && best.x >= r2.x0 - 4 && best.x <= r2.x1 + 4 && Math.abs(best.y - r2.y0) < 14) { best.ledge = r2; best.y = r2.y0; }
+  }
+  return best;
+}
 export function pickAt(g, wx, wy) {
   let best = null;
   for (const d of g.drones) {
     if (d.down > 0) continue;
     const dist = Math.hypot(wx - d.x, wy - d.y);
     if (dist < 40 && (!best || dist < best.dist)) best = { x: d.x, y: d.y, dist, drone: d };
+  }
+  if (g.mask) {
+    const m = maskHit(g, wx, wy);
+    if (m && (!best || m.dist < best.dist)) best = m;
+    return best;
   }
   for (const r of g.solids) {
     const cx = Math.max(r.x0, Math.min(r.x1, wx)), cy = Math.max(r.y0, Math.min(r.y1, wy));
