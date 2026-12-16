@@ -371,3 +371,11 @@ console.log('swimming past buildings: passed');
   assert.ok(z.hero.state === 'climb' && Math.abs(z.hero.x - 480) < 2, `pulled to the spot and holding on (${z.hero.state}, x ${Math.round(z.hero.x)})`);
 }
 console.log('climbing fronts: passed');
+// Scenery blocks (deco) don't stop her: she walks under the water tank.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }], blocks: [{ x: 300, y: -190, w: 90, h: 40 }, { x: 307, y: -150, w: 6, h: 50, deco: true }] }));
+  put(g, { x: 200, y: -122, state: 'ground' });
+  S.setPad(g, 1, 0); run(g, 1.6);
+  assert.ok(g.hero.x > 420, `walked under the tank and out the far side (x ${Math.round(g.hero.x)})`);
+}
+console.log('scenery: passed');

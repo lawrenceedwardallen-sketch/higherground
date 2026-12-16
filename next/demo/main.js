@@ -336,6 +336,7 @@ function draw(now, dt) {
   drawBacks();
   for (const b of g.boxes) if (!(b.plat && b.plat.float)) drawBox(b);
   for (const b of g.boxes) if (b.block && b.block.glide) drawPennant(b, now);
+  for (const d of g.c.blocks || []) if (d.deco) rect(d.x, d.y, d.w, d.h, COL.blockEdge);   // scenery (tank legs)
   drawSurvivor(now);
   drawRope();
   drawHero(dt);

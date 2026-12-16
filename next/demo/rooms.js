@@ -23,7 +23,7 @@ const base = (extra) => ({
 function drones() {
   const platforms = [roof(-240, 440, -120), roof(1100, 220, -120), roof(1500, 620, -120, 'concrete'), roof(2700, 260, -120)];
   const blocks = [post(500, -440), post(820, -440), { x: 1760, y: -210, w: 90, h: 40, kind: 'tank' },
-    { x: 1767, y: -170, w: 6, h: 50, kind: 'leg' }, { x: 1837, y: -170, w: 6, h: 50, kind: 'leg' }];
+    { x: 1767, y: -170, w: 6, h: 50, kind: 'leg', deco: true }, { x: 1837, y: -170, w: 6, h: 50, kind: 'leg', deco: true }];
   return base({ name: 'Drone test', hint: '1.2 s in the light and you\u2019re caught. Read the sweep, hide under cover, or hook the drone.', length: 3100,
     start: { x: 60, y: -120 }, platforms, blocks,
     cover: [{ x: 1760, y: -210, w: 90, h: 40 }],

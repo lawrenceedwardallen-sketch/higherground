@@ -12,6 +12,7 @@
 //     sits above it); platform.bottom: where a building's body ends.
 //   surf: 'nohook' (the hook clinks off; can't be climbed) or 'rotten'
 //     (holds one swing, then snaps).
+//   block.deco: scenery only (drawn, never touched).
 //   block.opaque: the hook can't go through it (indoor floors, walls and
 //     roofs). Everywhere else the hook goes past anything in the way.
 //   water: { y, surges: [{ when, to, rate, rushTo?, rush? }] }: each surge
@@ -63,6 +64,7 @@ export const P = {
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 150,
+  shimmySpeed: 140,    // sideways along a building's front
   climbSpeed: 55,      // up a wall or pole, holding toward it
   mantleTime: 0.7,     // the pull-up over a roof edge
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
@@ -175,7 +177,7 @@ export function solidsOf(c) {
 function blocksOf(c) {
   // Poles (block.post) are for hooking and climbing only: she swings past
   // them, never into them.
-  return (c.blocks || []).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: !b.post, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, ghost: !!b.post, block: b }));
+  return (c.blocks || []).filter((b) => !b.deco).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: !b.post, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, ghost: !!b.post, block: b }));
 }
 // Does the line from her hand to a spot pass through anything opaque?
 // (Touching the spot's own surface is fine; going through its body isn't.)
@@ -972,7 +974,7 @@ function stepClimb(g, dt) {
     const dir = g.dir || 0;
     if (dir) {
       h.face = dir; w.side = dir;
-      h.x += dir * P.climbSpeed * dt;
+      h.x += dir * P.shimmySpeed * dt;
       if (h.x < w.x0 - 2 || h.x > w.x1 + 2) { h.state = 'air'; h.wall = null; h.vx = dir * 60; h.vy = 0; h.kickT = 0.25; return; }
     }
   } else if (tap && (w.post || tap === -w.side)) { leapOff(g, tap); return; }
