@@ -9,7 +9,10 @@
   /* The game is always laid out landscape. On a phone held upright it is
      turned 90 degrees (see layout() in main.js). */
   #game { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
-  #sky { position: absolute; inset: 0; background: #7f8a9c url(../art/backdrops/act1-sky.jpg) 68% top / auto 100% no-repeat; }
+  #skywrap { position: absolute; inset: 0; overflow: hidden; background: #7f8a9c; }
+  /* Clouds drift: the sky is a wide strip slid sideways by the compositor (one tile per loop). */
+  #sky { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--tile, 2000px) * 2 + 100%); background: url(../art/backdrops/act1-sky.jpg) 0 top / auto 100% repeat-x; animation: drift 420s linear infinite; will-change: transform; }
+  @keyframes drift { from { transform: translateX(0); } to { transform: translateX(calc(-1 * var(--tile, 2000px))); } }
   #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .btn { position: absolute; top: 10px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(255,248,236,.75); font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
   #back { left: 12px; } #restart { right: 12px; } #full { right: 64px; } #tuneBtn { right: 116px; }
@@ -46,14 +49,14 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "./swing.js": "./swing.js?v=s12",
-  "./main.js": "./main.js?v=s12"
+  "./swing.js": "./swing.js?v=s13",
+  "./main.js": "./main.js?v=s13"
 } }
 </script>
 </head>
 <body>
 <div id="game">
-  <div id="sky"></div>
+  <div id="skywrap"><div id="sky"></div></div>
   <canvas id="view"></canvas>
   <button class="btn" id="back" title="Prototypes">←</button>
   <button class="btn" id="full" title="Full screen">⛶</button>
@@ -65,8 +68,8 @@
   <div id="hint">Touch where to hook · hold to swing · ◀ ▶ into a wall to climb · jump off walls</div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the test course.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">swing prototype · s12</div>
+  <div id="build">swing prototype · s13</div>
 </div>
-<script type="module" src="./main.js?v=s12"></script>
+<script type="module" src="./main.js?v=s13"></script>
 </body>
 </html>

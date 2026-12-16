@@ -165,6 +165,7 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   S.setDir(g, 1);
   for (let i = 0; i < 4 / DT && g.hero.state !== 'ground'; i += 1) S.step(g, DT);
   assert.ok(g.events.includes('grab'), 'grabbed the wall');
+  assert.ok(g.events.includes('pullup'), 'pulled up over the edge');
   assert.ok(g.events.includes('climbup') && g.hero.state === 'ground' && g.hero.y < -150, `climbed onto the roof (${g.hero.state} y=${g.hero.y | 0})`);
 }
 // Falling against a wall: cling, then wall-jump off it.

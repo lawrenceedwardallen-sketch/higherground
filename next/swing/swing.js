@@ -30,6 +30,7 @@ export const P = {
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 150,
   climbSpeed: 85,      // up a wall or pole, holding toward it
+  mantleTime: 0.55,    // the pull-up over a roof edge
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
   swimTime: 10,         // seconds in the water before she's pulled back to the checkpoint
   climbOut: 46,        // a platform this close above the water can be climbed onto
@@ -259,7 +260,7 @@ export function pickAt(g, wx, wy) {
 }
 export function shootAt(g, wx, wy) {
   const h = g.hero;
-  if (g.rescued || h.state === 'caught') return false;
+  if (g.rescued || h.state === 'caught' || h.state === 'mantle') return false;
   h.held = true;
   h.rope = null;
   const ox = h.x, oy = h.y - P.handUp;
@@ -284,6 +285,7 @@ export function hookUp(g) {
 }
 export function jump(g) {
   const h = g.hero;
+  if (h.state === 'mantle') return;
   if (h.rope) {
     // Spring off: let go and kick upward.
     h.rope = null; h.held = false;
@@ -380,6 +382,7 @@ export function step(g, dt) {
     return stepSwim(g, dt);
   }
   if (h.state === 'climb') return stepClimb(g, dt);
+  if (h.state === 'mantle') return stepMantle(g, dt);
 
   // Integrate.
   const onRope = !!h.rope;
@@ -419,6 +422,7 @@ export function step(g, dt) {
     if (wet) r.target = Math.min(r.target, r.len - 1);
     if (r.len > r.target) r.len = Math.max(r.target, r.len - (wet ? P.waterPull : P.clearReel) * dt);
   }
+  h.vyBefore = h.vy;
   let nx = h.x + h.vx * dt, ny = h.y + h.vy * dt;
 
   // Rope: an inextensible line from the anchor to her hand.
@@ -463,7 +467,7 @@ export function step(g, dt) {
   if (res.ceiling) h.vy = Math.max(0, h.vy);
   if (res.landed && !(onRope && h.vy < -10)) {
     h.vy = 0;
-    if (was !== 'ground') { h.landT = 0.25; g.events.push('land'); }
+    if (was !== 'ground') { h.landT = 0.25; h.impact = h.vyBefore || 0; g.events.push('land'); }
     h.state = 'ground';
     if (h.rope && h.held) { /* stays hooked while reeling on the roof */ } else if (h.rope) h.rope = null;
     // A fresh landing on a roof (not a boat or wreck) is a checkpoint, unless a drone is on her.
@@ -572,19 +576,34 @@ function startClimb(g, w) {
   if (h.y > -P.halfH * 0.6) h.y = -P.halfH * 0.6;  // pull up out of the water a little
   g.events.push('grab');
 }
+// The pull-up: up first, then over the edge, then onto her feet.
+function stepMantle(g, dt) {
+  const h = g.hero, m = h.mantle;
+  m.t += dt;
+  const k = Math.min(1, m.t / m.dur);
+  const up = 1 - (1 - Math.min(1, k / 0.55)) ** 2;            // rises in the first half
+  const over = k < 0.35 ? 0 : ((k - 0.35) / 0.65) ** 1.4;     // slides over after that
+  h.y = m.fy + (m.ty - m.fy) * up;
+  h.x = m.fx + (m.tx - m.fx) * over;
+  h.mantleK = k;
+  if (k >= 1) {
+    h.state = 'ground'; h.landT = 0.18; h.mantle = null; h.vx = 0; h.vy = 0;
+    if (!h.lit) h.checkpoint = { x: h.x, y: h.y };
+    g.events.push('climbup');
+  }
+}
 function stepClimb(g, dt) {
   const h = g.hero, w = h.wall, dir = g.dir || 0;
   if (dir === w.side) h.y -= P.climbSpeed * dt;            // toward the wall: climb
   else if (dir === -w.side) {                               // away: let go
     h.state = 'air'; h.vx = dir * 60; h.wall = null; return;
   }
-  // Over the top.
+  // Over the top: a pull-up and roll onto the roof (see stepMantle).
   if (h.y + P.halfH <= w.top + 8) {
     if (w.ledge) {
-      h.x = w.x + w.side * (P.halfW + 6); h.y = w.top - P.halfH;
-      h.state = 'ground'; h.landT = 0.2; h.wall = null;
-      if (!h.lit) h.checkpoint = { x: h.x, y: h.y };
-      g.events.push('climbup');
+      h.state = 'mantle'; h.wall = null;
+      h.mantle = { t: 0, dur: P.mantleTime, side: w.side, fx: h.x, fy: h.y, tx: w.x + w.side * (P.halfW + 8), ty: w.top - P.halfH };
+      g.events.push('pullup');
     } else h.y = w.top + 8 - P.halfH;                       // top of a pole: hang there
   }
   checkDetection(g, dt);
@@ -592,7 +611,7 @@ function stepClimb(g, dt) {
 
 export function respawn(g) {
   const h = g.hero;
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false, wall: null });
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null });
   g.dir = 0;
   g.events.push('respawn');
 }

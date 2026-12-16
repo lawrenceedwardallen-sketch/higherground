@@ -50,6 +50,7 @@ function resize() {
   // which reports the turned box).
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = gameEl.clientWidth; H = gameEl.clientHeight;
+  gameEl.style.setProperty('--tile', `${Math.round(H * 4)}px`);  // the sky image is 4:1, drawn full height
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   // Landscape: see about 760 world px across. Portrait: get closer (520),
   // so she isn't tiny, and lean the camera ahead of her instead.
@@ -57,8 +58,9 @@ function resize() {
   baked = null;
 }
 window.addEventListener('resize', resize);
-const sx = (x) => (x - cam.x) * s + W / 2;
-const sy = (y) => (y - cam.y) * s + H / 2;
+const sx = (x) => (x - cam.x) * s + W / 2 + (feelShake.x || 0);
+const sy = (y) => (y - cam.y) * s + H / 2 + (feelShake.y || 0);
+const feelShake = { x: 0, y: 0 };
 function camTargetY() {
   // Keep the water low on screen; follow her up when she climbs.
   const lowest = -(0.2 * H) / s;
@@ -248,6 +250,7 @@ function heroFrame(h) {
   if (h.state === 'swing' || (h.rope && h.state !== 'ground')) return 'hero-hang';
   if (h.state === 'swim') return 'hero-swim';
   if (h.state === 'climb') return 'hero-climb';
+  if (h.state === 'mantle') return (h.mantleK || 0) < 0.6 ? 'hero-climb' : 'hero-land';
   if (h.state === 'ground' || h.state === 'caught') {
     if (h.landT > 0) return 'hero-land';
     if (Math.abs(h.vx) > 25) return Math.floor(g.t / 0.16) % 2 ? 'hero-walk' : 'hero-idle';
@@ -260,35 +263,71 @@ function heroFrame(h) {
 // drawn at different sizes.
 const FRAME_H = { 'hero-climb': HERO_H, 'hero-idle': HERO_H, 'hero-walk': HERO_H, 'hero-jump': HERO_H * 0.9, 'hero-hang': HERO_H * 1.28, 'hero-tuck': HERO_H * 0.86, 'hero-fly': HERO_H * 0.96, 'hero-land': HERO_H * 0.66, 'hero-swim': HERO_H * 0.42, 'hero-stand': HERO_H };
 
-function drawHero(now) {
+// ---------- feel: easing, squash and stretch ----------
+const feel = { ang: 0, squash: 0, stretch: 0, shake: 0, shakeX: 0, shakeY: 0, frame: null };
+function lerpAngle(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; }
+
+function drawHero(now, dt) {
   const h = g.hero;
   const key = heroFrame(h);
   const i = images[key];
   if (!ready(i)) return;
   const fh = FRAME_H[key], fw = fh * i.naturalWidth / i.naturalHeight;
   const flip = h.face < 0;
+  // Squash on landing, stretch on take-off, both springing back.
+  feel.squash = Math.max(0, feel.squash - dt * 6); feel.stretch = Math.max(0, feel.stretch - dt * 7);
+  const sqY = 1 - 0.22 * feel.squash + 0.14 * feel.stretch, sqX = 1 + 0.18 * feel.squash - 0.1 * feel.stretch;
   ctx.save();
   if (h.state === 'caught') ctx.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(now * 12));
   if (key === 'hero-hang' && h.rope) {
-    // Hang from the rope by her raised fist, swung along it.
+    // Hang from the rope by her raised fist; the body eases toward the
+    // rope's angle and leans a little with her speed.
     const hx = h.x, hy = h.y - S.P.handUp;
-    const ang = Math.atan2(hx - h.rope.x, hy - h.rope.y);   // 0 = hanging straight down
+    const target = -Math.atan2(hx - h.rope.x, hy - h.rope.y) + Math.max(-0.35, Math.min(0.35, -h.vx * 0.00035));
+    feel.ang = feel.frame === key ? lerpAngle(feel.ang, target, Math.min(1, dt * 16)) : target;
     const grip = manifest[key]?.grip || [i.naturalWidth * 0.9, 4];
     const k = fh / i.naturalHeight;
     ctx.translate(sx(hx), sy(hy));
-    ctx.rotate(-ang);
+    ctx.rotate(feel.ang);
     if (flip) ctx.scale(-1, 1);
+    ctx.scale(sqX, sqY);
     ctx.drawImage(i, -grip[0] * k * s, -grip[1] * k * s, fw * s, fh * s);
+  } else if (key === 'hero-climb' && h.state === 'climb') {
+    // Climbing: arms and legs take turns, by height climbed.
+    const phase = Math.sin(h.y * 0.22);
+    const moving = g.dir === h.face;
+    const split = 0.52, iw = i.naturalWidth, ih = i.naturalHeight;
+    ctx.translate(sx(h.x), sy(h.y + S.P.halfH));
+    if (flip) ctx.scale(-1, 1);
+    const up = moving ? phase * 2.6 : 0;
+    // Legs (bottom part), then body and arms (top part), offset in turn.
+    ctx.drawImage(i, 0, ih * split, iw, ih * (1 - split), -fw * s / 2, (-fh * (1 - split) + up) * s, fw * s, fh * (1 - split) * s);
+    ctx.drawImage(i, 0, 0, iw, ih * split + 1, -fw * s / 2, (-fh - up) * s, fw * s, (fh * split + 1) * s);
+  } else if (h.state === 'mantle') {
+    // Pull-up: the climbing pose tips over the edge, then she rises from a crouch.
+    const k = h.mantleK || 0, side = h.mantle ? h.mantle.side : h.face;
+    ctx.translate(sx(h.x), sy(h.y + S.P.halfH));
+    if (key === 'hero-climb') ctx.rotate(side * Math.min(1, k / 0.6) * 0.75);
+    if (flip) ctx.scale(-1, 1);
+    const rise = key === 'hero-land' ? 0.85 + 0.15 * Math.min(1, (k - 0.6) / 0.4) : 1;
+    ctx.scale(1, rise);
+    ctx.drawImage(i, -fw * s / 2, -fh * s, fw * s, fh * s);
   } else {
     let base = h.y + S.P.halfH;
     if (key === 'hero-swim') base = 9 + Math.sin(now * 2.4) * 1.5;  // head and shoulders above the surface, bobbing
-    if (key === 'hero-tuck' || key === 'hero-fly' || key === 'hero-jump') base = h.y + fh / 2;
-    if (key === 'hero-climb') base += g.dir === h.face ? Math.sin(now * 14) * 1.5 : 0;  // a little effort while climbing
+    const mid = key === 'hero-tuck' || key === 'hero-fly' || key === 'hero-jump';
+    if (mid) base = h.y + fh / 2;
     ctx.translate(sx(h.x), sy(base));
-    if (key === 'hero-fly') ctx.rotate(Math.atan2(h.vy, Math.abs(h.vx)) * 0.4 * (flip ? -1 : 1));
+    let target = 0;
+    if (key === 'hero-fly') target = Math.atan2(h.vy, Math.abs(h.vx)) * 0.45 * (flip ? -1 : 1);
+    if (key === 'hero-tuck') target = (g.t * 9) % (Math.PI * 2) * 0 + Math.max(-0.5, Math.min(0.5, h.vx * 0.0006));
+    feel.ang = feel.frame === key ? lerpAngle(feel.ang, target, Math.min(1, dt * 12)) : target;
+    if (mid) { ctx.translate(0, -fh * s / 2); ctx.rotate(feel.ang); ctx.translate(0, fh * s / 2); }
     if (flip) ctx.scale(-1, 1);
+    ctx.scale(sqX, sqY);
     ctx.drawImage(i, -fw * s / 2, -fh * s, fw * s, fh * s);
   }
+  feel.frame = key;
   ctx.restore();
   // The light's hold on her.
   if (h.spotted > 0.02) {
@@ -297,31 +336,163 @@ function drawHero(now) {
   }
 }
 
-function drawRope(now) {
+// ---------- rope: a chain of points that sags, swings and whips ----------
+const ROPE_N = 16;
+const rope = { pts: null, loose: 0, end: null };
+function ropePoint(x, y) { return { x, y, px: x, py: y }; }
+function stepRope(dt) {
   const h = g.hero;
   const hand = { x: h.x, y: h.y - S.P.handUp };
-  let end = null, slack = 0;
-  if (h.rope) {
-    end = h.rope;
-    const d = Math.hypot(hand.x - end.x, hand.y - end.y);
-    slack = Math.max(0, h.rope.len - d);
-  } else if (h.hook) {
+  let end = null, len = 0, hookFlying = false;
+  if (h.rope) { end = { x: h.rope.x, y: h.rope.y }; len = h.rope.len; }
+  else if (h.hook) {
     const f = Math.min(1, h.hook.t / h.hook.dur);
     end = { x: hand.x + (h.hook.x - hand.x) * f, y: hand.y + (h.hook.y - hand.y) * f };
+    len = Math.hypot(end.x - hand.x, end.y - hand.y) * 1.04; hookFlying = true;
   }
-  if (!end) return;
-  ctx.strokeStyle = '#c8b28a'; ctx.lineWidth = Math.max(1.5, 2.2 * s); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(sx(hand.x), sy(hand.y));
-  const mx = (hand.x + end.x) / 2, my = (hand.y + end.y) / 2 + slack * 0.7;
-  ctx.quadraticCurveTo(sx(mx), sy(my), sx(end.x), sy(end.y)); ctx.stroke();
-  // The hook, pointing along the rope.
-  const hk = images.hook;
+  if (end) {
+    if (!rope.pts || rope.loose > 0) {
+      rope.pts = Array.from({ length: ROPE_N }, (_, k) => ropePoint(hand.x + (end.x - hand.x) * k / (ROPE_N - 1), hand.y + (end.y - hand.y) * k / (ROPE_N - 1)));
+    }
+    rope.loose = 0; rope.end = end;
+  } else if (rope.pts && rope.loose === 0) rope.loose = 0.35;   // let go: the rope falls away and fades
+  if (!rope.pts) return;
+  if (rope.loose > 0) { rope.loose -= dt; if (rope.loose <= 0) { rope.pts = null; return; } }
+  const pts = rope.pts;
+  const seg = (end ? Math.max(len, 1) : 220) / (ROPE_N - 1);
+  const grav = 1100 * dt * dt;
+  for (const p of pts) {
+    const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985;
+    p.px = p.x; p.py = p.y;
+    p.x += vx; p.y += vy + grav;
+  }
+  for (let it = 0; it < 10; it += 1) {
+    if (end) { Object.assign(pts[0], { x: hand.x, y: hand.y }); Object.assign(pts[ROPE_N - 1], { x: end.x, y: end.y }); }
+    else Object.assign(pts[ROPE_N - 1], { x: rope.end.x, y: rope.end.y });  // still hooked at the far end as it falls
+    for (let k = 0; k < ROPE_N - 1; k += 1) {
+      const a = pts[k], b = pts[k + 1];
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6;
+      if (d <= seg && !hookFlying) continue;   // a rope only pulls, never pushes
+      const diff = (d - seg) / d / 2;
+      const pinA = k === 0 && end, pinB = k + 1 === ROPE_N - 1;
+      if (!pinA) { a.x += dx * diff * (pinB ? 2 : 1); a.y += dy * diff * (pinB ? 2 : 1); }
+      if (!pinB) { b.x -= dx * diff * (pinA ? 2 : 1); b.y -= dy * diff * (pinA ? 2 : 1); }
+    }
+  }
+}
+function drawRope(now) {
+  const pts = rope.pts;
+  if (!pts) return;
+  const a = rope.loose > 0 ? Math.max(0, rope.loose / 0.35) : 1;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(sx(pts[0].x), sy(pts[0].y));
+    for (let k = 1; k < ROPE_N - 1; k += 1) {
+      const mx = (pts[k].x + pts[k + 1].x) / 2, my = (pts[k].y + pts[k + 1].y) / 2;
+      ctx.quadraticCurveTo(sx(pts[k].x), sy(pts[k].y), sx(mx), sy(my));
+    }
+    ctx.lineTo(sx(pts[ROPE_N - 1].x), sy(pts[ROPE_N - 1].y));
+  };
+  ctx.strokeStyle = 'rgba(60,45,30,.55)'; ctx.lineWidth = Math.max(2, 3.2 * s); path(); ctx.stroke();
+  ctx.strokeStyle = '#cdb68c'; ctx.lineWidth = Math.max(1.2, 1.9 * s); path(); ctx.stroke();
+  // The hook, along the last stretch of rope.
+  const hk = images.hook, e = pts[ROPE_N - 1], p = pts[ROPE_N - 3];
   if (ready(hk)) {
-    const ang = Math.atan2(end.y - hand.y, end.x - hand.x);
+    const ang = Math.atan2(e.y - p.y, e.x - p.x);
     const hw = 22, hh = hw * hk.naturalHeight / hk.naturalWidth;
-    ctx.save(); ctx.translate(sx(end.x), sy(end.y)); ctx.rotate(ang);
-    ctx.drawImage(hk, -hw * s * 0.85, -hh * s / 2, hw * s, hh * s); ctx.restore();
+    ctx.translate(sx(e.x), sy(e.y)); ctx.rotate(ang);
+    ctx.drawImage(hk, -hw * s * 0.85, -hh * s / 2, hw * s, hh * s);
   }
+  ctx.restore();
+}
+
+// ---------- weather and birds ----------
+function drawRain(now) {
+  // A light drizzle in screen space, slanting with the wind.
+  ctx.strokeStyle = 'rgba(210,222,235,.22)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let k = 0; k < 70; k += 1) {
+    const sp = 520 + (k % 7) * 40;
+    const x = ((k * 197.3 + now * 60) % (W + 60)) - 30, y = ((k * 131.7 + now * sp) % (H + 40)) - 20;
+    ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 11);
+  }
+  ctx.stroke();
+}
+const birds = { t: 4, flock: [] };
+function stepBirds(dt) {
+  birds.t -= dt;
+  if (birds.t <= 0 && !birds.flock.length) {
+    // A few crows cross the sky now and then, right to left.
+    const x0 = cam.x + (W / 2) / s + 60, y0 = -430 - Math.random() * 120;
+    const n = 4 + Math.floor(Math.random() * 4);
+    for (let k = 0; k < n; k += 1) birds.flock.push({ x: x0 + k * 26 + Math.random() * 20, y: y0 + Math.sin(k * 1.7) * 16, ph: Math.random() * 6, v: 95 + Math.random() * 25 });
+    birds.t = 22 + Math.random() * 18;
+  }
+  for (const b of birds.flock) { b.x -= b.v * dt; b.ph += dt * 9; b.y += Math.sin(b.ph * 0.3) * 6 * dt; }
+  if (birds.flock.length && birds.flock.every((b) => b.x < cam.x - (W / 2) / s - 80)) birds.flock.length = 0;
+}
+function drawBirds() {
+  ctx.strokeStyle = 'rgba(40,44,52,.8)'; ctx.lineWidth = Math.max(1.2, 1.6 * s); ctx.lineCap = 'round';
+  for (const b of birds.flock) {
+    const w = 7 * s, flap = Math.sin(b.ph) * 4 * s;
+    const x = sx(b.x), y = sy(b.y);
+    ctx.beginPath(); ctx.moveTo(x - w, y - flap); ctx.quadraticCurveTo(x - w * 0.4, y - 2 * s, x, y); ctx.quadraticCurveTo(x + w * 0.4, y - 2 * s, x + w, y - flap); ctx.stroke();
+  }
+}
+
+// ---------- particles ----------
+const parts = [];
+function puff(type, x, y, n, opts = {}) {
+  for (let k = 0; k < n; k += 1) {
+    const a = (opts.angle ?? -Math.PI / 2) + (Math.random() - 0.5) * (opts.spread ?? 2.4);
+    const sp = (opts.speed ?? 160) * (0.5 + Math.random() * 0.7);
+    parts.push({ type, x, y, vx: Math.cos(a) * sp + (opts.vx || 0), vy: Math.sin(a) * sp, life: 0, max: (opts.life ?? 0.6) * (0.7 + Math.random() * 0.5), size: (opts.size ?? 3) * (0.6 + Math.random() * 0.8) });
+  }
+}
+function ring(x, big = 1) { parts.push({ type: 'ring', x, y: 0, vx: 0, vy: 0, life: 0, max: 0.9 * big, size: 10 * big }); }
+function stepParts(dt) {
+  for (const p of parts) {
+    p.life += dt;
+    if (p.type === 'ring') continue;
+    p.vy += (p.type === 'dust' ? -20 : 900) * dt;
+    p.vx *= p.type === 'dust' ? 0.95 : 0.99;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.type === 'drop' && p.y > 0 && p.vy > 0) { p.life = p.max; if (Math.random() < 0.15) ring(p.x, 0.3); }
+  }
+  for (let k = parts.length - 1; k >= 0; k -= 1) if (parts[k].life >= parts[k].max) parts.splice(k, 1);
+}
+function drawParts() {
+  for (const p of parts) {
+    const t = p.life / p.max, a = 1 - t;
+    if (p.type === 'ring') {
+      ctx.strokeStyle = `rgba(230,238,244,${0.55 * a})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(sx(p.x), sy(0), (p.size + t * 34 * p.size / 10) * s, (p.size * 0.25 + t * 6) * s, 0, 0, 7); ctx.stroke();
+    } else if (p.type === 'drop') {
+      ctx.fillStyle = `rgba(220,232,240,${0.85 * a})`;
+      ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), Math.max(1, p.size * s), 0, 7); ctx.fill();
+    } else if (p.type === 'dust') {
+      ctx.fillStyle = `rgba(190,180,165,${0.45 * a})`;
+      ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), (p.size + t * 8) * s, 0, 7); ctx.fill();
+    } else if (p.type === 'chip') {
+      ctx.fillStyle = `rgba(110,85,60,${a})`;
+      ctx.fillRect(sx(p.x), sy(p.y), Math.max(1.5, p.size * s), Math.max(1.5, p.size * s));
+    }
+  }
+}
+let wakeT = 0;
+function ambient(dt) {
+  const h = g.hero;
+  stepBirds(dt);
+  // Drizzle pocks the water now and then.
+  if (Math.random() < dt * 5) ring(cam.x + (Math.random() - 0.5) * W / s, 0.25);
+  // A wake while she swims.
+  if (h.state === 'swim' && Math.abs(h.vx) > 30) { wakeT -= dt; if (wakeT <= 0) { ring(h.x - Math.sign(h.vx) * 8, 0.5); wakeT = 0.28; } }
+  // Shake decays.
+  feel.shake = Math.max(0, feel.shake - dt * 4);
+  const k = feel.shake * feel.shake * 7;
+  feelShake.x = (Math.random() - 0.5) * k; feelShake.y = (Math.random() - 0.5) * k;
 }
 
 function drawTarget(now) {
@@ -364,6 +535,9 @@ function drawDrones(now) {
     ctx.save(); ctx.translate(sx(d.x), sy(d.y + bob));
     if (d.dir < 0) ctx.scale(-1, 1);
     if (ready(images.drone)) ctx.drawImage(images.drone, -dw * s / 2, -dh * s / 2, dw * s, dh * s);
+    // Rotor blur.
+    ctx.fillStyle = `rgba(220,226,232,${0.28 + Math.random() * 0.12})`;
+    for (const rx of [-0.36, 0.36]) { ctx.beginPath(); ctx.ellipse(rx * dw * s, -dh * s * 0.52, dw * 0.2 * s, 2.2 * s, 0, 0, 7); ctx.fill(); }
     ctx.restore();
     ctx.fillStyle = d.lock > 0 ? 'rgba(255,200,180,.95)' : 'rgba(240,248,255,.95)';
     ctx.beginPath(); ctx.arc(sx(d.x), sy(d.y + 20 + bob), 3.5 * s + 1, 0, 7); ctx.fill();
@@ -381,12 +555,12 @@ function drawDebris(now) {
     sprite(p.kind, p.x + p.w / 2, p.top + h * (p.kind === 'barrel' ? 0.82 : 0.72) + bob, h);
   }
 }
-function drawWorld(now) {
+function drawWorld(now, dt) {
   blit(baked.world, WORLD.x0, WORLD.y0);
   drawDebris(now);
   drawKid(now);
   drawRope(now);
-  drawHero(now);
+  drawHero(now, dt);
 }
 
 function drawWaterFront(now) {
@@ -418,15 +592,18 @@ function drawReflection(now) {
   ctx.restore();
 }
 
-function draw(now) {
+function draw(now, dt = 1 / 60) {
   if (!baked) { if (!allLoaded()) { mainCtx.fillStyle = '#2c3c48'; mainCtx.fillRect(0, 0, canvas.width, canvas.height); return; } bake(); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const off = skip;
   if (!off.back) drawBackdrop(now);
   if (!off.refl) drawReflection(now);
-  if (!off.world) drawWorld(now);
+  drawBirds();
+  if (!off.world) drawWorld(now, dt);
   if (!off.water) drawWaterFront(now);
+  drawParts();
   if (!off.drones) drawDrones(now);
+  drawRain(now);
   drawTarget(now);
   if (debug) {
     ctx.fillStyle = '#fff'; ctx.font = '12px monospace';
@@ -514,7 +691,7 @@ function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $(
 $('back').onclick = () => { location.href = '../'; };
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { g = S.createGame(); if (mask) S.setMask(g, mask); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
+function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); if (mask) S.setMask(g, mask); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
 
 // ---------- tuning panel ----------
 // Sliders for the feel numbers in S.P. Changes apply at once, are saved on
@@ -578,11 +755,22 @@ for (const ev of ['pointerdown', 'pointerup']) $('tune').addEventListener(ev, (e
 // ---------- events → feel ----------
 function buzz(ms) { try { navigator.vibrate?.(ms); } catch (e) { /* no haptics */ } }
 function handleEvents() {
+  const h = g.hero;
   for (const ev of g.events) {
-    if (ev === 'attach') buzz(8);
-    if (ev === 'springoff' || ev === 'mantle') buzz(6);
-    if (ev === 'land') buzz(12);
-    if (ev === 'yank') buzz([20, 30, 20]);
+    if (ev === 'attach') { buzz(8); if (h.rope) puff('chip', h.rope.x, h.rope.y, 6, { speed: 120, spread: 6.2, life: 0.4, size: 2 }); }
+    if (ev === 'springoff' || ev === 'walljump' || ev === 'hop' || ev === 'leap') { buzz(6); feel.stretch = 1; }
+    if (ev === 'walljump') puff('dust', h.x + (h.vx < 0 ? 8 : -8), h.y, 5, { speed: 40, life: 0.5, size: 3 });
+    if (ev === 'leap') { puff('drop', h.x, -2, 14, { speed: 260, spread: 1.6, life: 0.7 }); ring(h.x, 1); }
+    if (ev === 'splash') { puff('drop', h.x, -2, 22, { speed: 300, spread: 1.4, life: 0.8 }); ring(h.x, 1.3); ring(h.x, 0.7); buzz(15); }
+    if (ev === 'grab') { buzz(6); puff('dust', h.x + h.face * 9, h.y - 10, 4, { speed: 30, life: 0.5, size: 2.5 }); }
+    if (ev === 'pullup' || ev === 'climbup') puff('dust', h.x, h.y + S.P.halfH, 4, { speed: 40, life: 0.5, size: 3 });
+    if (ev === 'land') {
+      const hard = Math.min(1, Math.max(0, ((h.impact || 0) - 250) / 650));
+      buzz(12); feel.squash = 0.4 + 0.6 * hard;
+      puff('dust', h.x, h.y + S.P.halfH, 3 + Math.round(hard * 8), { speed: 70 + hard * 90, spread: 2.8, life: 0.6, size: 3 });
+      if (hard > 0.55) feel.shake = hard;
+    }
+    if (ev === 'yank') { buzz([20, 30, 20]); const d = g.drones.find((q) => q.down > 0); if (d) { puff('drop', d.x, -2, 16, { speed: 260, life: 0.8 }); ring(d.x, 1.4); } }
     if (ev === 'caught') { buzz(80); $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
   }
@@ -600,8 +788,9 @@ function frame(t) {
   if (paused) acc = 0;
   while (acc >= STEP) { S.step(g, STEP); acc -= STEP; }
   handleEvents();
+  if (!paused) { stepRope(dt); stepParts(dt); ambient(dt); }
   moveCamera(dt);
-  draw(t / 1000);
+  draw(t / 1000, dt);
   requestAnimationFrame(frame);
 }
 resize();
