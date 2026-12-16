@@ -1,26 +1,15 @@
 # Higher Ground
 
-A 2D touch-screen construction sandbox. Dig and pour raw earth with your finger, turn it into clay, brick, stone and glass, and keep your villagers safe from the storm.
+A side-view grappling-hook platformer for phones. The world has flooded and emptied; one girl swings over drowned towns to rescue survivors and bring them home to a tower that keeps climbing above the water.
 
-**Approved build:** https://lawrenceedwardallen-sketch.github.io/higherground/
-
-**Work in progress:** https://lawrenceedwardallen-sketch.github.io/higherground/next/
+**Live:** https://lawrenceedwardallen-sketch.github.io/higherground/ (currently the tower prototype)
 
 ## For AI agents
 
-Start with `AGENTS.md`, then `HANDOFF.md` and `ROADMAP.md`.
-
-## Docs
-
-- `docs/design-materials.md`: materials, reactions, tools, disasters, chapters
-- `docs/design-modes.md`: modes, villagers and scoring, raids, progression, business model
-- `docs/DECISIONS.md`: decision log
-- `docs/original-concept.md`: the original 3D concept
+Start with `AGENTS.md`, then `HANDOFF.md`, `ROADMAP.md` and `docs/design.md`.
 
 ## Run locally
 
-```
-python3 -m http.server 8000
-```
+`python3 -m http.server 8000` in the repo root, then open http://localhost:8000/next/tower/.
 
-Then open http://localhost:8000/next/. Run the simulation tests with `node tests/sim.test.mjs`.
+Tests: `for t in tests/*.test.mjs; do node $t || exit 1; done`

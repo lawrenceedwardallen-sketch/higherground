@@ -1,0 +1,65 @@
+# Higher Ground: game design
+
+Law's working copy lives in his Claude doc "Higher Ground: game design" (https://claude.ai/artifact/WTFNC3W3X7SVB7e5ja5mW1). This file mirrors it for agents; if the two disagree, ask Law.
+
+## Pitch and theme
+
+A side-view grappling-hook platformer for phones, set in a flooded, emptied world. One girl swings over drowned towns to rescue survivors and salvage what she can, then brings them home to a tower that has to keep climbing above the water.
+
+- **Theme:** every generation adapts to overcome the obstacles left by the one before. She doesn't fix the world. She stops it getting worse and keeps building.
+- **Arc:** one protagonist, start to finish. She inherits her parents' generation's mess, and by the end she is the elder who made it easier for the people she rescued.
+- **Tone:** post-apocalyptic emptiness, peaceful but eerie. Quiet water, drowned rooftops, warm lamplight at home.
+- **No combat.** Threats are avoided, outwitted or turned against themselves, as in Portal.
+- **No other people** out in the world. The only humans are the ones she rescues.
+- **Cause of the flood:** open (climate change, aliens terraforming Earth, or both). A human choice must be part of the cause, to fit the theme. The story is Law's to write; agents don't write story or dialogue.
+
+## How it plays
+
+Tower → mission (swing the drowned world, slip past threats) → bring home survivors and salvage → time passes and the water rises (old routes drown, new rooftops come in reach, the tower has to climb) → tower.
+
+## Traversal: the grappling hook
+
+The hook is the whole game; there is no building out in the world.
+
+- One thumb: hold to hook, release to let go and fling.
+- Feel first: long, graceful, weighty arcs (Ori or Gris, not Spider-Man speed).
+- Hooks onto rooftops, poles, street lamps, cranes, bridge cables, steeples.
+- Also pulls things (crates, planks, hatches, water tanks) and pins ropes between two points (tightrope, zipline).
+- Falling drops her in the water: slow swimming, maybe a current; a setback, not death.
+- Upgrades from the tower workshop: longer rope, reel-in boost, magnet tip, zipline rope, double hook.
+- Flow outside, thinking inside: free swinging in the open; puzzle spaces slow down so timing barely matters.
+
+## Threats, never fought
+
+| Threat | Rule | How she deals with it |
+| --- | --- | --- |
+| Evacuation drones (main antagonist) | Searchlights sweep rooftops; a lock-on nets her back to the last checkpoint. They talk, politely and endlessly. | Hide, yank one into the water, swing one into another |
+| Something under the water | A huge shadow and a wake; fall in near it and she has seconds | Don't fall there; watch the wake |
+| Crows | Spooked flocks give her away to drones | Move around them, or spook them as a distraction |
+| The storm | Lightning finds the tallest anchor; wind pushes swings | Let go before the strike; swing with the wind |
+
+## The tower
+
+Home, built on the concrete roof of the last generation's bunker: snap rooms in two columns either side of a ladder shaft, rooftop garden, dock. Rescued survivors live and work there and each adds something (mechanic, radio operator, mapmaker, gardener). Salvaged decor dresses the rooms. The water rises between missions, so the tower grows upward. Prototype: `next/tower/`.
+
+## World, acts and art
+
+| Act | Place | What changes |
+| --- | --- | --- |
+| 1 | Small town | Learning to swing; rotten anchors that snap |
+| 2 | City and bridge | Cranes, bridge cables, drones in force |
+| 3 | Storm port | Tides, lightning, wind, the thing under the water |
+
+Rising water reuses maps at new waterlines. Story through places, radio messages, notes, photos. Art: painted, muted blue-grey and olive with warm amber lamplight, from Law's concept art (`next/tower/art/`); water drawn live.
+
+## Decided
+
+Grapple platformer, side view, phone first · no building in the world, no falling-sand sim · no combat, drones are in · no people except rescued survivors · one protagonist · tower home base with snap rooms and decor · the old sand game is archived (main at commit `709a00e`).
+
+## Open
+
+Cause of the flood and how much is said · the ending's one clear action · whether tower rooms stay player-built · her name, any radio voice, the survivors' stories.
+
+## First prototype
+
+Just her, a hook and a few rooftops over water, until the swing feels right in the first 30 seconds. Then one drone, then the tower link.
