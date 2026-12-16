@@ -1,7 +1,7 @@
 // Film the course bot playing the swing prototype on an emulated Pixel 7
 // (915x412 landscape) and write an mp4 for Law.
 //
-//   node scripts/record.mjs [out.mp4] [--seconds N] [--fps 30]
+//   node scripts/record.mjs [out.mp4] [--seconds N] [--fps 30] [--level demo]
 //
 // Needs Playwright (any install: set PLAYWRIGHT=/path/to/node_modules/playwright)
 // and a Chrome or Chromium (CHROME=/path, default /usr/bin/google-chrome), and ffmpeg.
@@ -14,20 +14,27 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { solve } from '../tests/bot.mjs';
+import { solveRoute } from '../tests/routebot.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (name, d) => { const i = args.indexOf(name); return i >= 0 ? Number(args[i + 1]) : d; };
 const out = resolve(args.find((a) => a.endsWith('.mp4')) || 'build.mp4');
 const FPS = opt('--fps', 30);
-const maxSec = opt('--seconds', 90);
+const maxSec = opt('--seconds', 120);
+const li = args.indexOf('--level'), levelName = li >= 0 ? args[li + 1] : null;
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 
 console.log('bot: solving the course…');
-const best = solve();
-console.log(`bot: ${best.rescued ? 'finished' : 'did not finish'} in ${best.swings} swings, ${best.t.toFixed(1)} s, ${best.plan.length} inputs`);
+let best, page_ = '/next/swing/?rec';
+if (levelName) {
+  const { demoLevel } = await import('../next/demo/level.js');
+  best = solveRoute({ demo: demoLevel }[levelName]());
+  page_ = `/next/${levelName}/?rec`;
+} else best = solve();
+console.log(`bot: ${best.rescued ? 'finished' : 'did not finish'} in ${best.t.toFixed(1)} s, ${best.plan.length} inputs`);
 
 const port = 8000 + Math.floor(Math.random() * 900);
 const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
@@ -35,7 +42,7 @@ const frames = mkdtempSync(join(tmpdir(), 'hg-rec-'));
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
 try {
   const page = await browser.newPage({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-  for (let i = 0; i < 50; i += 1) { try { await page.goto(`http://127.0.0.1:${port}/next/swing/?rec`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+  for (let i = 0; i < 50; i += 1) { try { await page.goto(`http://127.0.0.1:${port}${page_}`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
   await page.waitForFunction(() => window.__rec);
   // Draw until the art and the rig are in and the world is baked.
   for (let i = 0; i < 400; i += 1) {

@@ -1,7 +1,29 @@
 // Swing prototype: the grappling-hook physics and the course rules.
 // Pure logic, no DOM, so it runs in Node for tests.
-// World units are pixels at zoom 1; x runs right, y runs DOWN; the water
-// surface is y = 0, so everything above water has negative y.
+// World units are pixels at zoom 1; x runs right, y runs DOWN. The water
+// starts at y = 0 (everything above it has negative y); a level can make
+// it rise in surges (g.waterY is where it is now).
+//
+// A level is { platforms, props, cover, drones, survivor, start, ... } and
+// may also have:
+//   blocks: free boxes { x, y, w, h, surf?, kind? } (floors, ceilings,
+//     walls, beams): stood on, bumped into from below, climbed if tall.
+//   platform.float: a raft or boat that rides the water (free: how far it
+//     sits above it); platform.bottom: where a building's body ends.
+//   surf: 'nohook' (the hook clinks off; can't be climbed) or 'rotten'
+//     (holds one swing, then snaps).
+//   block.opaque: the hook can't go through it (indoor floors, walls and
+//     roofs). Everywhere else the hook goes past anything in the way.
+//   water: { y, surges: [{ when, to, rate, rushTo?, rush? }] }: each surge
+//     starts when she first reaches `when` ({ x } = gets that far right,
+//     { y } = gets that high, or a rect { x0, y0, x1, y1 }), in order, and
+//     raises the water to `to` at `rate` px/s (first racing up to rushTo at
+//     `rush` px/s, if given, so it can catch up with her). Between surges
+//     the water waits.
+//   checkpoints: [{ x0, y0, x1, y1, x, y }]: walking in saves (x, y).
+//   swimTime: seconds before the water hands her back (default P.swimTime).
+// Checkpoints remember the water too, so going back to one puts the water
+// back where it was then.
 
 export const P = {
   gravity: 1500,
@@ -37,6 +59,8 @@ export const P = {
   rain: 0.45,          // weather: how hard it rains, 0–1 (drawn by the renderer; levels can set it)
   climbOut: 46,
   reelIn: 140, reelOut: 180,   // up and down on the rope        // a platform this close above the water can be climbed onto
+  breath: 5,           // seconds she can stay under a flooded ceiling
+  rotHold: 1.4,        // seconds a rotten anchor holds before it snaps
 };
 
 export const DRONE = {
@@ -125,7 +149,7 @@ export function anchorsOf(c) {
 // Everything a shot can stick to, as rects in world space.
 export function solidsOf(c) {
   const out = [];
-  for (const p of c.platforms) out.push({ x0: p.x, y0: p.top, x1: p.x + p.w, y1: 0, ledge: true });
+  for (const p of c.platforms) out.push({ x0: p.x, y0: p.top, x1: p.x + p.w, y1: p.float ? p.top + (p.depth ?? 24) : 0, ledge: true, surf: p.surf, plat: p });
   for (const p of c.props) {
     const spec = PROPS[p.type];
     const w = p.h * spec.aspect, left = p.x - w / 2, topY = spec.sink - p.h;
@@ -133,6 +157,28 @@ export function solidsOf(c) {
   }
   for (const r of c.cover) out.push({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h });
   return out;
+}
+// Free boxes from the level's blocks. Each is both something to collide
+// with and something to hook (its top edge is a ledge).
+function blocksOf(c) {
+  return (c.blocks || []).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: true, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, block: b }));
+}
+// Does the line from her hand to a spot pass through anything opaque?
+// (Touching the spot's own surface is fine; going through its body isn't.)
+export function lineBlocked(g, ox, oy, x, y) {
+  const len = Math.hypot(x - ox, y - oy) || 1;
+  for (const q of g.boxes) {
+    if (!q.opaque || q.broken) continue;
+    const hit = segHitsRect(ox, oy, x, y, q, 1.5);
+    if (hit && (hit.t1 - hit.t0) * len > 1) return true;
+  }
+  return false;
+}
+// Collision boxes: platforms run from their top down into the deep (or to
+// their bottom), floating ones are as deep as they are; then the blocks.
+function boxesOf(c, blocks) {
+  const out = c.platforms.map((p) => ({ x0: p.x, y0: p.top, x1: p.x + p.w, y1: p.float ? p.top + (p.depth ?? 24) : (p.bottom ?? 600), kind: p.kind, surf: p.surf, plat: p }));
+  return out.concat(blocks);
 }
 
 // First thing a ray from (ox, oy) along (dx, dy) hits within len.
@@ -148,7 +194,7 @@ export function raycast(g, ox, oy, dx, dy, len) {
       t0 = Math.max(t0, a); t1 = Math.min(t1, b);
       if (t0 > t1) break;
     }
-    if (t0 <= t1 && t0 > 2 && (!best || t0 < best.t)) best = { t: t0, x: ox + dx * t0, y: oy + dy * t0 };
+    if (t0 <= t1 && t0 > 2 && !r.broken && (!best || t0 < best.t)) best = { t: t0, x: ox + dx * t0, y: oy + dy * t0, solid: r };
   }
   for (const d of g.drones) {
     if (d.down > 0) continue;
@@ -161,21 +207,62 @@ export function raycast(g, ox, oy, dx, dy, len) {
 
 // ---------- state ----------
 export function createGame(c = course()) {
+  const blocks = blocksOf(c);
   const g = {
-    c, anchors: anchorsOf(c), solids: solidsOf(c), mask: null,
+    c, anchors: anchorsOf(c), solids: solidsOf(c).concat(blocks), boxes: boxesOf(c, blocks), mask: null,
     t: 0,
+    waterY: c.water?.y ?? 0,
+    surge: { k: 0, active: null },
     hero: {
       x: c.start.x, y: c.start.y - P.halfH, vx: 0, vy: 0, face: 1,
       state: 'ground', rope: null, hook: null, swimT: 0, landT: 0,
       checkpoint: { x: c.start.x, y: c.start.y - P.halfH },
-      spotted: 0, caughtT: 0,
+      spotted: 0, caughtT: 0, air: P.breath,
     },
     drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0 })),
     rescued: false,
     dir: 0,
     events: [],
   };
+  g.hero.checkpoint.water = snapWater(g);
   return g;
+}
+
+// ---------- the water ----------
+function snapWater(g) { return { y: g.waterY, k: g.surge.k, active: g.surge.active && { ...g.surge.active } }; }
+function setCheckpoint(g, x = g.hero.x, y = g.hero.y) { g.hero.checkpoint = { x, y, water: snapWater(g) }; }
+function reached(h, w) {
+  if (w.x !== undefined && w.x0 === undefined) return h.x >= w.x;
+  if (w.y !== undefined && w.y0 === undefined) return h.y <= w.y;
+  return h.x >= w.x0 && h.x <= w.x1 && h.y >= w.y0 && h.y <= w.y1;
+}
+function stepWater(g, dt) {
+  const W = g.c.water, h = g.hero, st = g.surge;
+  if (!W) return;
+  // Level checkpoints: walking in saves the spot and the water as it is.
+  for (const cp of g.c.checkpoints || []) {
+    if (h.state !== 'caught' && reached(h, cp) && (h.checkpoint.cp !== cp)) { setCheckpoint(g, cp.x, cp.y); h.checkpoint.cp = cp; }
+  }
+  while (st.k < W.surges.length && h.state !== 'caught' && reached(h, W.surges[st.k].when)) {
+    const sg = W.surges[st.k];
+    st.active = { to: sg.to, rate: sg.rate, rushTo: sg.rushTo ?? null, rush: sg.rush ?? 0 }; st.k += 1;
+    g.events.push('surge');
+  }
+  if (st.active) {
+    const a = st.active, rushing = a.rushTo !== null && g.waterY > a.rushTo;
+    g.waterY = Math.max(rushing ? a.rushTo : a.to, g.waterY - (rushing ? a.rush : a.rate) * dt);
+    if (g.waterY <= st.active.to) { st.active = null; g.events.push('calm'); }
+  }
+  floatAll(g);
+}
+// Rafts and boats ride the water.
+function floatAll(g) {
+  for (const b of g.boxes) {
+    if (!b.plat || !b.plat.float) continue;
+    const p = b.plat, top = g.waterY - (p.free ?? 10);
+    p.top = top; b.y0 = top; b.y1 = top + (p.depth ?? 24);
+  }
+  for (const q of g.solids) if (q.plat && q.plat.float) { q.y0 = q.plat.top; q.y1 = q.plat.top + (q.plat.depth ?? 24); }
 }
 
 // ---------- targeting ----------
@@ -234,7 +321,7 @@ function maskHit(g, wx, wy) {
     for (let i = ci - r; i <= ci + r; i += 1) {
       if (i < 0 || i >= m.w || !m.data[j * m.w + i]) continue;
       const x = m.x0 + (i + 0.5) * m.cell, y = m.y0 + (j + 0.5) * m.cell;
-      if (y > -2) continue;  // nothing under the water
+      if (y > g.waterY - 2) continue;  // nothing under the water
       const d = Math.hypot(x - wx, y - wy);
       if (d <= P.pick && (!best || d < best.dist)) best = { x, y, dist: d };
     }
@@ -259,10 +346,11 @@ export function pickAt(g, wx, wy) {
     return best;
   }
   for (const r of g.solids) {
-    const cx = Math.max(r.x0, Math.min(r.x1, wx)), cy = Math.max(r.y0, Math.min(r.y1, wy));
+    if (r.broken) continue;
+    const cx = Math.max(r.x0, Math.min(r.x1, wx)), cy = Math.max(r.y0, Math.min(Math.min(r.y1, g.waterY - 2), wy));
     const dist = Math.hypot(wx - cx, wy - cy);
-    if (cy > -2) continue;  // nothing under the water
-    if (dist <= P.pick && (!best || dist < best.dist - 0.5)) best = { x: cx, y: cy, dist, ledge: r.ledge && Math.abs(cy - r.y0) < P.pick ? r : null };
+    if (cy > g.waterY - 2 || r.y0 > g.waterY - 2) continue;  // nothing under the water
+    if (dist <= P.pick && (!best || dist < best.dist - 0.5)) best = { x: cx, y: cy, dist, ledge: r.ledge && Math.abs(cy - r.y0) < P.pick ? r : null, solid: r, nohook: r.surf === 'nohook' };
   }
   return best;
 }
@@ -274,7 +362,22 @@ export function shootAt(g, wx, wy) {
   const ox = h.x, oy = h.y - P.handUp;
   if (wx !== ox) h.face = Math.sign(wx - ox);
   const hit = pickAt(g, wx, wy);
+  if (hit && hit.nohook) {
+    // A slick surface: the hook flies there and clinks off.
+    const L = Math.min(P.maxRope, Math.hypot(hit.x - ox, hit.y - oy));
+    const a = Math.atan2(hit.y - oy, hit.x - ox);
+    h.hook = { miss: true, clink: true, x: ox + Math.cos(a) * L, y: oy + Math.sin(a) * L, t: 0, dur: L / P.hookSpeed };
+    g.events.push('clink');
+    return false;
+  }
   if (hit && !hit.drone) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
+  if (hit && !hit.drone && lineBlocked(g, ox, oy, hit.x, hit.y)) {
+    // Indoors: a floor or wall is in the way. The hook thuds into it.
+    const a = Math.atan2(hit.y - oy, hit.x - ox), L = Math.min(P.maxRope, Math.hypot(hit.x - ox, hit.y - oy));
+    h.hook = { miss: true, x: ox + Math.cos(a) * L, y: oy + Math.sin(a) * L, t: 0, dur: L / P.hookSpeed };
+    g.events.push('blocked');
+    return false;
+  }
   const d = hit ? Math.hypot(hit.x - ox, hit.y - oy) : Infinity;
   if (!hit || d > P.maxRope) {
     const a = Math.atan2(wy - oy, wx - ox), L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
@@ -282,7 +385,7 @@ export function shootAt(g, wx, wy) {
     g.events.push('miss');
     return false;
   }
-  h.hook = { x: hit.x, y: hit.y, drone: hit.drone || null, ledge: hit.ledge || null, t: 0, dur: d / P.hookSpeed };
+  h.hook = { x: hit.x, y: hit.y, drone: hit.drone || null, ledge: hit.ledge || null, solid: hit.solid || null, t: 0, dur: d / P.hookSpeed };
   return true;
 }
 
@@ -384,8 +487,8 @@ function attach(g) {
   const dx = k.x - h.x, dy = k.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
   // The rope is as long as the shot. If the bottom of that arc would drag
   // her through the water, it will shorten itself smoothly to clear it.
-  const clear = -14 - P.halfH - P.handUp - k.y;
-  h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim' };
+  const clear = g.waterY - 14 - P.halfH - P.handUp - k.y;
+  h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim', rot: k.solid && k.solid.surf === 'rotten' ? k.solid : null };
   if (P.bite) { h.vx += dx / d * P.bite; h.vy += dy / d * P.bite; }
   // Shot from a roof: she's pulled off her feet into the swing.
   if (h.state === 'ground' || h.state === 'climb' || h.state === 'perch') { h.vx += dx / d * P.launch; h.vy += dy / d * P.launch; h.y -= 2; }
@@ -414,6 +517,7 @@ export function step(g, dt) {
   const h = g.hero;
   stepDrones(g, dt);
   if (g.rescued) return;
+  stepWater(g, dt);
   if (h.state === 'caught') {
     h.caughtT -= dt;
     if (h.caughtT <= 0) respawn(g);
@@ -491,10 +595,20 @@ export function step(g, dt) {
       r.len = Math.max(P.minRope, Math.min(P.maxRope, r.len + (vd < 0 ? -P.reelIn : P.reelOut) * dt));
       r.target = r.len;
     }
-    const wet = h.y + P.halfH > -6;
+    if (r.rot && r.t > P.rotHold) {
+      // Rotten: it gives way.
+      r.rot.broken = true; h.rope = null; h.held = false; if (h.state === 'swing') h.state = 'air';
+      g.events.push('snap');
+      return step2(g, dt, false, dir);
+    }
+    const wet = h.y + P.halfH > g.waterY - 6;
     if (wet) r.target = Math.min(r.target, r.len - 1);
     if (r.len > r.target) r.len = Math.max(r.target, r.len - (wet ? P.waterPull : P.clearReel) * dt);
   }
+  return step2(g, dt, onRope, dir);
+}
+function step2(g, dt, onRope, dir) {
+  const h = g.hero;
   h.vyBefore = h.vy;
   let nx = h.x + h.vx * dt, ny = h.y + h.vy * dt;
 
@@ -528,7 +642,7 @@ export function step(g, dt) {
     ny = L.y0 - P.halfH; h.vx *= 0.3; h.vy = 0; h.rope = null; h.held = false;
     h.state = 'ground'; h.landT = 0.2; g.events.push('mantle');
     h.x = nx; h.y = ny;
-    if (!h.lit) h.checkpoint = { x: h.x, y: h.y };
+    if (!h.lit) setCheckpoint(g);
     checkDetection(g, dt); checkRescue(g);
     return;
   }
@@ -545,8 +659,8 @@ export function step(g, dt) {
     h.state = 'ground';
     if (h.rope && h.held) { /* stays hooked while reeling on the roof */ } else if (h.rope) h.rope = null;
     // A fresh landing on a roof (not a boat or wreck) is a checkpoint, unless a drone is on her.
-    if (was !== 'ground' && !h.lit && !['raft', 'boat', 'car', 'crates', 'barrel'].includes(res.platform.kind)) {
-      h.checkpoint = { x: h.x, y: h.y };
+    if (was !== 'ground' && !h.lit && !res.box.plat?.float && !['raft', 'boat', 'car', 'crates', 'barrel'].includes(res.box.kind)) {
+      setCheckpoint(g);
     }
   } else if (h.state === 'ground' && !res.landed) {
     h.state = onRope ? 'swing' : 'air';
@@ -563,7 +677,7 @@ export function step(g, dt) {
   if (!(h.kickT > 0) && tryGrab(g, h)) return;
 
   // Into the water (unless a rope is hauling her out of it).
-  if (h.y - P.halfH * 0.3 > 0 && !h.rope) {
+  if (h.y - P.halfH * 0.3 > g.waterY && !h.rope) {
     h.state = 'swim'; h.rope = null; h.hook = null; h.swimT = 0;
     h.vy *= 0.2; h.vx *= 0.4;
     g.events.push('splash');
@@ -574,33 +688,49 @@ export function step(g, dt) {
 }
 
 function stepSwim(g, dt) {
-  const h = g.hero;
+  const h = g.hero, W = g.waterY;
   h.swimT += dt;
-  // Float with the head just above the surface.
-  const rest = P.halfH * 0.55;
+  // Float with the head just above the surface, unless something overhead
+  // stops her: then she's pinned under it, and if the water is over it too
+  // she's under water and holding her breath.
+  let rest = W + P.halfH * 0.55, ceil = -Infinity;
+  for (const b of g.boxes) {
+    if (b.broken || h.x + P.halfW <= b.x0 || h.x - P.halfW >= b.x1) continue;
+    if (b.y1 <= h.y + 2 && b.y1 > ceil) ceil = b.y1;
+  }
+  const minY = ceil + P.halfH + 1;
+  if (rest < minY) rest = minY;
   h.vy += (rest - h.y) * 30 * dt; h.vy *= Math.max(0, 1 - 6 * dt);
   const dir = g.dir || 0;
   if (dir) h.vx += (dir * P.swimSpeed - h.vx) * Math.min(1, 4 * dt);
   else h.vx *= Math.max(0, 1 - 3 * dt);
   h.x += h.vx * dt; h.y += h.vy * dt;
+  if (h.y < minY) { h.y = minY; h.vy = Math.max(0, h.vy); }
   if (Math.abs(h.vx) > 5) h.face = Math.sign(h.vx);
-  // Low platforms can be climbed onto from the water.
-  for (const p of g.c.platforms) {
-    if (p.top < -P.climbOut) continue;
-    if (h.x + P.halfW > p.x - 6 && h.x - P.halfW < p.x + p.w + 6) {
-      h.x = Math.max(p.x + P.halfW, Math.min(p.x + p.w - P.halfW, h.x));
-      h.y = p.top - P.halfH; h.vx = 0; h.vy = 0; h.state = 'ground'; h.landT = 0.25;
+  h.under = W < h.y - P.halfH * 0.7;   // the water is over her mouth
+  if (h.under) {
+    h.air -= dt;
+    if (h.air <= 0) { g.events.push('drown'); respawn(g); return; }
+  } else h.air = Math.min(P.breath, h.air + dt * 2);
+  // Low things can be climbed onto from the water.
+  for (const b of g.boxes) {
+    if (b.broken || b.y0 < W - P.climbOut || b.y0 > W + 2 || b.y1 <= h.y - P.halfH) continue;   // not one overhead
+    if (h.x + P.halfW > b.x0 - 6 && h.x - P.halfW < b.x1 + 6 && !g.boxes.some((q) => q !== b && !q.broken && q.y1 <= b.y0 && q.y1 > b.y0 - P.halfH * 2 && h.x + P.halfW > q.x0 && h.x - P.halfW < q.x1)) {
+      h.x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
+      h.y = b.y0 - P.halfH; h.vx = 0; h.vy = 0; h.state = 'ground'; h.landT = 0.25;
       g.events.push('climb');
       return;
     }
   }
   // Higher walls stop her.
-  for (const p of g.c.platforms) {
-    if (h.x + P.halfW > p.x && h.x - P.halfW < p.x + p.w) {
-      h.x = h.vx > 0 ? p.x - P.halfW : p.x + p.w + P.halfW; h.vx = 0;
+  for (const b of g.boxes) {
+    if (b.broken || b.y0 >= W - P.climbOut && b.y0 <= W + 2) continue;
+    if (b.y0 > h.y + P.halfH || b.y1 < h.y - P.halfH) continue;
+    if (h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1) {
+      h.x = h.vx > 0 ? b.x0 - P.halfW : b.x1 + P.halfW; h.vx = 0;
     }
   }
-  if (h.swimT > P.swimTime) respawn(g);
+  if (h.swimT > (g.c.swimTime ?? P.swimTime)) respawn(g);
   checkDetection(g, dt);
 }
 
@@ -612,8 +742,13 @@ function climbables(g) {
   if (g.climbs) return g.climbs;
   const out = [];
   for (const p of g.c.platforms) {
-    if (p.top > -40) continue;  // debris is stood on, not climbed
-    out.push({ x0: p.x, x1: p.x + p.w, top: p.top, bottom: 0, ledge: p });
+    if (p.top > -40 || p.float || p.surf === 'nohook') continue;  // debris is stood on, not climbed
+    out.push({ x0: p.x, x1: p.x + p.w, top: p.top, bottom: p.bottom ?? 0, ledge: p });
+  }
+  for (const b of g.boxes) {
+    if (!b.block || b.surf === 'nohook' || b.y1 - b.y0 < 60) continue;   // tall blocks are walls
+    if (b.block.post) { out.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, ledge: null, post: true, box: b }); continue; }   // thin ones are poles
+    out.push({ x0: b.x0, x1: b.x1, top: b.y0, bottom: b.y1, ledge: { x0: b.x0, x1: b.x1, top: b.y0 }, box: b });
   }
   for (const p of g.c.props) {
     const spec = PROPS[p.type];
@@ -631,6 +766,7 @@ function climbables(g) {
 // she's touching.
 function grabbable(g, h) {
   for (const c of climbables(g)) {
+    if (c.box && c.box.broken) continue;
     if (h.y + P.halfH < c.top + 6 || h.y - P.halfH > c.bottom + 2) continue;  // her body must overlap its height
     if (c.post) {
       if (h.x + P.halfW < c.x0 - 4 || h.x - P.halfW > c.x1 + 4) continue;
@@ -662,7 +798,7 @@ function startClimb(g, w) {
   const h = g.hero;
   h.state = 'climb'; h.wall = w; h.vx = 0; h.vy = 0; h.face = w.side; h.rope = null; h.swimT = 0;
   h.x = w.x - w.side * P.halfW;
-  if (h.y > -P.halfH * 0.6) h.y = -P.halfH * 0.6;  // pull up out of the water a little
+  if (h.y > g.waterY - P.halfH * 0.6) h.y = Math.max(w.top + P.halfH, g.waterY - P.halfH * 0.6);  // pull up out of the water a little
   g.events.push('grab');
 }
 // The pull-up: up first, then over the edge, then onto her feet.
@@ -682,20 +818,26 @@ function stepMantle(g, dt) {
   }
   if (k >= 1) {
     h.state = 'ground'; h.landT = 0.18; h.mantle = null; h.vx = 0; h.vy = 0;
-    if (!h.lit) h.checkpoint = { x: h.x, y: h.y };
+    if (!h.lit) setCheckpoint(g);
     g.events.push('climbup');
   }
 }
 function stepClimb(g, dt) {
   const h = g.hero, w = h.wall, vd = g.vdir || 0;
+  // The water caught up with her on the wall: she floats off it.
+  if (h.y - P.halfH * 0.3 > g.waterY) { h.state = 'swim'; h.wall = null; h.swimT = 0; h.vx = 0; h.vy = 0; g.events.push('splash'); return; }
   // Left or right: jump that way (a fresh press, not one already held).
   // Toward a building's wall there's nowhere to go, so it does nothing.
   const tap = g.tap || 0;
   if (tap && (w.post || tap === -w.side)) { leapOff(g, tap); return; }
-  if (vd < 0) h.y -= P.climbSpeed * dt;                      // up
+  if (vd < 0) {                                              // up, unless a floor or ceiling is in the way
+    const ny = h.y - P.climbSpeed * dt, head = ny - P.halfH;
+    const blocked = g.boxes.some((b) => !b.broken && b !== (w.box || null) && b.plat !== w.ledge && h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1 && b.y1 > head && b.y1 <= h.y - P.halfH + 0.5);
+    if (!blocked) h.y = ny;
+  }
   else if (vd > 0) {                                        // down
     h.y += P.climbSpeed * 1.4 * dt;
-    if (h.y + P.halfH >= w.bottom - 1) {                    // the bottom: let go (into the water, or onto a roof)
+    if (h.y + P.halfH >= Math.min(w.bottom, g.waterY) - 1) {   // the bottom: let go (into the water, or onto a roof)
       h.state = 'air'; h.wall = null; h.vx = 0; h.vy = 40; h.kickT = 0.25; return;
     }
   }
@@ -717,27 +859,33 @@ function stepClimb(g, dt) {
 }
 
 export function respawn(g) {
-  const h = g.hero;
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null });
+  const h = g.hero, cw = h.checkpoint.water;
+  if (cw) { g.waterY = cw.y; g.surge.k = cw.k; g.surge.active = cw.active && { ...cw.active }; floatAll(g); }
+  for (const q of g.solids) q.broken = false;
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false });
   g.dir = 0;
   g.events.push('respawn');
 }
 
-// Swept box against platform tops and sides. Platforms run from their top
-// down into the water, so only tops and sides matter.
+// Swept box against every box: land on tops, bump heads on undersides,
+// stop at sides.
 export function collide(g, ox, oy, nx, ny) {
-  const out = { x: nx, y: ny, landed: false, hitX: false, ceiling: false, platform: null };
-  for (const p of g.c.platforms) {
-    const l = p.x, r = p.x + p.w, t = p.top;
+  const out = { x: nx, y: ny, landed: false, hitX: false, ceiling: false, platform: null, box: null };
+  for (const b of g.boxes) {
+    if (b.broken) continue;
+    const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
     const inX = nx + P.halfW > l && nx - P.halfW < r;
     // Landing: feet cross the top from above.
     const feetOld = oy + P.halfH, feetNew = out.y + P.halfH;
     if (inX && feetOld <= t + 1 && feetNew >= t) {
-      out.y = t - P.halfH; out.landed = true; out.platform = p;
+      out.y = t - P.halfH; out.landed = true; out.box = b; out.platform = b.plat || b;
       continue;
     }
-    // Sides: body overlaps a wall below the top.
-    const overlapY = out.y + P.halfH > t + 2;
+    // Head: crossing the underside from below.
+    const headOld = oy - P.halfH, headNew = out.y - P.halfH;
+    if (inX && headOld >= bt - 1 && headNew < bt) { out.y = bt + P.halfH; out.ceiling = true; continue; }
+    // Sides: body overlaps a wall between its top and bottom.
+    const overlapY = out.y + P.halfH > t + 2 && out.y - P.halfH < bt - 2;
     if (overlapY && out.x + P.halfW > l && out.x - P.halfW < r) {
       if (ox + P.halfW <= l + 1) { out.x = l - P.halfW; out.hitX = true; }
       else if (ox - P.halfW >= r - 1) { out.x = r + P.halfW; out.hitX = true; }
@@ -787,6 +935,8 @@ export function inBeam(g, d, x, y) {
   for (const c of g.c.cover) {
     if (segRect(ox, oy, x, y, c)) return false;
   }
+  // Indoor walls and floors keep the light out too.
+  if (lineBlocked(g, ox, oy, x, y)) return false;
   return true;
 }
 function segRect(x0, y0, x1, y1, r) {

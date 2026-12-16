@@ -1,0 +1,183 @@
+// Rising water, free blocks, floats, slick and rotten surfaces, air under
+// ceilings, checkpoints that remember the water.
+import assert from 'node:assert/strict';
+import * as S from '../next/swing/swing.js';
+
+const DT = 1 / 120;
+const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); };
+const level = (extra = {}) => ({
+  start: { x: 40, y: -100 },
+  platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }],
+  props: [], cover: [], drones: [], scenery: [], survivor: { x: 99999, y: 0 },
+  blocks: [], swimTime: Infinity,
+  water: { y: 0, surges: [] },
+  ...extra,
+});
+const put = (g, o) => Object.assign(g.hero, { vx: 0, vy: 0, rope: null, hook: null, ...o });
+
+// A surge starts when she gets far enough, rises at its rate, then waits.
+{
+  const g = S.createGame(level({ water: { y: 0, surges: [{ when: { x: 100 }, to: -60, rate: 30 }] } }));
+  run(g, 1);
+  assert.equal(g.waterY, 0, 'still water before the trigger');
+  put(g, { x: 120 }); run(g, 1);
+  assert.ok(g.events.includes('surge'), 'surge started');
+  assert.ok(Math.abs(g.waterY + 30) < 2, `rose 30 in a second (at ${g.waterY})`);
+  run(g, 3);
+  assert.equal(g.waterY, -60, 'stops at its level');
+  assert.ok(g.events.includes('calm'));
+}
+
+// The water rises over a low roof: she floats, she isn't sent back.
+{
+  const g = S.createGame(level({ water: { y: 0, surges: [{ when: { x: 0 }, to: -180, rate: 200 }] } }));
+  run(g, 3);
+  assert.equal(g.hero.state, 'swim', `swimming once the roof drowns (${g.hero.state})`);
+  assert.ok(Math.abs(g.hero.y - (g.waterY + S.P.halfH * 0.55)) < 4, 'floating at the surface');
+}
+
+// A boat rides the rising water and lifts her with it.
+{
+  const g = S.createGame(level({
+    platforms: [{ x: -100, w: 100, top: -100, kind: 'block' }, { x: 300, w: 120, top: -10, kind: 'boat', float: true, free: 10 }],
+    water: { y: 0, surges: [{ when: { x: 300 }, to: -150, rate: 60 }] },
+  }));
+  put(g, { x: 360, y: -10 - S.P.halfH, state: 'ground' });
+  run(g, 3);
+  assert.equal(g.hero.state, 'ground', 'still standing on the boat');
+  assert.ok(g.hero.y < -150, `lifted with the boat (y ${Math.round(g.hero.y)})`);
+}
+
+// Slick surfaces: the hook clinks off.
+{
+  const g = S.createGame(level({ blocks: [{ x: 120, y: -400, w: 80, h: 200, surf: 'nohook' }] }));
+  const ok = S.shootAt(g, 150, -330);
+  assert.equal(ok, false, 'no hold on a slick wall');
+  assert.ok(g.events.includes('clink'));
+  run(g, 0.3);
+  assert.equal(g.hero.rope, null);
+}
+
+// Rotten: holds one swing, then snaps; it's back after a respawn.
+{
+  const g = S.createGame(level({ blocks: [{ x: 230, y: -330, w: 90, h: 12, surf: 'rotten' }] }));
+  assert.ok(S.shootAt(g, 270, -330), 'hooks rotten wood');
+  run(g, 0.4);
+  assert.ok(g.hero.rope, 'holding');
+  run(g, 1.3);
+  assert.ok(g.events.includes('snap'), 'it gave way');
+  assert.equal(g.hero.rope, null);
+  assert.equal(S.shootAt(g, 270, -330), false, 'nothing left to hook');
+  S.respawn(g);
+  assert.ok(S.shootAt(g, 270, -330), 'back after a respawn');
+}
+
+// A block overhead: jumping into it bumps her head.
+{
+  const g = S.createGame(level({ blocks: [{ x: 0, y: -200, w: 100, h: 20 }] }));
+  put(g, { x: 50, y: -100 - S.P.halfH, state: 'ground' });
+  S.jump(g); run(g, 0.15);
+  assert.ok(g.hero.y - S.P.halfH >= -180 - 0.5, `stopped by the ceiling (head at ${Math.round(g.hero.y - S.P.halfH)})`);
+}
+
+// Under a flooded ceiling she holds her breath; out of air, back to the
+// checkpoint, and the water goes back to where it was when she saved.
+{
+  const g = S.createGame(level({
+    platforms: [{ x: -100, w: 140, top: -100, kind: 'block' }],
+    blocks: [{ x: 100, y: -60, w: 200, h: 20 }],
+    water: { y: 0, surges: [{ when: { x: 120 }, to: -80, rate: 400 }] },
+  }));
+  put(g, { x: 200, y: 10, state: 'swim' });
+  run(g, 0.5);
+  assert.ok(g.hero.under, 'under water, pinned below the ceiling');
+  assert.ok(g.hero.y - S.P.halfH >= -40 - 1, 'held under the ceiling');
+  run(g, S.P.breath + 0.2);
+  assert.ok(g.events.includes('drown'), 'ran out of air');
+  assert.equal(g.waterY, 0, 'water back to the checkpoint level');
+  assert.equal(g.hero.x, 40);
+}
+// Swimming out from under it to open water: air comes back.
+{
+  const g = S.createGame(level({ blocks: [{ x: 100, y: -60, w: 200, h: 20 }], water: { y: -60, surges: [] } }));
+  put(g, { x: 200, y: -40, state: 'swim' });
+  run(g, 0.5); const a0 = g.hero.air;
+  assert.ok(g.hero.under && a0 < S.P.breath);
+  S.setPad(g, 1, 0); run(g, 2.5);
+  assert.ok(!g.hero.under && g.hero.air > a0, 'breathing again past the ceiling');
+}
+
+// A level checkpoint saves the spot and the water.
+{
+  const g = S.createGame(level({
+    checkpoints: [{ x0: 0, y0: -400, x1: 200, y1: 0, x: 100, y: -100 - S.P.halfH }],
+    water: { y: -20, surges: [{ when: { x: 0 }, to: -40, rate: 1000 }] },
+  }));
+  run(g, 0.2);
+  assert.equal(g.waterY, -40);
+  assert.equal(g.hero.checkpoint.water.y, -20, 'saved before the surge it triggers');
+  S.respawn(g);
+  assert.equal(g.waterY, -20, 'water put back');
+}
+
+// Tall blocks are walls: grab, climb, pull up on top.
+{
+  const g = S.createGame(level({ blocks: [{ x: 200, y: -260, w: 120, h: 160 }] }));
+  put(g, { x: 200 - S.P.halfW, y: -100 - S.P.halfH, state: 'ground' });
+  S.setPad(g, 1, -1); run(g, 0.2);
+  assert.equal(g.hero.state, 'climb', 'grabbed the block');
+  S.setPad(g, 0, -1); run(g, 3.5);
+  assert.ok(['mantle', 'ground'].includes(g.hero.state), `pulled up (${g.hero.state})`);
+  run(g, 1);
+  assert.ok(Math.abs(g.hero.y - (-260 - S.P.halfH)) < 1, 'standing on top');
+}
+// Slick walls can't be climbed.
+{
+  const g = S.createGame(level({ blocks: [{ x: 200, y: -260, w: 120, h: 160, surf: 'nohook' }] }));
+  put(g, { x: 200 - S.P.halfW, y: -100 - S.P.halfH, state: 'ground' });
+  S.setPad(g, 1, -1); run(g, 0.5);
+  assert.notEqual(g.hero.state, 'climb', 'no grip on a slick wall');
+}
+console.log('water and blocks: passed');
+// Climbing a wall up into a floor above: she stops under it.
+{
+  const g = S.createGame(level({ blocks: [{ x: 200, y: -400, w: 20, h: 300 }, { x: 120, y: -250, w: 80, h: 16 }] }));
+  put(g, { x: 200 - S.P.halfW, y: -100 - S.P.halfH, state: 'ground' });
+  S.setPad(g, 1, -1); run(g, 0.2); S.setPad(g, 0, -1); run(g, 4);
+  assert.equal(g.hero.state, 'climb');
+  assert.ok(g.hero.y - S.P.halfH >= -234 - 0.5, `stopped under the floor (head ${Math.round(g.hero.y - S.P.halfH)})`);
+}
+// Thin blocks marked post climb like poles: up to the top and perch.
+{
+  const g = S.createGame(level({ blocks: [{ x: 240, y: -300, w: 14, h: 900, post: true }] }));
+  put(g, { x: 247, y: -180, state: 'air' });
+  S.setPad(g, 0, -1); run(g, 0.1);
+  assert.equal(g.hero.state, 'climb', 'grabbed the pole');
+  run(g, 4);
+  assert.equal(g.hero.state, 'perch', `perched on top (${g.hero.state})`);
+}
+console.log('climbing blocks: passed');
+// Opaque blocks: the hook can't go through a floor, but can reach a floor's
+// edge through the gap beside it. A surge can rush, then slow.
+{
+  const g = S.createGame(level({ blocks: [{ x: 0, y: -260, w: 150, h: 16, opaque: true }, { x: 220, y: -260, w: 150, h: 16, opaque: true }] }));
+  assert.equal(S.shootAt(g, 75, -260), false, 'no hooking the floor above through it');
+  assert.ok(g.events.includes('blocked'));
+  assert.equal(S.shootAt(g, 150, -260), false, 'not its edge either, from under the floor');
+  put(g, { x: 185 });
+  assert.ok(S.shootAt(g, 150, -260), 'from under the gap, the edge can be hooked');
+  const w = S.createGame(level({ water: { y: 0, surges: [{ when: { x: 0 }, to: -100, rate: 10, rushTo: -60, rush: 120 }] } }));
+  run(w, 0.6);
+  assert.ok(w.waterY <= -59, `rushed (${w.waterY})`);
+  run(w, 1);
+  assert.ok(w.waterY > -75, `then slow (${w.waterY})`);
+}
+console.log('opaque and rush: passed');
+// A drone can't see through opaque walls.
+{
+  const g = S.createGame(level({ blocks: [{ x: 100, y: -300, w: 20, h: 200, opaque: true }], drones: [{ x0: 0, x1: 0, y: -380 }] }));
+  const d = g.drones[0]; d.aim = 0.6;
+  assert.ok(S.inBeam(g, d, 60, -200), 'seen in the open');
+  assert.equal(S.inBeam(g, d, 160, -150), false, 'not behind the wall');
+}
+console.log('drones and walls: passed');

@@ -1,0 +1,381 @@
+// Demo level, blockout renderer: plain shapes coloured by what they do, the
+// rising water, the hero rig, controls. The physics is the swing
+// prototype's (../swing/swing.js) running the level in level.js.
+//
+// Colours are the rule the art will have to keep: grey hooks and climbs,
+// dark blue-black is slick (the hook clinks off, no grip), brown is rotten
+// (holds one swing, then snaps).
+import * as S from '../swing/swing.js';
+import * as R from '../swing/rigmotion.js';
+import * as Snd from '../swing/sound.js';
+import { demoLevel } from './level.js';
+
+const canvas = document.getElementById('view');
+const ctx = canvas.getContext('2d');
+const $ = (id) => document.getElementById(id);
+const gameEl = $('game');
+const params = new URLSearchParams(location.search);
+const debug = params.has('debug');
+const rec = params.has('rec');
+
+// The ⚙ numbers tuned on the swing prototype apply here too.
+try { Object.assign(S.P, JSON.parse(localStorage.getItem('higherground.swing.tune3') || '{}')); } catch (e) { /* none */ }
+
+// ---------- the hero rig ----------
+const rigImages = {};
+let rigLoaded = 0;
+for (const n of R.PIECES) {
+  const i = new Image();
+  i.onload = () => {
+    const k = 0.3, c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
+    rigImages[n] = c; rigLoaded += 1;
+  };
+  i.src = `../swing/rig/${n}.png`;
+}
+const rigReady = () => rigLoaded === R.PIECES.length;
+let anim = R.createAnimator();
+
+// ---------- game ----------
+let g = S.createGame(demoLevel());
+
+// ---------- layout and camera ----------
+let W = 0, H = 0, DPR = 1, s = 1, sBase = 1;
+const cam = { x: 0, y: -200 };
+let camLead = 0, snapY = null;
+let turned = false;
+function layout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  turned = vh > vw;
+  const w = turned ? vh : vw, h = turned ? vw : vh;
+  Object.assign(gameEl.style, { width: `${w}px`, height: `${h}px`, left: turned ? `${vw}px` : '0px', transform: turned ? 'rotate(90deg)' : 'none' });
+}
+function resize() {
+  layout();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = gameEl.clientWidth; H = gameEl.clientHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  sBase = Math.min(W / 760, H / 480);
+  if (!s || s === 1) s = sBase;
+}
+window.addEventListener('resize', resize);
+const sx = (x) => (x - cam.x) * s + W / 2;
+const sy = (y) => (y - cam.y) * s + H / 2;
+const zoneAt = (h) => (g.c.zones || []).find((z) => h.x >= z.x0 && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1);
+// Out in the open the camera follows her, leading the way she's going, with
+// the water low on screen. In a climb or a stairwell it pulls back to fit
+// the space and only moves up or down when she's standing, climbing,
+// perched or floating (platform snapping), never with every swing.
+function moveCamera(dt, snap) {
+  const h = g.hero, z = zoneAt(h);
+  const k = (r) => (snap ? 1 : Math.min(1, dt * r));
+  const supported = ['ground', 'climb', 'perch', 'swim', 'mantle'].includes(h.state);
+  if (z) {
+    const zs = Math.max(sBase * 0.55, Math.min(sBase, H / (z.y1 - z.y0)));
+    s += (zs - s) * k(2.2);
+    const viewH = H / s;
+    if (supported || snapY === null) snapY = h.y - viewH * 0.12;
+    const lo = z.y0 + viewH / 2, hi = z.y1 - viewH / 2;
+    const ty = lo > hi ? (z.y0 + z.y1) / 2 : Math.max(lo, Math.min(hi, snapY));
+    cam.x += ((z.x0 + z.x1) / 2 - cam.x) * k(2.5);
+    cam.y += (ty - cam.y) * k(2.2);
+    return;
+  }
+  snapY = null;
+  s += (sBase - s) * k(2.2);
+  const want = Math.max(-170, Math.min(170, h.vx * 0.4)) + h.face * 50;
+  camLead += (want - camLead) * k(1.6);
+  const tx = Math.max(-260 + (W / 2) / s, Math.min(g.c.length - (W / 2) / s + 160, h.x + camLead));
+  cam.x += (tx - cam.x) * k(3.5);
+  const lowest = g.waterY - (0.28 * H) / s;
+  cam.y += (Math.min(h.y + 20, lowest) - cam.y) * k(2.5);
+}
+
+// ---------- drawing ----------
+const COL = {
+  sky0: '#55657a', sky1: '#8e9bab',
+  block: '#a39d92', blockTop: '#cbc5b9', blockEdge: '#6b665e',
+  nohook: '#1c2632', nohookTop: '#33404e', nohookSheen: 'rgba(150,180,210,.16)',
+  rotten: '#7a5536', rottenTop: '#9a7350',
+  float: '#8a8170', back: '#3e4650', water: 'rgba(52,78,96,.72)', waterTop: 'rgba(196,220,232,.75)',
+};
+function rect(x, y, w, h, fill) { ctx.fillStyle = fill; ctx.fillRect(sx(x), sy(y), w * s, h * s); }
+function drawSky(now) {
+  const gr = ctx.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, COL.sky0); gr.addColorStop(1, COL.sky1);
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  // Far town: flat silhouettes at a slower scroll, for a sense of depth.
+  ctx.fillStyle = 'rgba(88,104,126,.2)';
+  const base = H / 2 + (0 - cam.y) * s * 0.3, k = s * 0.6;
+  for (let i = -6; i < 60; i += 1) {
+    const X = W / 2 + (i * 150 - cam.x * 0.4) * k, hgt = (50 + ((i * 7919) % 5) * 30) * k;
+    if (X > W || X + 110 * k < 0) continue;
+    ctx.fillRect(X, base - hgt, 110 * k, H);
+  }
+}
+function drawBacks() {
+  // The stairwell's inside wall, so the rooms read as rooms.
+  for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, COL.back);
+}
+function drawBox(b) {
+  if (b.broken) return;
+  const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, g.waterY + 400) - b.y0;
+  if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
+  const surf = b.surf, floaty = b.plat && b.plat.float;
+  const body = surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block;
+  const top = surf === 'nohook' ? COL.nohookTop : surf === 'rotten' ? COL.rottenTop : COL.blockTop;
+  rect(x, y, w, h, body);
+  rect(x, y, w, Math.min(h, 4), top);
+  if (surf === 'nohook') {
+    // Glassy sheen: diagonal streaks, so slick reads before you shoot.
+    ctx.save(); ctx.beginPath(); ctx.rect(sx(x), sy(y), w * s, h * s); ctx.clip();
+    ctx.strokeStyle = COL.nohookSheen; ctx.lineWidth = Math.max(1, 3 * s);
+    for (let k = -h; k < w; k += 46) { ctx.beginPath(); ctx.moveTo(sx(x + k), sy(y + h)); ctx.lineTo(sx(x + k + h * 0.6), sy(y)); ctx.stroke(); }
+    ctx.restore();
+  } else if (surf === 'rotten') {
+    ctx.strokeStyle = 'rgba(40,24,12,.7)'; ctx.lineWidth = Math.max(1, 1.4 * s);
+    for (let k = 14; k < w; k += 26) { ctx.beginPath(); ctx.moveTo(sx(x + k), sy(y)); ctx.lineTo(sx(x + k + 6), sy(y + h)); ctx.stroke(); }
+  } else if (w > 40 && h > 40) {
+    // Edges and a few windows so big grey shapes read as buildings.
+    ctx.strokeStyle = COL.blockEdge; ctx.lineWidth = 1; ctx.strokeRect(sx(x) + 0.5, sy(y) + 0.5, w * s - 1, h * s - 1);
+    ctx.fillStyle = 'rgba(60,66,72,.35)';
+    for (let wy = y + 24; wy < y + h - 30; wy += 60) for (let wx = x + 18; wx < x + w - 30; wx += 46) ctx.fillRect(sx(wx), sy(wy), 16 * s, 22 * s);
+  }
+}
+function drawWater(now) {
+  const top = sy(g.waterY);
+  if (top > H) return;
+  ctx.fillStyle = COL.water;
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let X = 0; X <= W + 8; X += 8) {
+    const wx = cam.x + (X - W / 2) / s;
+    ctx.lineTo(X, top + Math.sin(wx * 0.03 + now * 1.6) * 2 * s + Math.sin(wx * 0.011 - now) * 1.5 * s);
+  }
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = COL.waterTop; ctx.lineWidth = Math.max(1, 1.6 * s);
+  ctx.beginPath();
+  for (let X = 0; X <= W + 8; X += 8) {
+    const wx = cam.x + (X - W / 2) / s;
+    const y = top + Math.sin(wx * 0.03 + now * 1.6) * 2 * s + Math.sin(wx * 0.011 - now) * 1.5 * s;
+    if (X === 0) ctx.moveTo(X, y); else ctx.lineTo(X, y);
+  }
+  ctx.stroke();
+  if (g.surge.active) {
+    // Rising: a churned band at the surface.
+    ctx.fillStyle = `rgba(220,236,244,${0.18 + 0.1 * Math.sin(now * 6)})`;
+    ctx.fillRect(0, top - 2, W, 5 * s + 2);
+  }
+}
+function drawHero(dt) {
+  const h = g.hero;
+  if (!rigReady()) { rect(h.x - S.P.halfW, h.y - S.P.halfH, S.P.halfW * 2, S.P.halfH * 2, '#6b7a3c'); return; }
+  const sol = R.animate(anim, h, { dir: g.dir || 0, handUp: S.P.handUp, halfH: S.P.halfH, halfW: S.P.halfW }, Math.min(dt, 0.05));
+  ctx.save();
+  if (h.state === 'caught') ctx.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(performance.now() / 80));
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.translate(sx(h.x), sy(h.y + S.P.halfH));
+  ctx.scale(s * anim.face, s);
+  ctx.translate(0, -S.P.halfH);
+  R.draw(ctx, sol, rigImages);
+  ctx.restore();
+  if (h.spotted > 0.02) {
+    ctx.strokeStyle = `rgba(255,90,70,${0.5 + h.spotted * 0.5})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(sx(h.x), sy(h.y - 34), 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.spotted); ctx.stroke();
+  }
+}
+function drawRope() {
+  const h = g.hero, hx = sx(h.x), hy = sy(h.y - S.P.handUp);
+  let ex = null, ey = null, miss = false;
+  if (h.rope) { ex = h.rope.x; ey = h.rope.y; }
+  else if (h.hook) { const k = Math.min(1, h.hook.t / Math.max(1e-3, h.hook.dur)); ex = h.x + (h.hook.x - h.x) * k; ey = h.y - S.P.handUp + (h.hook.y - h.y + S.P.handUp) * k; miss = h.hook.miss; }
+  if (ex === null) return;
+  ctx.strokeStyle = 'rgba(38,28,18,.6)'; ctx.lineWidth = Math.max(2.4, 3.6 * s);
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(sx(ex), sy(ey)); ctx.stroke();
+  ctx.strokeStyle = miss ? 'rgba(196,165,118,.6)' : '#c4a576'; ctx.lineWidth = Math.max(1.4, 2 * s);
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(sx(ex), sy(ey)); ctx.stroke();
+}
+function drawDrones(now) {
+  for (const d of g.drones) {
+    if (d.down > 0) continue;
+    const ox = sx(d.x), oy = sy(d.y + 20);
+    const a = S.beamAngle(d), L = S.DRONE.coneLen * s, hw = S.DRONE.coneHalf;
+    ctx.fillStyle = d.lock > 0 ? 'rgba(255,170,140,.22)' : 'rgba(255,244,214,.16)';
+    ctx.beginPath(); ctx.moveTo(ox, oy);
+    ctx.lineTo(ox + Math.sin(a - hw) * L, oy + Math.cos(a - hw) * L);
+    ctx.lineTo(ox + Math.sin(a + hw) * L, oy + Math.cos(a + hw) * L);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2a3036'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
+    ctx.fillStyle = '#ffe8b0'; ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(40,46,52,.6)'; ctx.fillRect(ox - 40 * s, oy - 30 * s, 80 * s, 3 * s);
+  }
+}
+function drawSurvivor(now) {
+  const v = g.c.survivor;
+  if (g.rescued) return;
+  const x = sx(v.x), y = sy(v.y), k = s;
+  ctx.fillStyle = '#d9a63a'; ctx.fillRect(x - 6 * k, y - 34 * k, 12 * k, 22 * k);
+  ctx.fillStyle = '#e8c9a6'; ctx.beginPath(); ctx.arc(x, y - 40 * k, 6 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3a4048'; ctx.fillRect(x - 5 * k, y - 12 * k, 4 * k, 12 * k); ctx.fillRect(x + 1 * k, y - 12 * k, 4 * k, 12 * k);
+  // A wave.
+  ctx.strokeStyle = '#d9a63a'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(x + 5 * k, y - 32 * k);
+  ctx.lineTo(x + 12 * k, y - 46 * k + Math.sin(now * 6) * 3 * k); ctx.stroke();
+}
+// Where the thumb pointed: a ring while the hook flies; a ✕ when it clinks
+// off something slick; splinters when rotten wood gives way.
+const marks = [];
+function drawMarks(now) {
+  for (let i = marks.length - 1; i >= 0; i -= 1) {
+    const m = marks[i], a = 1 - (now - m.t) / m.life;
+    if (a <= 0) { marks.splice(i, 1); continue; }
+    const x = sx(m.x), y = sy(m.y);
+    ctx.lineWidth = 2;
+    if (m.type === 'x') {
+      ctx.strokeStyle = `rgba(255,120,100,${a})`; const r = 7;
+      ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
+      ctx.fillStyle = `rgba(255,240,200,${a})`; for (let k = 0; k < 5; k += 1) { const an = k * 1.3 + m.t; ctx.fillRect(x + Math.cos(an) * (1 - a) * 18, y + Math.sin(an) * (1 - a) * 18, 2, 2); }
+    } else if (m.type === 'snap') {
+      ctx.fillStyle = `rgba(150,110,70,${a})`;
+      for (let k = 0; k < 8; k += 1) { const an = k * 0.8; ctx.fillRect(x + Math.cos(an) * (1 - a) * 30, y + (1 - a) * (1 - a) * 60 + Math.sin(an) * (1 - a) * 12, 4, 2); }
+    } else {
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = `rgba(255,232,190,${0.7 * a})`;
+      ctx.beginPath(); ctx.arc(x, y, 5 + (1 - a) * 7, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+}
+function draw(now, dt) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawSky(now);
+  drawBacks();
+  for (const b of g.boxes) if (!(b.plat && b.plat.float)) drawBox(b);
+  drawSurvivor(now);
+  drawRope();
+  drawHero(dt);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const b of g.boxes) if (b.plat && b.plat.float) drawBox(b);
+  drawWater(now);
+  drawDrones(now);
+  drawMarks(now);
+  // HUD
+  $('surge').classList.toggle('on', !!g.surge.active);
+  const air = $('air'), h = g.hero;
+  if (h.under || h.air < S.P.breath - 0.4) {
+    const n = Math.ceil(S.P.breath), left = Math.ceil(Math.max(0, h.air));
+    if (air.childElementCount !== n) air.innerHTML = '<i></i>'.repeat(n);
+    [...air.children].forEach((c, i) => c.classList.toggle('gone', i >= left));
+    air.style.display = 'flex';
+  } else air.style.display = 'none';
+  if (debug) {
+    ctx.fillStyle = '#fff'; ctx.font = '12px monospace';
+    ctx.fillText(`${fps.toFixed(0)} fps · ${h.state} · x ${h.x | 0} y ${h.y | 0} · water ${g.waterY | 0}`, 8, H - 10);
+  }
+}
+
+function handleEvents(now) {
+  const h = g.hero;
+  for (const ev of g.events) {
+    if (ev === 'clink') marks.push({ type: 'x', x: h.hook ? h.hook.x : h.x, y: h.hook ? h.hook.y : h.y, t: now, life: 0.7 });
+    if (ev === 'snap') marks.push({ type: 'snap', x: h.x, y: h.y - 60, t: now, life: 0.9 });
+    if (ev === 'splash' || ev === 'leap') Snd.splash(0.6);
+    if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
+    if (ev === 'caught' || ev === 'drown') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
+    if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
+  }
+  g.events.length = 0;
+}
+const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* none */ } };
+
+// ---------- input ----------
+let padX = 0, padY = 0, keyX = 0, keyY = 0;
+const pushPad = () => S.setPad(g, padX || keyX, padY || keyY);
+function toGame(e) { return turned ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }
+function holdButton(el, down, up, move) {
+  let id = null;
+  el.addEventListener('pointerdown', (e) => { if (id !== null) return; id = e.pointerId; el.setPointerCapture(id); el.classList.add('on'); down(e); hideHint(); });
+  if (move) el.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  const end = (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('on'); up(e); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
+}
+function padFrom(e) {
+  const r = $('pad').getBoundingClientRect();
+  const c = toGame({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), p = toGame(e);
+  const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+  let x = 0, y = 0;
+  if (d > 14) { if (Math.abs(dx) / d > 0.38) x = Math.sign(dx); if (Math.abs(dy) / d > 0.38) y = Math.sign(dy); }
+  if (x !== padX || y !== padY) { padX = x; padY = y; pushPad(); }
+  for (const [id, on] of [['padL', x < 0], ['padR', x > 0], ['padU', y < 0], ['padD', y > 0]]) $(id).classList.toggle('on', on);
+}
+holdButton($('pad'), padFrom, () => { padX = 0; padY = 0; pushPad(); for (const id of ['padL', 'padR', 'padU', 'padD']) $(id).classList.remove('on'); }, padFrom);
+let hookPointer = null;
+canvas.addEventListener('pointerdown', (e) => {
+  const p = toGame(e);
+  const wx = (p.x - W / 2) / s + cam.x, wy = (p.y - H / 2) / s + cam.y;
+  hookPointer = e.pointerId; canvas.setPointerCapture(e.pointerId);
+  S.shootAt(g, wx, wy);
+  if (!g.events.includes('clink')) marks.push({ type: 'ring', x: wx, y: wy, t: performance.now() / 1000, life: 0.45 });
+  hideHint();
+});
+const liftHook = (e) => { if (e.pointerId !== hookPointer) return; hookPointer = null; S.hookUp(g); };
+canvas.addEventListener('pointerup', liftHook); canvas.addEventListener('pointercancel', liftHook);
+holdButton($('jump'), () => S.jump(g), () => {});
+const keys = { left: false, right: false, up: false, down: false };
+const keyMap = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key;
+  if (keyMap[k]) keys[keyMap[k]] = true;
+  else if (k === 'z' || k === 'Shift') S.hookDown(g);
+  else if (k === ' ' || k === 'x') S.jump(g);
+  else return;
+  e.preventDefault(); keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad(); hideHint();
+});
+window.addEventListener('keyup', (e) => {
+  const k = e.key;
+  if (keyMap[k]) keys[keyMap[k]] = false;
+  else if (k === 'z' || k === 'Shift') S.hookUp(g);
+  keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad();
+});
+$('full').onclick = async () => { try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch (e) { /* not supported */ } };
+let hintTimer = setTimeout(() => {}, 0);
+function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = '0'; }, 4000); }
+$('back').onclick = () => { location.href = '../'; };
+$('restart').onclick = () => restart();
+$('again').onclick = () => restart();
+function restart() { g = S.createGame(demoLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
+setInterval(() => { $('padU').classList.toggle('hintOn', S.canGrab(g) && g.hero.state !== 'climb'); }, 150);
+
+// ---------- loop ----------
+const STEP = 1 / 120;
+let last = performance.now(), acc = 0, fps = 60;
+const recState = { plan: [], k: 0, n: 0 };
+function physics() {
+  while (acc >= STEP - 1e-9) {
+    if (rec) while (recState.k < recState.plan.length && recState.plan[recState.k].i <= recState.n) { const p = recState.plan[recState.k++]; S[p.a](g, ...p.args); }
+    S.step(g, STEP); recState.n += 1; acc -= STEP;
+  }
+}
+function frame(t) {
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
+  acc += dt;
+  physics();
+  handleEvents(t / 1000);
+  moveCamera(dt);
+  draw(t / 1000, dt);
+  if (!rec) requestAnimationFrame(frame);
+}
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => Snd.start(), { capture: true });
+resize();
+moveCamera(0, true);
+if (!debug) $('build').style.display = 'none';
+if (rec) $('hint').style.display = 'none';
+if (!rec) requestAnimationFrame(frame);
+else {
+  let clock = 0;
+  window.__rec = {
+    load(plan, opts = {}) { restart(); if (opts.noDrones) g.drones = []; recState.plan = plan; recState.k = 0; recState.n = 0; acc = 0; last = clock; moveCamera(0, true); },
+    frame(fpsOut = 30) { clock += 1000 / fpsOut; frame(clock); return { t: g.t, rescued: !!g.rescued, x: g.hero.x, y: g.hero.y }; },
+    ready() { return rigReady(); },
+  };
+}
+if (debug) window.__demo = { get g() { return g; }, S, cam, get fps() { return fps; } };
