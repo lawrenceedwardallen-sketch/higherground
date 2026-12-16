@@ -69,7 +69,7 @@ Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one 
 
 ## Demo rooms now (d32)
 
-d35: crawl is prone (army crawl, 14 tall). d34: crawl (▼ to get low, ◀ ▶ crawls, `h.crouch`, `crawlSpeed`, `crouchDrop`; `roomToStand`, `supportBox`) and climb down (double-tap ▼ on a roof, `climbDown` → a reversed mantle `m.down` → facade climb). Room 5 "Crawl & climb down". Drone light drawn as a fan of rays cut at cover. Shimmy speed 70. Rooms show a small readout at the bottom left (state, wall kind, d-pad, position) so Law's recordings show what the game thinks. d32 fixed the shimmy: she moved but the climb pose was drawn from the grab point (`wall.x`), so she looked stuck. `stepClimb` now moves `wall.x` with her. Check pictures, not only numbers, when verifying anything visual.
+d36: room 6 "Full run" (`run()` in rooms.js, `crawl` beat in `stairs()`). d35: crawl is prone (army crawl, 14 tall). d34: crawl (▼ to get low, ◀ ▶ crawls, `h.crouch`, `crawlSpeed`, `crouchDrop`; `roomToStand`, `supportBox`) and climb down (double-tap ▼ on a roof, `climbDown` → a reversed mantle `m.down` → facade climb). Room 5 "Crawl & climb down". Drone light drawn as a fan of rays cut at cover. Shimmy speed 70. Rooms show a small readout at the bottom left (state, wall kind, d-pad, position) so Law's recordings show what the game thinks. d32 fixed the shimmy: she moved but the climb pose was drawn from the grab point (`wall.x`), so she looked stuck. `stepClimb` now moves `wall.x` with her. Check pictures, not only numbers, when verifying anything visual.
 
 ## Questions for Law
 

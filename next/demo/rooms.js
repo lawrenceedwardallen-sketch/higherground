@@ -55,7 +55,7 @@ function crawl() {
 //          lands 0.07 R higher than the roof before the sling
 function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText } = {}) {
   const r = (k) => Math.round(k * R);
-  const platforms = [roof(-240, 440, start)], blocks = [], route = [[60, start - H]], surges = [];
+  const platforms = [roof(-240, 440, start)], blocks = [], route = [[60, start - H]], surges = [], cover = [], drones = [], labels = [];
   let x = 200, top = start, i = 0;
   const kinds = ['brick', 'plaster', 'concrete'];
   const step = (nx, ntop, w = r(0.4)) => {
@@ -73,6 +73,18 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
     } else if (beat === 'climb') {
       route.push([x + r(0.5) - 20, top - r(0.2)]);
       step(x + r(0.5), top - r(0.4));
+    } else if (beat === 'crawl') {
+      // A swing onto a long roof a drone sweeps, with an awning to crawl under
+      // (its underside 26 above the roof: too low to walk under, and the
+      // drone can't see under it).
+      const ntop = top - r(0.15), px = x + r(0.52), nx = x + r(1.3), w = r(1.3);
+      blocks.push(post(px, Math.min(top, ntop) - r(0.45)));
+      route.push([px, ntop - r(0.3)]);
+      const ax = nx + r(0.4), aw = r(0.55), aw0 = { x: ax, y: ntop - 70, w: aw, h: 44 };
+      blocks.push({ ...aw0, kind: 'awning' }); cover.push(aw0);
+      drones.push({ x0: nx + 40, x1: nx + w - 40, y: ntop - 280 });
+      labels.push({ x: ax + aw / 2, y: ntop + 34, text: 'crawl under' });
+      step(nx, ntop, w);
     } else if (beat === 'glide') {
       const px = x + r(0.2), ptop = top - r(0.55);
       blocks.push({ ...post(px, ptop), glide: true });   // the red pennant: sling up here, then the parasol
@@ -80,13 +92,19 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
       step(px + r(1.9), top - r(0.07));
     }
   }
-  return base({ name, hint, endText, length: x + 300, start: { x: 60, y: start }, platforms, blocks, route,
+  return base({ name, hint, endText, length: x + 300, start: { x: 60, y: start }, platforms, blocks, route, cover, drones, labels,
     survivor: { x: x - 60, y: top }, water: { y: 0, surges } });
 }
 
 // First room built from the rulebook: swing (introduce), climb (change of
 // pace), glide (twist), swing chain at height (resolve), stairstepping up
 // with the water rising behind her at 24 px/s.
+// Everything so far in one stairstep run: swing, climb a building's front,
+// crawl under a drone, glide.
+function run() {
+  return stairs(['swing', 'swing', 'climb', 'crawl', 'glide', 'swing', 'climb', 'swing', 'crawl', 'swing'],
+    { name: 'Full run', hint: 'Every roof is higher and the water follows you. Swing, climb, crawl, glide.', endText: 'Full run done. What felt off?' });
+}
 function first() {
   return stairs(['swing', 'swing', 'swing', 'climb', 'glide', 'swing', 'swing'],
     { name: 'First rise', hint: 'Every roof is higher. The water drowns the one behind you.', endText: 'Room done. What felt off?' });
@@ -232,7 +250,7 @@ function surfaces() {
     survivor: { x: 2060, y: -300 } });
 }
 
-export const ROOMS = { crawl, drones, first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
+export const ROOMS = { run, crawl, drones, first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
 // What the room bar offers. One thing at a time (Law): just the swing test.
 // The other rooms still open by name (?room=spacing and so on).
-export const ROOM_ORDER = ['swing', 'parasol', 'first', 'drones', 'crawl'];
+export const ROOM_ORDER = ['swing', 'parasol', 'first', 'drones', 'crawl', 'run'];
