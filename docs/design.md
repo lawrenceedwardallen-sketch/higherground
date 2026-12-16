@@ -52,6 +52,18 @@ Home, built on the concrete roof of the last generation's bunker: snap rooms in 
 
 Rising water reuses maps at new waterlines. Story through places, radio messages, notes, photos. Art: painted, muted blue-grey and olive with warm amber lamplight, from Law's concept art (`next/tower/art/`); water drawn live.
 
+## Proposal: rising water and vertical levels (2026-12-16, not decided; Law to mark up)
+
+From a brainstorm with Law. Law's calls so far: the rising water is a timer; it is both a tool and an obstacle; risen water can block the path; there must still be places to chill; interior levels are in.
+
+- **Surges, not a steady rise.** Within a level the water comes up in surges with calm stretches between (Mega Man 4's Dive Man, Crash 3's Tomb Wader). The calm is the chill time, on high spots the water can't reach. The rise starts on the player's first input.
+- **Slow costs routes, not life.** Each surge drowns the low parts of the route: shortcuts, pickups, maybe a survivor. You can always go on, by a harder way (Riviera). Outside, she can't drown: a rising flood lifts a swimmer.
+- **Tool outside.** As the water rises, floating things (crates, cars, boats) rise with it into new routes, and windows and ledges come within swimming reach.
+- **Threat inside.** Under a ceiling the water can trap her: flooding stairwells, attics and garages, air pockets, racing up a shaft. That is where a real fail lives, with checkpoints (Ori's Ginso Tree escape was too harsh without them).
+- **Level kinds:** crossing (horizontal swinging), climb (a vertical shaft between or inside buildings), dive (optional drowned floors, if underwater swimming is in).
+- **Between missions** the waterline is higher and the same district plays as a new level.
+- **Camera in climbs:** a phone in landscape shows about 412 px of height. On crossings the camera follows as now; in climb zones it zooms out to fit the shaft and moves up only when she lands, grabs or perches (Super Mario World's platform snapping; Itay Keren, "Scroll Back"). The waterline stays on screen as the visible timer.
+
 ## Decided
 
 Grapple platformer, side view, phone first · no building in the world, no falling-sand sim · no combat, drones are in · no people except rescued survivors · one protagonist · tower home base with snap rooms and decor · the old sand game is archived (main at commit `709a00e`).
