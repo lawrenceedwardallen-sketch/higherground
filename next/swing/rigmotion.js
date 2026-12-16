@@ -238,17 +238,21 @@ export function animate(an, h, world, dt) {
   an.face = face;
   const vxl = h.vx * face, vy = h.vy;
   const feetY = world.halfH;
-  let target, rate = 14, plant = false, ik = null, gaitNow = null;
+  let target, rate = 14, plant = false, ik = null, gaitNow = null, prone = false;
 
   if (h.state === 'ground' || h.state === 'caught' || h.state === 'perch') {
     plant = true;
     const speed = Math.abs(h.vx);
     if (h.state === 'caught') target = { ...crouch(0.7), shN: 2.3, elN: 1.7, shF: 2.1, elF: 1.8, neck: 0.3 };
     else if (h.crouch) {
-      // Down low (placeholder pose): a deep crouch; crawling shuffles the legs and arms.
-      const c = crouch(1), q = Math.sin(an.t * 9) * (speed > 10 ? 1 : 0);
-      target = { ...c, rot: 0.55, spine: 0.3, neck: -0.5, hipN: c.hipN + 0.2 * q, hipF: c.hipF - 0.2 * q, shN: 0.9 + 0.3 * q, shF: 0.7 - 0.3 * q, elN: 0.3, elF: 0.3 };
-      rate = 12;
+      // Prone (placeholder): flat on her belly, head up; crawling, the
+      // elbows and knees take turns (an army crawl).
+      const q = Math.sin(an.t * 7) * (speed > 10 ? 1 : 0);
+      target = { rot: 1.5, spine: 0.02, neck: -1.0, handN: 'Open', handF: 'Open', wrN: 0.3, wrF: 0.3,
+        shN: 1.45 + 0.4 * q, elN: 1.5 - 0.25 * q, shF: 1.45 - 0.4 * q, elF: 1.5 + 0.25 * q,   // elbows under her, forearms flat
+        hipN: 0.08 + 0.25 * Math.max(0, q), knN: -0.15 - 0.7 * Math.max(0, q), anN: 0.2,
+        hipF: 0.08 + 0.25 * Math.max(0, -q), knF: -0.15 - 0.7 * Math.max(0, -q), anF: 0.2 };
+      rate = 10; prone = true;
     }
     else if (speed > 25) { gaitNow = gait(an, speed, dt); target = gaitNow.pose; rate = 16; plant = false; }
     else if (h.landT > 0) target = crouch(clamp(h.landT / 0.25, 0, 1) * clamp(0.5 + (h.impact || 0) / 900, 0.5, 1));
@@ -294,6 +298,12 @@ export function animate(an, h, world, dt) {
   }
   if (ik !== 'climb') an.holds = null;
   if (gaitNow) placeGait(p, gaitNow, feetY, k);
+  else if (prone) {
+    // Lying down: the lowest part of her (joints and soles) on the ground line.
+    p.y = 0; const s0 = solve(p);
+    const pts = soles(s0).concat([s0.shoulder, s0.neck, s0.torso.J, ...['N', 'F'].flatMap((d) => [s0['hand' + d].J, s0['shin' + d].J, s0['farm' + d].J])]);
+    p.y = feetY - 1 - Math.max(...pts.map((q) => q[1]));
+  }
   else if (plant) {
     // Plant the lowest sole on the ground line.
     p.y = 0; const s0 = soles(solve(p));
@@ -309,7 +319,7 @@ export function animate(an, h, world, dt) {
   spring(an.spr.coat, clamp(-vxl * 0.0007 - ax * 0.00003 + lean * 0.35 + (h.state === 'swim' ? -0.6 : 0), -0.55, 0.55), 70, 9, dt);
   spring(an.spr.pack, clamp(-vxl * 0.0005 + ay * 0.00004, -0.45, 0.45), 90, 6, dt);
   spring(an.spr.hood, clamp(-vxl * 0.0009 + vy * 0.0004, -0.6, 0.6), 80, 6, dt);
-  p.coat = an.spr.coat[0]; p.pack = an.spr.pack[0]; p.hood = an.spr.hood[0];
+  p.coat = an.spr.coat[0] + (prone ? -0.75 : 0); p.pack = an.spr.pack[0]; p.hood = an.spr.hood[0];   // prone: the coat lies along her back
   return solve(p);
 }
 function spring(s, target, kk, c, dt) {

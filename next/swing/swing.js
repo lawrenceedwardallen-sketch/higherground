@@ -66,7 +66,7 @@ export const P = {
   swimSpeed: 150,
   shimmySpeed: 70,     // sideways along a building's front
   crawlSpeed: 60,      // crawling (down low on a roof)
-  crouchDrop: 20,      // how much lower her head is when she's down low (standing she's 44 tall)
+  crouchDrop: 30,      // prone, her top is this much lower (standing she's 44 tall; prone 14)
   downTapGap: 0.3,     // seconds between two ▼ taps that count as a double tap (climb down)
   climbSpeed: 55,      // up a wall or pole, holding toward it
   mantleTime: 0.7,     // the pull-up over a roof edge
