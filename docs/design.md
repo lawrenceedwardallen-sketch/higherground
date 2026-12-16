@@ -80,6 +80,8 @@ The base pattern (Law: "perfect"; buildings "good restart points"):
 | Roof above the water | 0.2 R | 120 |
 | Rhythm | one building per swing: every swing ends on a restart point | |
 
+Parasol glide (Law: "felt right", recording of d14): leaping off a pole top 470 up (0.85 R) and holding ▶, she glides about 2000 across (3.6 R) in about 6.4 s before reaching the water: **4.4 across for every 1 down**. Holding ▲ as well stretches that to about 12 to 1 (5600 across); levels must allow for it or ▲ gets weakened.
+
 Flight after letting go depends on gravity and air speed, not reach, so a new R must be checked in play (bot and Law) before levels use it.
 
 ## Decided
