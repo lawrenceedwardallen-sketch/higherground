@@ -67,6 +67,10 @@ One thing at a time (Law, 2026-12-16): the swing first. `/next/demo/?room=swing`
 
 Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one pole between). Release was flinging her too far: calmed, then (still too far) an air brake added (d5). The ⚙ panel is on the rooms now; if Law pastes "Higher Ground swing tune: {...}", copy those into `P` as the defaults. Waiting on his verdict for rooms 1–4 and 6. Then the first short room built from those numbers.
 
+## Demo rooms now (d32)
+
+Rooms show a small readout at the bottom left (state, wall kind, d-pad, position) so Law's recordings show what the game thinks. d32 fixed the shimmy: she moved but the climb pose was drawn from the grab point (`wall.x`), so she looked stuck. `stepClimb` now moves `wall.x` with her. Check pictures, not only numbers, when verifying anything visual.
+
 ## Questions for Law
 
 - Keep passing in front of building walls while flying/swinging (d21), or should walls stop her again? Kept for now.

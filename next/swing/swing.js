@@ -975,6 +975,7 @@ function stepClimb(g, dt) {
     if (dir) {
       h.face = dir; w.side = dir;
       h.x = Math.max(w.x0 + P.halfW, Math.min(w.x1 - P.halfW, h.x + dir * P.shimmySpeed * dt));   // stops at the edge; jump to leave
+      w.x = h.x;   // the pose hangs off w.x: move the hold with her, or she's drawn stuck at the grab spot
     }
   } else if (tap && (w.post || tap === -w.side)) { leapOff(g, tap); return; }
   if (vd < 0) {                                              // up, unless a floor or ceiling is in the way

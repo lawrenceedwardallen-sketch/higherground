@@ -362,6 +362,7 @@ console.log('swimming past buildings: passed');
   assert.ok(g.hero.state === 'climb' && Math.abs(g.hero.x - 520) < 1, `grabbed the front where she was (${g.hero.state}, x ${Math.round(g.hero.x)})`);
   S.setPad(g, 1, 0); run(g, 0.5);
   assert.ok(g.hero.x > 540 && g.hero.state === 'climb', 'shimmied right');
+  assert.ok(Math.abs(g.hero.wall.x - g.hero.x) < 1, 'the hold moved with her (the pose is drawn from it)');
   S.setPad(g, 0, -1); run(g, 4);
   assert.ok(g.hero.state === 'ground' && Math.abs(g.hero.y - (-300 - S.P.halfH)) < 1 && g.hero.x > 520 && g.hero.x < 600, `pulled up onto the roof right there (${g.hero.state}, x ${Math.round(g.hero.x)})`);
   const z = S.createGame(lv());
