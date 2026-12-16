@@ -257,9 +257,26 @@ function drawDrones(now) {
     const ox = sx(d.x), oy = sy(d.y + 20);
     const a = S.beamAngle(d), L = S.DRONE.coneLen * s, hw = S.DRONE.coneHalf;
     ctx.fillStyle = d.lock > 0 ? 'rgba(255,170,140,.22)' : 'rgba(255,244,214,.16)';
+    // The light stops at cover (what the drone can't see through): a fan
+    // of rays, each cut short at the first thing in its way.
+    const wx = d.x, wy = d.y + 20, blockers = (g.c.cover || []).map((c) => [c.x, c.y, c.x + c.w, c.y + c.h])
+      .concat(g.boxes.filter((q) => q.opaque && !q.broken).map((q) => [q.x0, q.y0, q.x1, q.y1]));
     ctx.beginPath(); ctx.moveTo(ox, oy);
-    ctx.lineTo(ox + Math.sin(a - hw) * L, oy + Math.cos(a - hw) * L);
-    ctx.lineTo(ox + Math.sin(a + hw) * L, oy + Math.cos(a + hw) * L);
+    for (let i = 0; i <= 40; i += 1) {
+      const t = a - hw + (2 * hw * i) / 40, dx = Math.sin(t), dy = Math.cos(t);
+      let len = S.DRONE.coneLen;
+      for (const [x0, y0, x1, y1] of blockers) {
+        // Ray against box (slab test).
+        let t0 = 0, t1 = len, ok = true;
+        for (const [o, dd, lo, hi] of [[wx, dx, x0, x1], [wy, dy, y0, y1]]) {
+          if (Math.abs(dd) < 1e-9) { if (o < lo || o > hi) { ok = false; break; } continue; }
+          let u = (lo - o) / dd, v = (hi - o) / dd; if (u > v) [u, v] = [v, u];
+          t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; }
+        }
+        if (ok && t0 < len) len = t0;
+      }
+      ctx.lineTo(ox + dx * len * s, oy + dy * len * s);
+    }
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#2a3036'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
     ctx.fillStyle = '#ffe8b0'; ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
@@ -361,7 +378,7 @@ function draw(now, dt) {
   // thinks she's doing and what the d-pad is sending, so recordings show it.
   ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '11px monospace';
   const w = h.wall;
-  ctx.fillText(`${h.state}${w ? (w.facade ? ' front' : w.post ? ' pole' : ' edge') : ''} · pad ${g.dir || 0},${g.vdir || 0} · x ${h.x | 0} y ${h.y | 0}${debug ? ` · ${fps.toFixed(0)} fps · water ${g.waterY | 0}` : ''}`, 8, H - 8);
+  ctx.fillText(`${h.state}${h.crouch ? ' low' : ''}${w ? (w.facade ? ' front' : w.post ? ' pole' : ' edge') : ''} · pad ${g.dir || 0},${g.vdir || 0} · x ${h.x | 0} y ${h.y | 0}${debug ? ` · ${fps.toFixed(0)} fps · water ${g.waterY | 0}` : ''}`, 8, H - 8);
 }
 
 function handleEvents(now) {

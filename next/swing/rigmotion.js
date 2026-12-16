@@ -244,6 +244,12 @@ export function animate(an, h, world, dt) {
     plant = true;
     const speed = Math.abs(h.vx);
     if (h.state === 'caught') target = { ...crouch(0.7), shN: 2.3, elN: 1.7, shF: 2.1, elF: 1.8, neck: 0.3 };
+    else if (h.crouch) {
+      // Down low (placeholder pose): a deep crouch; crawling shuffles the legs and arms.
+      const c = crouch(1), q = Math.sin(an.t * 9) * (speed > 10 ? 1 : 0);
+      target = { ...c, rot: 0.55, spine: 0.3, neck: -0.5, hipN: c.hipN + 0.2 * q, hipF: c.hipF - 0.2 * q, shN: 0.9 + 0.3 * q, shF: 0.7 - 0.3 * q, elN: 0.3, elF: 0.3 };
+      rate = 12;
+    }
     else if (speed > 25) { gaitNow = gait(an, speed, dt); target = gaitNow.pose; rate = 16; plant = false; }
     else if (h.landT > 0) target = crouch(clamp(h.landT / 0.25, 0, 1) * clamp(0.5 + (h.impact || 0) / 900, 0.5, 1));
     else if (h.state === 'perch') {

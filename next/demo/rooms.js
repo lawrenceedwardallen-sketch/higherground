@@ -32,6 +32,19 @@ function drones() {
     route: [[60, -142], [1210, -142], [1600, -142], [2810, -142]], survivor: { x: 2900, y: -120 }, endText: 'Fun or not? Tell Claude.' });
 }
 
+// Crawl and climb-down test: start on a tall building, double-tap ▼ to
+// lower herself onto its front and climb down; swim over, climb onto a low
+// roof, and crawl (hold ▼, then ◀ ▶) under an awning a drone can't see under.
+function crawl() {
+  const platforms = [roof(-240, 540, -320, 'concrete'), roof(420, 760, -100, 'brick'), roof(1300, 300, -140, 'plaster')];
+  const awning = { x: 640, y: -170, w: 320, h: 44, kind: 'awning' };   // its underside 26 above the roof: crawl, don't walk
+  return base({ name: 'Crawl & climb down', hint: 'Double-tap \u25bc on a roof to climb down its front. Hold \u25bc to get low, \u25c0 \u25b6 to crawl.', length: 1700,
+    start: { x: 100, y: -320 }, platforms, blocks: [awning], cover: [{ x: 640, y: -170, w: 320, h: 44 }],
+    drones: [{ x0: 560, x1: 1060, y: -460 }],
+    labels: [{ x: 160, y: -200, text: 'double-tap \u25bc' }, { x: 800, y: -60, text: 'crawl under' }],
+    route: [[290, -60], [500, -122], [800, -110], [1450, -162]], survivor: { x: 1480, y: -140 }, endText: 'Crawl and climb down: right or not? Tell Claude.' });
+}
+
 // Stairstep layout from beats, in units of R (the rulebook in
 // docs/design.md). Every roof is higher than the last; each surge raises
 // the water to just under the roof she has left.
@@ -219,7 +232,7 @@ function surfaces() {
     survivor: { x: 2060, y: -300 } });
 }
 
-export const ROOMS = { drones, first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
+export const ROOMS = { crawl, drones, first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
 // What the room bar offers. One thing at a time (Law): just the swing test.
 // The other rooms still open by name (?room=spacing and so on).
-export const ROOM_ORDER = ['swing', 'parasol', 'first', 'drones'];
+export const ROOM_ORDER = ['swing', 'parasol', 'first', 'drones', 'crawl'];

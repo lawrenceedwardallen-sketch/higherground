@@ -64,7 +64,10 @@ export const P = {
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 150,
-  shimmySpeed: 90,     // sideways along a building's front
+  shimmySpeed: 70,     // sideways along a building's front
+  crawlSpeed: 60,      // crawling (down low on a roof)
+  crouchDrop: 20,      // how much lower her head is when she's down low (standing she's 44 tall)
+  downTapGap: 0.3,     // seconds between two ▼ taps that count as a double tap (climb down)
   climbSpeed: 55,      // up a wall or pole, holding toward it
   mantleTime: 0.7,     // the pull-up over a roof edge
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
@@ -320,6 +323,11 @@ export function pickTarget(g, dir) {
 export function setPad(g, dx, dy) {
   const h = g.hero;
   if (dx && dx !== g.dir) g.tapX = dx;
+  if (dy > 0 && !(g.vdir > 0)) {
+    // A fresh ▼ press. Two within downTapGap: a double tap (climb down).
+    if (g.t - (g.downAt ?? -9) < P.downTapGap) { g.downTwice = true; g.downAt = -9; }
+    else g.downAt = g.t;
+  }
   g.dir = dx; g.vdir = dy;
   if (dx && h.state !== 'climb') h.face = dx;
 }
@@ -432,6 +440,7 @@ export function hookUp(g) {
 export function jump(g) {
   const h = g.hero;
   if (h.state === 'mantle') return;
+  if (h.crouch) { if (!roomToStand(g)) return; h.crouch = false; }
   if (h.state === 'air' && !h.rope && !h.zip) {
     // In the air: open the parasol (held: see jumpUp).
     h.parasol = true;
@@ -614,6 +623,16 @@ export function step(g, dt) {
     return;
   }
 
+  const downTwice = g.downTwice; g.downTwice = false;
+  if (h.state === 'ground' && !h.rope && g.c.water) {
+    // Double ▼ on a building's roof: lower herself onto its front, right where she is.
+    if (downTwice && climbDown(g)) return;
+    // Down low: ▼ gets her down; she stays down while the pad is held
+    // (▼, or ◀ ▶ to crawl), and stands when it's let go or on ▲, if there's room.
+    if (g.vdir > 0) h.crouch = true;
+    else if (h.crouch && (g.vdir < 0 || !g.dir) && roomToStand(g)) h.crouch = false;
+  } else h.crouch = false;
+
   // Integrate.
   const onRope = !!h.rope;
   const dir = g.dir || 0;
@@ -658,7 +677,7 @@ export function step(g, dt) {
     if (!onRope && h.state === 'air' && Math.abs(h.vx) > P.walk) h.vx *= Math.max(0, 1 - P.airBrake * fdt);
     if (!onRope && h.state === 'air' && h.parasol && !dir) h.vx *= Math.max(0, 1 - P.glideDrag * fdt);   // let go of ◀ ▶: she drifts to a stop (precise landings)
   } else {
-    if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * P.walk - h.vx));
+    if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * (h.crouch ? P.crawlSpeed : P.walk) - h.vx));
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
@@ -733,6 +752,11 @@ function step2(g, dt, onRope, dir) {
     return;
   }
 
+  // Crawling, she stops at a roof's edge instead of tumbling off.
+  if (h.crouch && h.state === 'ground') {
+    const b = supportBox(g);
+    if (b) { const cx = Math.max(b.x0, Math.min(b.x1, nx)); if (cx !== nx) { nx = cx; h.vx = 0; } }
+  }
   // Platforms.
   const was = h.state;
   const res = collide(g, h.x, h.y, nx, ny);
@@ -933,6 +957,28 @@ function leapOff(g, way) {
   h.state = 'air'; h.wall = null; h.kickT = 0.3;
   g.events.push('walljump');
 }
+// The roof she's standing on (a box whose top is under her feet).
+function supportBox(g) {
+  const h = g.hero;
+  return g.boxes.find((b) => !b.broken && !b.ghost && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1) || null;
+}
+// Is there room over her head to stand up?
+function roomToStand(g) {
+  const h = g.hero, top = h.y - P.halfH, low = top + P.crouchDrop;
+  return !g.boxes.some((b) => !b.broken && !b.ghost && h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1 && b.y1 > top + 1 && b.y0 < low);
+}
+// Climbing down: from a building's roof, over onto its front where she is.
+function climbDown(g) {
+  const h = g.hero, b = supportBox(g);
+  if (!b || !b.plat || b.plat.float || b.surf === 'nohook' || b.x1 - b.x0 < 40) return false;
+  const x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
+  h.crouch = false; h.vx = 0; h.vy = 0;
+  h.state = 'mantle';
+  h.mantle = { t: 0, dur: P.mantleTime * 0.6, side: h.face || 1, fx: h.x, fy: h.y, tx: x, ty: b.y0 + P.halfH + 6, cx: x, down: true,
+    wall: { facade: true, x, side: h.face || 1, x0: b.x0, x1: b.x1, top: b.y0, bottom: b.plat.bottom ?? 0, ledge: b.plat } };
+  g.events.push('grab');
+  return true;
+}
 function startClimb(g, w) {
   const h = g.hero;
   h.state = 'climb'; h.wall = w; h.vx = 0; h.vy = 0; h.face = w.side; h.rope = null; h.swimT = 0; h.zip = null;
@@ -948,6 +994,14 @@ function stepMantle(g, dt) {
   const k = Math.min(1, m.t / m.dur);
   const u = Math.min(1, k / 0.55), up = u * u * (3 - 2 * u);   // hangs a beat, hauls up, settles
   const o = Math.min(1, Math.max(0, (k - 0.2) / 0.6)), over = o * o * (3 - 2 * o);   // and over the edge
+  if (m.down) {
+    // Lowering herself over: a little forward, then down onto the front.
+    h.x = m.fx + (m.tx - m.fx) * Math.min(1, k * 2);
+    h.y = m.fy + (m.ty - m.fy) * k * k * (3 - 2 * k);
+    h.mantleK = 1 - k;
+    if (k >= 1) { h.mantle = null; h.y = m.ty; startClimb(g, m.wall); }
+    return;
+  }
   h.y = m.fy + (m.ty - m.fy) * up;
   h.x = m.fx + (m.tx - m.fx) * over;
   h.mantleK = k;
@@ -1043,7 +1097,7 @@ export function collide(g, ox, oy, nx, ny) {
     // (only their roofs catch her), so chaining swings over them isn't
     // punished by the building behind.
     if (g.c.water && b.plat && airborne) continue;
-    const overlapY = out.y + P.halfH > t + 2 && out.y - P.halfH < bt - 2;
+    const overlapY = out.y + P.halfH > t + 2 && out.y - P.halfH + (g.hero.crouch ? P.crouchDrop : 0) < bt - 2;
     if (overlapY && out.x + P.halfW > l && out.x - P.halfW < r) {
       if (ox + P.halfW <= l + 1) { out.x = l - P.halfW; out.hitX = true; }
       else if (ox - P.halfW >= r - 1) { out.x = r + P.halfW; out.hitX = true; }
@@ -1108,7 +1162,8 @@ function segRect(x0, y0, x1, y1, r) {
 function checkDetection(g, dt) {
   const h = g.hero;
   let lit = false;
-  for (const d of g.drones) if (inBeam(g, d, h.x, h.y)) { lit = true; d.lock = 0.6; }
+  const cy = h.crouch ? h.y + P.crouchDrop / 2 : h.y;   // down low, only her lower body can be seen
+  for (const d of g.drones) if (inBeam(g, d, h.x, cy)) { lit = true; d.lock = 0.6; }
   h.spotted = lit ? h.spotted + dt / DRONE.spot : Math.max(0, h.spotted - dt / DRONE.forget);
   h.lit = lit;
   if (h.spotted >= 1) {

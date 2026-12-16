@@ -388,3 +388,39 @@ console.log('scenery: passed');
   assert.ok(g.hero.state === 'climb' && Math.abs(g.hero.x - (620 - S.P.halfW)) < 1, `held on at the edge (${g.hero.state}, x ${Math.round(g.hero.x)})`);
 }
 console.log('shimmy edge: passed');
+// Down low: ▼ crouches, ◀ ▶ crawls under a slab she can't walk under, she
+// stops at a roof's edge, and stands only where there's room.
+{
+  const slab = { x: 150, y: -170, w: 100, h: 44 };   // underside 26 above the roof
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 500, top: -100, kind: 'block' }], blocks: [slab] }));
+  put(g, { x: 60, y: -122, state: 'ground' });
+  S.setPad(g, 1, 0); run(g, 1.5);
+  assert.ok(g.hero.x < 150, `standing, the slab stops her (x ${Math.round(g.hero.x)})`);
+  S.setPad(g, 0, 1); run(g, 0.1);
+  assert.ok(g.hero.crouch, 'down low');
+  S.setPad(g, 1, 0); run(g, 3.5);
+  assert.ok(g.hero.x > 260 && g.hero.crouch, `crawled under (x ${Math.round(g.hero.x)})`);
+  run(g, 4);
+  assert.ok(g.hero.state === 'ground' && g.hero.x <= 400, `stopped at the edge (${g.hero.state}, x ${Math.round(g.hero.x)})`);
+  S.setPad(g, 0, 0); run(g, 0.1);
+  assert.ok(!g.hero.crouch, 'let go of the pad: stood up');
+  const u = S.createGame(level({ platforms: [{ x: -100, w: 500, top: -100, kind: 'block' }], blocks: [slab] }));
+  put(u, { x: 200, y: -122, state: 'ground' }); u.hero.crouch = true;
+  S.setPad(u, 0, 0); run(u, 0.2);
+  assert.ok(u.hero.crouch, 'under the slab she stays down');
+}
+console.log('crawl: passed');
+// Double-tap ▼ on a roof: she lowers herself onto the building's front there, then ▼ climbs down.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -300, kind: 'block' }] }));
+  put(g, { x: 60, y: -322, state: 'ground' });
+  S.setPad(g, 0, 1); run(g, 0.05); S.setPad(g, 0, 0); run(g, 0.05); S.setPad(g, 0, 1); run(g, 0.6);
+  assert.ok(g.hero.state === 'climb' && g.hero.wall?.facade && Math.abs(g.hero.x - 60) < 2, `on the front where she was (${g.hero.state}, x ${Math.round(g.hero.x)})`);
+  const y0 = g.hero.y; run(g, 0.5);
+  assert.ok(g.hero.y > y0 + 20, 'climbing down');
+  const one = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -300, kind: 'block' }] }));
+  put(one, { x: 60, y: -322, state: 'ground' });
+  S.setPad(one, 0, 1); run(one, 0.6);
+  assert.ok(one.hero.state === 'ground' && one.hero.crouch, 'one press just gets her down low');
+}
+console.log('climb down: passed');
