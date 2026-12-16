@@ -266,3 +266,15 @@ console.log('pole tops below her: passed');
   S.jump(q); assert.ok(!q.hero.parasol && q.events.includes('hop'), 'on a roof, jump is still a hop');
 }
 console.log('parasol: passed');
+// Parasol steering: ◀ turns her round mid-air; ▼ dives; ▲ floats.
+{
+  const g = S.createGame(level());
+  put(g, { x: 800, y: -700, state: 'air', vx: 300, vy: 100 });
+  S.jump(g); S.setPad(g, -1, 0); run(g, 1.2);
+  assert.ok(g.hero.vx < -200, `turned round (vx ${Math.round(g.hero.vx)})`);
+  S.setPad(g, 0, 1); run(g, 1);
+  const dive = g.hero.vy;
+  S.setPad(g, 0, -1); run(g, 1);
+  assert.ok(dive > S.P.glideFall * 1.8 && g.hero.vy < S.P.glideFall * 0.8, `▼ dives (${Math.round(dive)}), ▲ floats (${Math.round(g.hero.vy)})`);
+}
+console.log('parasol steering: passed');

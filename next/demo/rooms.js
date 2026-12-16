@@ -28,7 +28,7 @@ function swing() {
     platforms.push(roof(x, 220, -120));
     x += 220;
   }
-  return base({ name: 'Swing test', hint: 'Swing roof to roof. In the air, hold ⤒ to open the parasol.', length: x + 200, start: { x: 60, y: -120 }, platforms, blocks, route, survivor: { x: x - 60, y: -120 } });
+  return base({ name: 'Swing test', hint: 'In the air, hold ⤒ for the parasol: ◀ ▶ steer, ▼ dive, ▲ float.', length: x + 200, start: { x: 60, y: -120 }, platforms, blocks, route, survivor: { x: x - 60, y: -120 } });
 }
 
 // 1. How far apart can two roofs be with one pole between them?

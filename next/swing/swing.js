@@ -39,6 +39,10 @@ export const P = {
   glideFall: 130,      // parasol open: she sinks no faster than this (px/s)
   glideCatch: 7,       // how quickly the parasol takes her fall down to that (per second)
   glideDrag: 0.25,     // parasol open: sideways speed lost per second (a little)
+  glideSteer: 900,     // parasol open: ◀ ▶ push (px/s²), strong enough to turn round mid-air
+  glideSpeed: 320,     // parasol open: ◀ ▶ steer her up to this sideways speed
+  glideDive: 2.4,      // parasol open, ▼: sinks this many times faster
+  glideFloat: 0.55,    // parasol open, ▲: sinks at this fraction (floatier)
   tautAbove: 0,
   catchKeep: 0.7,      // when the rope catches, how much of the speed along it is turned into swing (1 = none lost)
   ropeGive: 0.65,      // how much the rope gives as it catches (0 = rigid, snaps; higher = softer)        // above the anchor the rope holds its length (1) or goes slack (0)      // hooking something below her zips her down to it this fast
@@ -610,7 +614,11 @@ export function step(g, dt) {
   h.flightDt = fdt;
   const gliding = !onRope && h.state === 'air' && h.parasol && h.vy >= 0;
   if (h.state !== 'ground' || onRope) {
-    if (gliding) h.vy += (P.glideFall - h.vy) * Math.min(1, P.glideCatch * fdt);   // the parasol holds her fall to a gentle sink
+    if (gliding) {
+      // The parasol holds her fall to a gentle sink; ▼ dives, ▲ floats.
+      const vd = g.vdir || 0, sink = P.glideFall * (vd > 0 ? P.glideDive : vd < 0 ? P.glideFloat : 1);
+      h.vy += (sink - h.vy) * Math.min(1, P.glideCatch * fdt);
+    }
     else h.vy += P.gravity * fdt;
     const drag = Math.max(0, 1 - P.airDrag * dt);
     h.vx *= drag; h.vy *= drag;
@@ -631,6 +639,10 @@ export function step(g, dt) {
       let tx = ry / rl, ty = -rx / rl;           // a tangent
       if (tx * dir < 0) { tx = -tx; ty = -ty; }  // the one pointing the way she's pushing
       h.vx += tx * P.pump * dt; h.vy += ty * P.pump * dt;
+    } else if (dir && !onRope && h.parasol && h.state === 'air') {
+      // Steering the parasol: strong, up to glideSpeed, and it turns her round.
+      const want = dir * P.glideSpeed;
+      if ((want - h.vx) * dir > 0) h.vx += dir * Math.min(P.glideSteer * fdt, Math.abs(want - h.vx));
     } else if (dir && !onRope) {
       if (h.vx * dir < P.walk) h.vx += dir * P.airControl * dt;
     }
