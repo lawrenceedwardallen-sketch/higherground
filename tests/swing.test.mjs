@@ -115,7 +115,7 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   assert.ok(!g.hero.rope && g.hero.vy < 0 && g.events.includes('springoff'), 'sprang off');
 }
 
-// The rope never stretches.
+// The rope gives only a little (P.ropeGive softens catches), never like a bungee.
 {
   const g = S.createGame();
   S.press(g, 1); run(g, 0.3);
@@ -127,7 +127,7 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
     const d = Math.hypot(g.hero.x - r.x, g.hero.y - S.P.handUp - r.y);
     worst = Math.max(worst, d - g.hero.rope.len);
   }
-  assert.ok(worst < 0.5, `rope stretch ${worst}`);
+  assert.ok(worst < 12, `rope stretch ${worst}`);
 }
 
 // Swinging builds speed; letting go keeps it.

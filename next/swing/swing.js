@@ -35,7 +35,9 @@ export const P = {
   waterPull: 600,      // hooked from the water: the rope hauls her out this fast
   maxSpeed: 1100,      // nothing goes faster than this
   pick: 56,            // a touch this close to something solid counts as on it (forgiving: a thumb isn't precise)
-  zipSpeed: 1000,      // hooking something below her zips her down to it this fast
+  zipSpeed: 1000,
+  tautAbove: 1,
+  ropeGive: 0.65,      // how much the rope gives as it catches (0 = rigid, snaps; higher = softer)        // above the anchor the rope holds its length (1) or goes slack (0)      // hooking something below her zips her down to it this fast
   jumpOff: 430,        // jump while on the rope: let go and spring up
   waterLeap: 560,      // jump while swimming: leap out of the water
   hookSpeed: 4200,     // how fast the hook flies out
@@ -657,17 +659,25 @@ function step2(g, dt, onRope, dir) {
     const hx = nx, hy = ny - P.handUp;
     const dx = hx - pv.x, dy = hy - pv.y;
     const d = Math.hypot(dx, dy);
-    if (d > r.len) {
+    // Above the anchor (a pole top hooked from higher up) the rope stays
+    // taut as if it were a pole: she curves down around the anchor instead
+    // of free-falling past it and being snapped sideways when it catches.
+    // And the rope gives a little (P.ropeGive): it takes up the load over a
+    // few frames, not all at once, so catches turn her smoothly.
+    const above = hy < pv.y - 2 && h.state !== 'ground' && P.tautAbove;
+    const stretch = d - r.len;
+    if (stretch > 0 || (above && stretch < -0.5)) {
       const ux = dx / d, uy = dy / d;
-      nx = pv.x + ux * r.len; ny = pv.y + uy * r.len + P.handUp;
-      // The rope catches: speed that would stretch it is turned along the
-      // swing instead of lost.
-      const out = h.vx * ux + h.vy * uy;
-      if (out > 0) {
-        const speed = Math.hypot(h.vx, h.vy);
-        h.vx -= out * ux; h.vy -= out * uy;
+      const c = stretch > 24 || stretch < -24 ? 1 : 1 - P.ropeGive;   // a long way off: pull straight back
+      nx -= ux * stretch * c; ny -= uy * stretch * c;
+      // Speed along the rope (outward when it's stretched; inward when she's
+      // above the anchor) is turned along the swing instead of lost.
+      const radial = h.vx * ux + h.vy * uy;
+      if (radial * Math.sign(stretch) > 0) {
+        const speed = Math.hypot(h.vx, h.vy), take = radial * c;
+        h.vx -= take * ux; h.vy -= take * uy;
         const t = Math.hypot(h.vx, h.vy);
-        if (t > 1) { const k = Math.min(speed, t + out * 0.7) / t; h.vx *= k; h.vy *= k; }
+        if (t > 1) { const k = Math.min(speed, t + Math.abs(take) * 0.7) / t; h.vx *= k; h.vy *= k; }
       }
       if (h.state !== 'ground') h.state = 'swing';
     }

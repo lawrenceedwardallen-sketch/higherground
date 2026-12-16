@@ -5,6 +5,7 @@
 export function setupTune($, S, setPaused) {
 const TUNE_KEY = 'higherground.swing.tune5';  // older keys held numbers from earlier swings
 const TUNE = [
+  ['ropeGive', 'Rope give', 0, 0.9, 0.05, 'How softly the rope catches her: 0 snaps, higher is smoother'],
   ['pick', 'Aim help', 10, 120, 2, 'How close a touch must be to something to hook it'],
   ['zipSpeed', 'Zip down speed', 300, 2000, 50, 'Hook something below you: how fast she zips down to it'],
   ['airSlow', 'Air speed', 0.5, 1, 0.01, 'How fast she moves in the air (same arcs): lower = slower and floatier'],
