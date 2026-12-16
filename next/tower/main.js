@@ -2,10 +2,13 @@
 import * as T from './tower.js';
 
 const SW = 60;      // slot width, world px
-const FH = 72;      // floor height, world px
-const WALL = 5;     // shell thickness
-const SLAB = 7;     // floor slab under each room
-const MARGIN = 14;  // ground shown either side of the tower
+const FH = 76;      // floor height, world px
+const WALL = 5;     // timber frame thickness
+const SLAB = 7;     // floor beam under each room
+const MARGIN = 14;  // space shown either side of the tower
+const DOCK = 80;    // dock out to the left
+const BASE = 40;    // concrete base under the bottom floor
+const WATER = -22;  // water surface (world y)
 const KEY = 'higherground.tower';
 
 const canvas = document.getElementById('view');
@@ -14,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 
 let t = load() || T.createTower((Date.now() & 0xffff) + 1);
 let W = 0, H = 0, DPR = 1, fit = 1;
-const cam = { x: -MARGIN, y: 0, s: 1 };
+const cam = { x: -MARGIN - DOCK, y: 0, s: 1 };
 let mode = 'idle';       // idle | place
 let placeType = null;
 let ghosts = [];
@@ -30,52 +33,58 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = r.width; H = r.height;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-  const nf = W / (T.COLS * SW + MARGIN * 2);
+  const nf = W / (T.COLS * SW + MARGIN * 2 + DOCK);
   if (!fit || Math.abs(cam.s - fit) < 1e-6) cam.s = nf;
   fit = nf;
   clampCam();
 }
-const groundY = () => H - 150;
+const groundY = () => H - 200;
 const sx = (wx) => (wx - cam.x) * cam.s;
 const sy = (wy) => groundY() - (wy - cam.y) * cam.s;
 const wx = (x) => x / cam.s + cam.x;
 const wy = (y) => (groundY() - y) / cam.s + cam.y;
 function clampCam() {
   const top = (T.topFloor(t) + 2) * FH;
-  cam.y = Math.max(-20, Math.min(top, cam.y));
+  cam.y = Math.max(-60, Math.min(top, cam.y));
   const viewW = W / cam.s;
-  const minX = -MARGIN - 40, maxX = T.COLS * SW + MARGIN + 40 - viewW;
+  const minX = -MARGIN - DOCK - 40, maxX = T.COLS * SW + MARGIN + 40 - viewW;
   cam.x = maxX < minX ? (minX + maxX) / 2 : Math.max(minX, Math.min(maxX, cam.x));
 }
 window.addEventListener('resize', resize);
 
 // ---------- colours and patterns ----------
+// Time of day after the concept art: an overcast blue-grey day, a pink
+// dusk, a deep blue night. 'tint' multiplies the whole scene; 'lamp' is
+// how strongly the lamps glow.
 const KEYS = [
-  [0.00, [240, 160, 120], [250, 214, 170], 0.55],
-  [0.07, [120, 196, 240], [206, 234, 247], 1],
-  [0.55, [120, 196, 240], [206, 234, 247], 1],
-  [0.66, [236, 128, 86], [249, 200, 139], 0.6],
-  [0.76, [16, 28, 62], [38, 56, 98], 0.22],
-  [0.96, [16, 28, 62], [38, 56, 98], 0.22],
-  [1.00, [240, 160, 120], [250, 214, 170], 0.55],
+  [0.00, [235, 200, 200], 0.55],
+  [0.07, [255, 255, 255], 0.2],
+  [0.55, [255, 255, 255], 0.2],
+  [0.64, [250, 200, 196], 0.6],
+  [0.72, [150, 140, 175], 0.85],
+  [0.78, [48, 60, 102], 1],
+  [0.96, [48, 60, 102], 1],
+  [1.00, [235, 200, 200], 0.55],
 ];
 function skyAt(p) {
   for (let i = 0; i < KEYS.length - 1; i += 1) {
     const a = KEYS[i], b = KEYS[i + 1];
     if (p >= a[0] && p <= b[0]) {
       const f = (p - a[0]) / (b[0] - a[0] || 1);
-      const mix = (u, v) => u.map((c, j) => Math.round(c + (v[j] - c) * f));
-      return { top: mix(a[1], b[1]), bottom: mix(a[2], b[2]), light: a[3] + (b[3] - a[3]) * f };
+      return { tint: a[1].map((c, j) => Math.round(c + (b[1][j] - c) * f)), lamp: a[2] + (b[2] - a[2]) * f,
+        light: 1 - (a[2] + (b[2] - a[2]) * f) * 0.75 };
     }
   }
-  return { top: KEYS[1][1], bottom: KEYS[1][2], light: 1 };
+  return { tint: [255, 255, 255], lamp: 0.2, light: 1 };
 }
+const backdrop = new Image();
+backdrop.src = './art/backdrop1.jpg';
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 const WALL_LOOK = {
-  plain: '#e9dcc4', stripes: '#d6e5cc', floral: '#f4d8dd', brickwall: '#a6543d', planks: '#b98a5a', tile: '#dcecef', gold: '#5c2434',
+  plain: '#cbb896', stripes: '#d6e5cc', floral: '#f4d8dd', brickwall: '#a6543d', planks: '#b98a5a', tile: '#dcecef', gold: '#5c2434',
 };
-const FLOOR_LOOK = { boards: '#8a5a34', carpet: '#8e3b46', checker: '#ddd', stone: '#8d8a84', rug: '#8a5a34' };
+const FLOOR_LOOK = { boards: '#6e4b2e', carpet: '#8e3b46', checker: '#ddd', stone: '#8d8a84', rug: '#8a5a34' };
 
 function wallpaper(id, x, y, w, h) {
   ctx.fillStyle = WALL_LOOK[id] || WALL_LOOK.plain;
@@ -209,105 +218,252 @@ function equipment(room, x0, fy, w, working) {
 }
 
 // ---------- drawing ----------
-const STARS = Array.from({ length: 70 }, (_, i) => [(i * 9301 + 49297) % 233280 / 233280, (i * 4447 + 1013) % 10007 / 10007]);
+function horizon() {
+  // The backdrop follows the camera at a third of the speed: parallax.
+  const band = Math.min(H * 0.26, 240);
+  return { y: groundY() + cam.y * cam.s * 0.3 - FH * 1.2 * cam.s, band };
+}
 
 function draw() {
   const p = T.phase(t);
   const sky = skyAt(p);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, rgb(sky.top)); g.addColorStop(1, rgb(sky.bottom));
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  if (sky.light < 0.6) {
-    ctx.fillStyle = `rgba(255,255,240,${(0.6 - sky.light) * 1.6})`;
-    for (const [a, b] of STARS) ctx.fillRect(a * W, b * H * 0.7, 1.5, 1.5);
+  ctx.globalCompositeOperation = 'source-over';
+  // Sky, then the painted backdrop sitting on the horizon.
+  const hz = horizon();
+  const g = ctx.createLinearGradient(0, 0, 0, hz.y - hz.band);
+  g.addColorStop(0, '#858fa0'); g.addColorStop(1, '#939dab');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, hz.y - hz.band) + 2);
+  if (backdrop.complete && backdrop.naturalWidth) {
+    const bw = hz.band * backdrop.naturalWidth / backdrop.naturalHeight;
+    // Frame the church and the water tower behind the tower.
+    const bx = W / 2 - bw * 0.7 - (cam.x + DOCK) * cam.s * 0.25;
+    ctx.drawImage(backdrop, bx, hz.y - hz.band, bw, hz.band);
+    if (bx > 0) ctx.drawImage(backdrop, bx - bw, hz.y - hz.band, bw, hz.band);
+    if (bx + bw < W) ctx.drawImage(backdrop, bx + bw, hz.y - hz.band, bw, hz.band);
+    // Melt the painting's top edge into the sky.
+    const fade = ctx.createLinearGradient(0, hz.y - hz.band, 0, hz.y - hz.band * 0.55);
+    fade.addColorStop(0, '#939dab'); fade.addColorStop(1, 'rgba(147,157,171,0)');
+    ctx.fillStyle = fade; ctx.fillRect(0, hz.y - hz.band - 1, W, hz.band * 0.45 + 1);
   }
-  // Sun and moon on an arc.
-  const arc = (q) => [W * (0.1 + 0.8 * q), H * 0.42 - Math.sin(q * Math.PI) * H * 0.3];
-  if (p < 0.68) { const [x, y] = arc(p / 0.68); ctx.fillStyle = '#ffe28a'; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill(); }
-  else { const [x, y] = arc((p - 0.68) / 0.32); ctx.fillStyle = '#f2f0e6'; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill(); }
-  // Hills, with a little parallax.
-  const hill = (base, amp, len, col, k) => {
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 8) {
-      const u = (x / cam.s + cam.x * k) / len;
-      ctx.lineTo(x, sy(base + cam.y * (1 - k)) - amp * cam.s * (0.5 + 0.5 * Math.sin(u) * Math.cos(u * 0.37)));
-    }
-    ctx.lineTo(W, H); ctx.fill();
-  };
-  const dim = (c) => c.map((v) => Math.round(v * (0.35 + 0.65 * sky.light)));
-  hill(0, 90, 60, rgb(dim([142, 176, 128])), 0.3);
-  hill(0, 45, 35, rgb(dim([112, 154, 92])), 0.6);
-  // Ground.
-  const gy = sy(0);
-  ctx.fillStyle = rgb(dim([96, 142, 66])); ctx.fillRect(0, gy, W, 6 * cam.s);
-  ctx.fillStyle = rgb(dim([110, 75, 45])); ctx.fillRect(0, gy + 6 * cam.s, W, H);
-  ctx.fillStyle = rgb(dim([90, 60, 36])); for (let i = 0; i < W; i += 23) ctx.fillRect(i, gy + 18 * cam.s + (i % 3) * 9, 6, 3);
+  // Open water from the horizon down.
+  const wy0 = hz.y - 2;
+  const wg = ctx.createLinearGradient(0, wy0, 0, H);
+  wg.addColorStop(0, '#7f8e9d'); wg.addColorStop(0.35, '#5f7282'); wg.addColorStop(1, '#2c3c48');
+  ctx.fillStyle = wg; ctx.fillRect(0, wy0, W, H - wy0);
+  const now = performance.now() / 1000;
+  ctx.fillStyle = 'rgba(220,228,235,.10)';
+  for (let i = 0; i < 60; i += 1) {
+    const yy = wy0 + ((i * 37) % 100) / 100 * (H - wy0);
+    const depth = (yy - wy0) / (H - wy0);
+    const xx = (((i * 173) % W) + now * (6 + depth * 14)) % (W + 80) - 40;
+    ctx.fillRect(xx, yy, 14 + depth * 40, 1 + depth * 1.5);
+  }
 
-  const lit = sky.light < 0.7;
-  for (const room of t.rooms) drawRoom(room, sky, lit);
-  if (mode === 'place') for (const gp of ghosts) drawGhost(gp);
+  // The tower.
+  drawBase();
+  for (const room of t.rooms) drawRoom(room);
+  for (const room of t.rooms) drawFrame(room);
+  drawRoof();
   for (const v of t.villagers) if (v !== drag?.v) drawVillager(v);
+  // Its reflection, broken up by ripples.
+  reflect(now);
+  // Light: the whole scene takes the time of day, then the lamps glow back.
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = rgb(sky.tint); ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const room of t.rooms) glow(room, sky.lamp, now);
+  ctx.globalCompositeOperation = 'source-over';
+  // Mist on the water.
+  const mist = ctx.createLinearGradient(0, hz.y - hz.band * 0.35, 0, hz.y + 40);
+  mist.addColorStop(0, 'rgba(200,208,218,0)'); mist.addColorStop(0.6, `rgba(200,208,218,${0.18 * sky.light + 0.04})`); mist.addColorStop(1, 'rgba(200,208,218,0)');
+  ctx.fillStyle = mist; ctx.fillRect(0, hz.y - hz.band * 0.35, W, hz.band * 0.35 + 40);
+
+  if (mode === 'place') for (const gp of ghosts) drawGhost(gp);
+  for (const room of t.rooms) drawLabel(room);
   for (const room of t.rooms) drawBubble(room);
   if (drag?.v) drawDrag();
 }
 
-function drawRoom(room, sky, lit) {
+function extent(floor) {
+  const rs = t.rooms.filter((r) => r.floor === floor);
+  if (!rs.length) return null;
+  return { x0: Math.min(...rs.map((r) => r.col)) * SW, x1: Math.max(...rs.map((r) => r.col + T.ROOMS[r.type].w)) * SW };
+}
+
+function drawBase() {
+  const e = extent(0) || { x0: 0, x1: SW * 2 };
+  // Concrete footing: the old bunker roof the tower stands on.
+  const x0 = e.x0 - 6, x1 = e.x1 + 6;
+  box(x0, -BASE, x1 - x0, BASE, '#85837c');
+  ctx.fillStyle = 'rgba(0,0,0,.18)';
+  for (let x = x0 + 34; x < x1; x += 46) ctx.fillRect(sx(x), sy(0), Math.max(1, cam.s), BASE * cam.s);
+  ctx.fillRect(sx(x0), sy(-BASE * 0.45), (x1 - x0) * cam.s, Math.max(1, cam.s));
+  box(x0, WATER - 2, x1 - x0, 7, '#5d6b4c');           // moss at the waterline
+  box(x0, -3, x1 - x0, 3, '#a19f97');                  // top edge
+  // Dock and posts.
+  box(-DOCK, -4, DOCK - 6, 4, '#7a5a3a');
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  for (let x = -DOCK + 9; x < -6; x += 9) ctx.fillRect(sx(x), sy(0), Math.max(1, cam.s * 0.7), 4 * cam.s);
+  for (const x of [-DOCK + 4, -DOCK / 2, -14]) box(x, WATER - 18, 4, 18 - WATER - 4, '#5e4630');
+  // A lantern on a post at the end of the dock.
+  box(-DOCK + 2, -4, 2.5, 30, '#4a3826'); box(-DOCK + 2, 24, 9, 2, '#4a3826');
+  box(-DOCK + 7, 15, 5, 8, '#3a3a36');
+  // Water over the submerged part of the base and posts.
+  ctx.fillStyle = 'rgba(70,90,105,.75)';
+  ctx.fillRect(sx(-DOCK - 10), sy(WATER), (x1 + DOCK + 20) * cam.s, (WATER + BASE + 20) * cam.s);
+  ctx.fillStyle = 'rgba(230,236,240,.35)';
+  ctx.fillRect(sx(-DOCK - 10), sy(WATER), (x1 + DOCK + 20) * cam.s, Math.max(1, cam.s));
+}
+
+function drawRoom(room) {
   const spec = T.ROOMS[room.type];
   const x0 = room.col * SW, y0 = room.floor * FH, w = spec.w * SW;
-  // Shell: brick, with a stone slab for the floor.
-  box(x0, y0, w, FH, '#8c3f2c');
-  ctx.strokeStyle = 'rgba(230,200,170,.25)'; ctx.lineWidth = 1;
   const ix = x0 + WALL, iy = y0 + SLAB, iw = w - WALL * 2, ih = FH - SLAB - WALL;
-  box(x0, y0, w, SLAB, '#8d8a84');
   if (room.type === 'stairs') {
-    box(ix, iy, iw, ih, '#4c3a2c');
-    const steps = 8;
-    for (let i = 0; i < steps; i += 1) box(ix + 2 + i * (iw - 4) / steps, iy + i * (ih + SLAB) / steps, (iw - 4) / steps + 1, 3, '#a8784a');
-    ctx.strokeStyle = '#6b4226'; ctx.lineWidth = Math.max(1, cam.s);
-    ctx.beginPath(); ctx.moveTo(sx(ix + 2), sy(iy + 12)); ctx.lineTo(sx(ix + iw - 2), sy(iy + ih)); ctx.stroke();
-  } else {
-    const X = sx(ix), Y = sy(iy + ih), PW = iw * cam.s, PH = ih * cam.s;
-    wallpaper(room.wall, X, Y, PW, PH);
-    floorStrip(room.floorStyle, X, sy(iy) - 3 * cam.s, PW, 3 * cam.s);
-    const working = T.workers(t, room).some((v) => T.inRoom(v, room)) && T.dayPart(t) === 'day';
-    equipment(room, ix, iy, iw, working);
-    const n = T.furnitureSlots(room);
-    // Furniture shares the room width; work rooms keep their tools in the
-    // left half, so furniture lines up on the right.
-    const start = spec.makes || room.type === 'garden' ? ix + iw * 0.55 : ix;
-    const span = spec.makes || room.type === 'garden' ? iw * 0.45 : iw;
-    room.furniture.forEach((it, i) => furniture(it, start + span * (i + 0.5) / Math.max(n, room.furniture.length), iy, lit, i));
+    // Ladder shaft: bare concrete and a ladder running through.
+    box(ix, iy - SLAB, iw, ih + SLAB + WALL, '#77756f');
+    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(sx(ix), sy(iy + ih), iw * cam.s, 3 * cam.s);
+    const lx = x0 + SW / 2;
+    box(lx - 11, y0, 3, FH, '#8a6a46'); box(lx + 8, y0, 3, FH, '#8a6a46');
+    for (let y = y0 + 5; y < y0 + FH; y += 9) box(lx - 9, y, 18, 2.4, '#9c7a52');
+    return;
   }
-  // Roof where nothing sits above.
-  for (let i = 0; i < spec.w; i += 1) if (!T.roomAt(t, room.floor + 1, room.col + i)) {
-    box(x0 + i * SW - (i === 0 ? 3 : 0), y0 + FH - 1, SW + (i === 0 ? 3 : 0) + (i === spec.w - 1 ? 3 : 0), 5, '#5d4a3c');
+  const X = sx(ix), Y = sy(iy + ih), PW = iw * cam.s, PH = ih * cam.s;
+  wallpaper(room.wall, X, Y, PW, PH);
+  // Grime and a little shading at the corners keep it from looking new.
+  const shade = ctx.createLinearGradient(X, 0, X + PW, 0);
+  shade.addColorStop(0, 'rgba(40,25,15,.25)'); shade.addColorStop(0.15, 'rgba(40,25,15,0)'); shade.addColorStop(0.85, 'rgba(40,25,15,0)'); shade.addColorStop(1, 'rgba(40,25,15,.25)');
+  ctx.fillStyle = shade; ctx.fillRect(X, Y, PW, PH);
+  ctx.fillStyle = 'rgba(70,58,44,.22)'; ctx.fillRect(X, Y, PW, PH);  // age everything toward the palette
+  floorStrip(room.floorStyle, X, sy(iy) - 3 * cam.s, PW, 3 * cam.s);
+  const working = T.workers(t, room).some((v) => T.inRoom(v, room)) && T.dayPart(t) === 'day';
+  equipment(room, ix, iy, iw, working);
+  const n = T.furnitureSlots(room);
+  const start = spec.makes || room.type === 'garden' ? ix + iw * 0.55 : ix;
+  const span = spec.makes || room.type === 'garden' ? iw * 0.45 : iw;
+  room.furniture.forEach((it, i) => furniture(it, start + span * (i + 0.5) / Math.max(n, room.furniture.length), iy, true, i));
+  // Pendant lamp.
+  const cx = x0 + w / 2;
+  box(cx - 0.4, y0 + FH - WALL - 8, 0.8, 8, '#2a2a28');
+  ctx.fillStyle = '#3f4a3c';
+  ctx.beginPath(); ctx.moveTo(sx(cx - 2.5), sy(y0 + FH - WALL - 8)); ctx.lineTo(sx(cx + 2.5), sy(y0 + FH - WALL - 8));
+  ctx.lineTo(sx(cx + 6), sy(y0 + FH - WALL - 13)); ctx.lineTo(sx(cx - 6), sy(y0 + FH - WALL - 13)); ctx.fill();
+  box(cx - 2, y0 + FH - WALL - 14.5, 4, 1.6, '#ffe2a6');
+}
+
+function drawFrame(room) {
+  // Timber frame: posts, a beam at each floor, bolt plates at the joints.
+  const spec = T.ROOMS[room.type];
+  const x0 = room.col * SW, y0 = room.floor * FH, w = spec.w * SW;
+  const wood = '#8a6a46', dark = '#5e4630';
+  box(x0, y0, w, SLAB, wood); box(x0, y0, w, 1.4, dark);
+  box(x0, y0 + FH - WALL, w, WALL, wood);
+  box(x0 - 1, y0, WALL + 1, FH, wood); box(x0 + w - WALL, y0, WALL + 1, FH, wood);
+  box(x0 + WALL - 1, y0, 1.2, FH, dark); box(x0 + w - WALL, y0, 1.2, FH, dark);
+  for (const [bx, by] of [[x0, y0], [x0 + w - WALL, y0], [x0, y0 + FH - WALL], [x0 + w - WALL, y0 + FH - WALL]]) {
+    box(bx, by, WALL, WALL, '#6d6a62');
+    circ(bx + WALL / 2, by + WALL / 2, 0.9, '#3a3936');
   }
-  // Night: dark when empty, warm when someone is in.
-  const occupied = t.villagers.some((v) => T.inRoom(v, room));
-  if (sky.light < 0.95) {
-    const d = (1 - sky.light);
-    ctx.fillStyle = occupied || room.furniture.includes('lamp') || room.furniture.includes('hearth')
-      ? `rgba(255,190,110,${0.12 * d})` : `rgba(10,16,40,${0.55 * d})`;
-    ctx.fillRect(sx(ix), sy(iy + ih), iw * cam.s, (ih + 3) * cam.s);
+}
+
+function drawRoof() {
+  // Wherever nothing sits above: a roof deck with a pergola, a sagging
+  // tarp and planters, and a rain barrel on the left end.
+  const top = new Map();
+  for (const r of t.rooms) for (let i = 0; i < T.ROOMS[r.type].w; i += 1) {
+    const c = r.col + i;
+    if (!T.roomAt(t, r.floor + 1, c)) top.set(c, r.floor + 1);
   }
-  // Label.
-  if (cam.s > 0.6) {
-    const tag = spec.beds ? `${T.residents(t, room).length}/${spec.beds}` : spec.jobs ? `${T.workers(t, room).length}/${spec.jobs}` : '';
-    if (room.type !== 'stairs') {
-      const fs = Math.round(9 * Math.min(1.4, cam.s));
-      ctx.font = `600 ${fs}px system-ui`;
-      const label = `${spec.name}${tag ? ' ' + tag : ''}`;
-      const tw = ctx.measureText(label).width;
-      ctx.fillStyle = 'rgba(43,33,24,.55)';
-      ctx.fillRect(sx(ix) + 2, sy(iy + ih) + 2, tw + 8, fs + 5);
-      ctx.fillStyle = '#fff8ec';
-      ctx.fillText(label, sx(ix) + 6, sy(iy + ih) + fs + 3);
+  const cols = [...top.keys()].sort((a, b) => a - b);
+  for (const c of cols) {
+    const y = top.get(c) * FH, x = c * SW;
+    box(x, y, SW, 4, '#7a5a3a');
+    if (T.roomAt(t, y / FH - 1, c)?.type === 'stairs') { box(x + SW / 2 - 11, y, 3, 16, '#8a6a46'); box(x + SW / 2 + 8, y, 3, 16, '#8a6a46'); continue; }
+    box(x + 6, y + 4, SW - 12, 9, '#7a5634');
+    box(x + 6, y + 4, SW - 12, 1.5, '#5e4630');
+    for (let k = 0; k < 4; k += 1) {
+      const px = x + 12 + k * 11;
+      circ(px, y + 16, 4.5, k % 2 ? '#5f7f45' : '#6f904f');
+      circ(px + 3, y + 19, 3.2, '#55733d');
+      if ((c + k) % 3 === 0) circ(px + 1, y + 17, 1.4, '#b8483a');
+    }
+    box(x + 2, y + 4, 3, 38, '#7a5a3a'); box(x + SW - 5, y + 4, 3, 38, '#7a5a3a');
+    box(x, y + 40, SW, 3, '#6d5034');
+    ctx.fillStyle = '#5b6347';
+    ctx.beginPath(); ctx.moveTo(sx(x), sy(y + 42)); ctx.quadraticCurveTo(sx(x + SW / 2), sy(y + 36), sx(x + SW), sy(y + 42));
+    ctx.lineTo(sx(x + SW), sy(y + 44)); ctx.lineTo(sx(x), sy(y + 44)); ctx.fill();
+  }
+  if (cols.length) {
+    const c = cols[0], y = top.get(c) * FH, x = c * SW;
+    if (T.roomAt(t, y / FH - 1, c)?.type !== 'stairs') {
+      box(x - 10, y + 4, 3, 14, '#5e4630'); box(x - 2, y + 4, 3, 14, '#5e4630');
+      box(x - 14, y + 18, 18, 22, '#6f777c'); box(x - 14, y + 26, 18, 1.5, '#555c60'); box(x - 14, y + 34, 18, 1.5, '#555c60');
     }
   }
+}
+
+function reflect(now) {
+  // Copy the tower's rows above the waterline into the water, flipped and
+  // rippled, at low strength.
+  const wl = sy(WATER);
+  const top = sy((T.topFloor(t) + 1.7) * FH);
+  const x0 = Math.max(0, sx(-DOCK - 6)), x1 = Math.min(W, sx(T.COLS * SW + 26));
+  if (wl >= H || x1 <= x0) return;
+  ctx.save();
+  for (let y = wl + 1; y < H; y += 2) {
+    const srcY = wl - (y - wl) * 1.15;
+    if (srcY < top || srcY < 0) break;
+    ctx.globalAlpha = 0.24 * Math.max(0, 1 - (y - wl) / (H - wl + 1));
+    const wob = Math.sin(y * 0.22 + now * 1.6) * (0.6 + (y - wl) * 0.02);
+    ctx.drawImage(canvas, x0 * DPR, srcY * DPR, (x1 - x0) * DPR, 2 * DPR, x0 + wob, y, x1 - x0, 2);
+  }
+  ctx.restore();
+}
+
+function glow(room, lamp, now) {
+  // Additive warm light from each room's lamp, plus its streak on the water.
+  if (room.type === 'stairs') return;
+  const spec = T.ROOMS[room.type];
+  const x0 = room.col * SW, y0 = room.floor * FH, w = spec.w * SW;
+  const occupied = t.villagers.some((v) => T.inRoom(v, room));
+  const k = lamp * (occupied ? 1 : 0.6) * (0.96 + Math.sin(now * 3 + room.id) * 0.04);
+  const cx = sx(x0 + w / 2), cy = sy(y0 + FH - 20);
+  const r = w * 0.75 * cam.s;
+  const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+  g.addColorStop(0, `rgba(255,170,80,${0.62 * k})`); g.addColorStop(0.5, `rgba(210,120,50,${0.26 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(sx(x0 + WALL), sy(y0 + FH - WALL), (w - WALL * 2) * cam.s, (FH - WALL - SLAB) * cam.s);
+  if (room.furniture.includes('lamp') || room.furniture.includes('hearth')) {
+    ctx.fillStyle = `rgba(255,150,60,${0.12 * k})`;
+    ctx.fillRect(sx(x0 + WALL), sy(y0 + FH - WALL), (w - WALL * 2) * cam.s, (FH - WALL - SLAB) * cam.s);
+  }
+  // Streak of reflected light on the water below.
+  const wl = sy(WATER);
+  if (wl < H) {
+    ctx.fillStyle = `rgba(255,160,80,${0.10 * k})`;
+    for (let i = 0; i < 8; i += 1) {
+      const yy = wl + 4 + i * 7 + (room.floor * 9 % 7);
+      const ww = (w * 0.35 - i * 2) * cam.s * (0.8 + Math.sin(now * 1.7 + i + room.id) * 0.2);
+      ctx.fillRect(cx - ww / 2 + Math.sin(now + i) * 2, yy, ww, 2);
+    }
+  }
+}
+
+function drawLabel(room) {
+  const spec = T.ROOMS[room.type];
+  if (room.type === 'stairs' || cam.s < 0.6) return;
+  const tag = spec.beds ? `${T.residents(t, room).length}/${spec.beds}` : spec.jobs ? `${T.workers(t, room).length}/${spec.jobs}` : '';
+  const fs = Math.round(8.5 * Math.min(1.4, cam.s));
+  ctx.font = `600 ${fs}px system-ui`;
+  const label = `${spec.name}${tag ? ' ' + tag : ''}`;
+  const tw = ctx.measureText(label).width;
+  const X = sx(room.col * SW + WALL) + 3, Y = sy(room.floor * FH + FH - WALL) + 3;
+  ctx.fillStyle = 'rgba(30,24,18,.5)'; ctx.fillRect(X, Y, tw + 8, fs + 5);
+  ctx.fillStyle = 'rgba(255,244,226,.9)'; ctx.fillText(label, X + 4, Y + fs + 1);
   if (drag?.v) {
     const ok = (spec.beds && T.freeBeds(t, room) > 0) || (spec.jobs && T.freeJobs(t, room) > 0);
-    if (ok) { ctx.strokeStyle = '#7dff9b'; ctx.lineWidth = 3; ctx.strokeRect(sx(x0) + 2, sy(y0 + FH) + 2, w * cam.s - 4, FH * cam.s - 4); }
+    if (ok) { ctx.strokeStyle = '#9dffb5'; ctx.lineWidth = 3; ctx.strokeRect(sx(room.col * SW) + 2, sy(room.floor * FH + FH) + 2, spec.w * SW * cam.s - 4, FH * cam.s - 4); }
   }
 }
 
@@ -348,26 +504,37 @@ function villagerPos(v) {
   return { x: v.x * SW + spread * 1.6, y: (v.floor + v.fy) * FH + SLAB };
 }
 function person(v, x, y, moving, asleep) {
-  const k = 1.25;  // villagers a touch bigger than the furniture scale
-  const s = cam.s;
-  const step = moving ? Math.sin(performance.now() / 90 + v.id) * 2.2 * k : 0;
+  const s = cam.s, k = 1.2;
+  const step = moving ? Math.sin(performance.now() / 110 + v.id) * 2 * k : 0;
+  const f = v.face || 1;
   if (asleep) {
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `700 ${Math.round(10 * s)}px system-ui`;
     ctx.fillText('z', sx(x + 6), sy(y + 30 + Math.sin(performance.now() / 500 + v.id) * 2));
   }
-  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(1.4, 2.4 * s); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(sx(x - 2), sy(y + 8 * k)); ctx.lineTo(sx(x - 2 + step), sy(y));
-  ctx.moveTo(sx(x + 2), sy(y + 8 * k)); ctx.lineTo(sx(x + 2 - step), sy(y)); ctx.stroke();
-  box(x - 4.5 * k, y + 8 * k, 9 * k, 9 * k, v.shirt);
-  circ(x, y + 21 * k, 4.4 * k, v.skin);
-  ctx.fillStyle = '#3a2a1a';
-  ctx.beginPath(); ctx.arc(sx(x), sy(y + 22 * k), 4.6 * k * s, Math.PI, 0); ctx.fill();
+  // Legs and boots.
+  ctx.strokeStyle = '#33302c'; ctx.lineWidth = Math.max(1.4, 2.4 * s); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(sx(x - 1.8), sy(y + 8 * k)); ctx.lineTo(sx(x - 1.8 + step), sy(y + 2.5));
+  ctx.moveTo(sx(x + 1.8), sy(y + 8 * k)); ctx.lineTo(sx(x + 1.8 - step), sy(y + 2.5)); ctx.stroke();
+  box(x - 3.6 + step, y, 3.6, 3.6, v.boots || '#3b3b38'); box(x + 0.2 - step, y, 3.6, 3.6, v.boots || '#3b3b38');
+  // Pack behind.
+  if (v.pack) box(x - f * 6.5 - 2.5, y + 11 * k, 5, 7 * k, '#8a4a32');
+  // Parka: flared to the knee.
+  ctx.fillStyle = v.shirt;
+  ctx.beginPath();
+  ctx.moveTo(sx(x - 3.4 * k), sy(y + 19 * k)); ctx.lineTo(sx(x + 3.4 * k), sy(y + 19 * k));
+  ctx.lineTo(sx(x + 5 * k), sy(y + 7 * k)); ctx.lineTo(sx(x - 5 * k), sy(y + 7 * k)); ctx.fill();
+  // Hood around a face.
+  circ(x, y + 22.5 * k, 4.8 * k, v.shirt);
+  circ(x + f * 1.4, y + 22 * k, 3 * k, v.skin);
+  ctx.fillStyle = 'rgba(0,0,0,.18)';
+  ctx.beginPath(); ctx.arc(sx(x), sy(y + 22.5 * k), 4.8 * k * s, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
 }
 function drawVillager(v) {
   if (v.away > 0) return;
   const p = villagerPos(v);
   const home = t.rooms.find((r) => r.id === v.home);
   const asleep = T.dayPart(t) === 'night' && home && T.inRoom(v, home) && !v.path.length;
+  if (p.x < -DOCK) return;
   person(v, p.x, p.y, v.path.length > 0 || v.mission, asleep);
   if (v.mission) { ctx.font = `${Math.round(10 * cam.s)}px system-ui`; ctx.fillText('🎒', sx(p.x + 3), sy(p.y + 18)); }
 }
@@ -474,7 +641,7 @@ function scavSheet() {
   let h = `<h2>Scavenge<button class="x" data-a="close">✕</button></h2><div class="sub">Send someone out. They're gone about ${T.SCAVENGE_TIME} s and come back with materials, usually something for the house, sometimes a survivor. (In the real game this is a level.)</div>`;
   for (const v of t.villagers) {
     const out = v.away > 0 || v.mission;
-    h += `<div class="person"><span class="dot" style="background:${v.shirt}"></span><span class="grow"><b>${v.name}</b> <small>likes ${LIKE_NAME[v.likes]}</small></span>${out ? `<small>${v.away > 0 ? `back in ${Math.ceil(v.away)} s` : 'heading out'}</small>` : `<button class="pill" data-a="send" data-v="${v.id}">Send</button>`}</div>`;
+    h += `<div class="person"><span class="dot" style="background:${v.shirt}"></span><span class="grow"><b>${v.name}</b> <small>likes ${LIKE_NAME[v.likes]}</small></span>${out ? `<small data-timer="${v.id}">${v.away > 0 ? `back in ${Math.ceil(v.away)} s` : 'heading out'}</small>` : `<button class="pill" data-a="send" data-v="${v.id}">Send</button>`}</div>`;
   }
   openSheet('scavenge', h);
 }
@@ -657,7 +824,7 @@ function save() { try { localStorage.setItem(KEY, T.serialize(t)); } catch (e) {
 function load() { try { const s = localStorage.getItem(KEY); return s ? T.restore(s) : null; } catch (e) { return null; } }
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
-let last = performance.now(), acc = 0, saveClock = 0, sheetClock = 0;
+let last = performance.now(), acc = 0, saveClock = 0, sheetClock = 0, scavSig = '';
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   acc += dt;
@@ -672,7 +839,17 @@ function frame(now) {
   }
   saveClock += dt; sheetClock += dt;
   if (saveClock > 5) { saveClock = 0; if (dirty || true) save(); }
-  if (sheetClock > 1 && sheetKind === 'scavenge') { sheetClock = 0; scavSheet(); }
+  if (sheetClock > 0.5 && sheetKind === 'scavenge') {
+    // Re-render only when someone leaves or returns (so buttons don't
+    // move under a finger); otherwise just tick the timers.
+    sheetClock = 0;
+    const sig = t.villagers.map((v) => (v.away > 0 || v.mission ? 1 : 0)).join('') + t.villagers.length;
+    if (sig !== scavSig) { scavSig = sig; const top = sheet.scrollTop; scavSheet(); sheet.scrollTop = top; }
+    else for (const el of sheet.querySelectorAll('[data-timer]')) {
+      const v = t.villagers.find((q) => q.id === +el.dataset.timer);
+      if (v) el.textContent = v.away > 0 ? `back in ${Math.ceil(v.away)} s` : 'heading out';
+    }
+  }
   hud();
   draw();
   requestAnimationFrame(frame);

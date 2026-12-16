@@ -9,39 +9,42 @@ assert.ok(t.villagers.every((v) => v.home != null), 'founders all have a bed');
 
 // Snap and support.
 assert.equal(T.canPlace(t, 'quarters', 0, 0), false, 'slot taken');
-assert.equal(T.canPlace(t, 'quarters', 2, 2), true, 'sits on the workshop');
-assert.equal(T.canPlace(t, 'quarters', 2, 0), false, 'nothing under col 0-1 on floor 1');
-assert.equal(T.canPlace(t, 'quarry', 1, 2), false, 'quarry is ground only');
-assert.equal(T.canPlace(t, 'kiln', 0, 5), false, 'runs off the edge');
-assert.ok(T.placements(t, 'stairs').some((p) => p.floor === 2 && p.col === 4));
+assert.equal(T.canPlace(t, 'kiln', 1, 3), true, 'sits on the workshop');
+assert.equal(T.canPlace(t, 'quarters', 2, 0), true, 'sits on the upper quarters');
+assert.equal(T.canPlace(t, 'quarters', 2, 3), false, 'nothing under col 3-4 on floor 1');
+assert.equal(T.canPlace(t, 'quarry', 1, 3), false, 'quarry is ground only');
+assert.equal(T.canPlace(t, 'kiln', 0, 4), false, 'runs off the edge');
+assert.ok(T.placements(t, 'stairs').some((p) => p.floor === 2 && p.col === 2));
 
-// Paths: up the stairs only where stairs sit on stairs.
-const up = T.findPath(t, { floor: 0, col: -1 }, { floor: 1, col: 2 });
-assert.ok(up && up.some((n) => n.floor === 0 && n.col === 4) && up.at(-1).floor === 1);
-const lonely = T.addRoom(t, 'quarters', 2, 2, true);
-assert.equal(T.reachable(t, lonely), false, 'no stairs to floor 2 yet');
-T.addRoom(t, 'stairs', 1, 2, true);
-assert.equal(T.reachable(t, lonely), false, 'stairs on floor 1 alone do not reach 2');
+// Paths: from the dock, up the ladder, only where ladder sits on ladder.
+const up = T.findPath(t, { floor: 0, col: -1 }, { floor: 1, col: 0 });
+assert.ok(up && up.some((n) => n.floor === 0 && n.col === 2) && up.at(-1).floor === 1);
+const lonely = T.addRoom(t, 'quarters', 2, 0, true);
+assert.equal(T.reachable(t, lonely), false, 'no ladder to floor 2 yet');
+T.addRoom(t, 'stairs', 2, 2, true);
+assert.equal(T.reachable(t, lonely), true, 'ladder on ladder reaches floor 2');
+assert.equal(T.walkable(t, T.slotMap(t), 0, 5), false, 'no walking on the water');
 
 // Removal: can't pull a room out from under another.
-const workshop = t.rooms.find((r) => r.type === 'workshop');
-assert.equal(T.canRemove(t, workshop), false);
+const low = t.rooms.find((r) => r.type === 'quarters' && r.floor === 0);
+assert.equal(T.canRemove(t, low), false);
 assert.equal(T.removeRoom(t, lonely), true);
 
 // Cost.
 const before = t.stock.brick;
-assert.ok(T.addRoom(t, 'quarters', 0, 5) === null, 'two wide does not fit at col 5');
-const k = T.addRoom(t, 'kiln', 2, 2);
+assert.ok(T.addRoom(t, 'quarters', 0, 4) === null, 'two wide does not fit at col 4');
+const k = T.addRoom(t, 'kiln', 1, 3);
 assert.ok(k, 'kiln built on the workshop');
 assert.equal(t.stock.brick, before - 10);
 
 // Work: a worker walks to the workshop in the day and makes wood.
 const w = T.createTower(5);
 const shop = w.rooms.find((r) => r.type === 'workshop');
-const v = w.villagers[0];
+const v = w.villagers[3];  // lives upstairs, works downstairs
+assert.equal(w.rooms.find((r) => r.id === v.home).floor, 1);
 assert.equal(T.assign(w, v, shop), 'job');
 for (let i = 0; i < 60 * 40; i += 1) T.tick(w, 1 / 60);
-assert.ok(T.inRoom(v, shop) || shop.stored > 0, 'worker got upstairs');
+assert.ok(T.inRoom(v, shop), 'worker came down the ladder');
 assert.ok(shop.stored > 1, `made wood: ${shop.stored}`);
 const wood = w.stock.wood;
 const got = T.collect(w, shop);

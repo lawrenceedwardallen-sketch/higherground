@@ -1,7 +1,7 @@
 // Tower prototype: the village as a side-view tower of snap-grid rooms.
 // Pure logic, no DOM, so it runs in Node for tests.
 
-export const COLS = 6;          // slots across each floor
+export const COLS = 5;          // slots across each floor: room, room, shaft, room, room
 export const DAY = 90;          // seconds in a full day
 export const WALK = 1.6;        // slots per second
 export const CLIMB = 0.9;       // floors per second
@@ -13,7 +13,7 @@ export const ROOMS = {
   kiln: { name: 'Kiln', w: 2, cost: { stone: 20, brick: 10 }, jobs: 2, makes: 'brick', rate: 0.25 },
   quarry: { name: 'Quarry', w: 2, cost: { wood: 25 }, jobs: 2, makes: 'stone', rate: 0.25, ground: true },
   garden: { name: 'Garden', w: 2, cost: { wood: 15, glass: 5 }, jobs: 2 },
-  stairs: { name: 'Stairs', w: 1, cost: { wood: 8 } },
+  stairs: { name: 'Ladder', w: 1, cost: { wood: 8 } },
 };
 export const BUILD_ORDER = ['quarters', 'stairs', 'workshop', 'kiln', 'quarry', 'garden'];
 
@@ -47,7 +47,9 @@ export const FURNITURE = {
 
 const NAMES = ['Mara', 'Dex', 'Ivy', 'Otto', 'June', 'Rafe', 'Pia', 'Cole', 'Nell', 'Abe', 'Tess', 'Kit',
   'Lou', 'Bea', 'Hal', 'Rue', 'Sid', 'Wren', 'Gus', 'Zoe', 'Ned', 'Fay', 'Jem', 'Ada'];
-const SHIRTS = ['#d9534f', '#5b8def', '#f0ad4e', '#5cb85c', '#9b59b6', '#e67e22', '#1abc9c', '#e84393'];
+// Muted rain-gear colours, after the concept art.
+const SHIRTS = ['#7a4a3a', '#3f5566', '#8a7a4a', '#5a6670', '#6b4f63', '#4d6b5f', '#8c6a4f', '#56607a'];
+const BOOTS = ['#c9a640', '#3b3b38', '#6b4a33', '#7d2f2a', '#2f4a55'];
 const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 const LIKES = ['workshop', 'kiln', 'quarry', 'garden'];
 
@@ -64,12 +66,15 @@ export function createTower(seed = 7) {
     log: [],
   };
   t.rand = rng(seed);
+  // Like the concept art: two wide columns either side of a ladder shaft.
   addRoom(t, 'quarters', 0, 0, true);
-  addRoom(t, 'quarters', 0, 2, true);
-  addRoom(t, 'stairs', 0, 4, true);
-  addRoom(t, 'workshop', 1, 2, true);
-  addRoom(t, 'stairs', 1, 4, true);
+  addRoom(t, 'stairs', 0, 2, true);
+  addRoom(t, 'workshop', 0, 3, true);
+  addRoom(t, 'quarters', 1, 0, true);
+  addRoom(t, 'stairs', 1, 2, true);
   for (let i = 0; i < 4; i += 1) addVillager(t);
+  // The lead from the concept art: olive parka, yellow boots, red pack.
+  Object.assign(t.villagers[0], { shirt: '#5f6b45', boots: '#c9a640', skin: '#e0ac69', pack: true });
   autoHome(t);
   for (const r of t.rooms) if (r.type === 'quarters') { r.furniture = ['bed', 'bed']; }
   t.owned.furniture.bed = 0;
@@ -83,7 +88,7 @@ export function addVillager(t, name) {
   const v = {
     id: t.nextId++, name: pick,
     shirt: SHIRTS[Math.floor(r() * SHIRTS.length)], skin: SKINS[Math.floor(r() * SKINS.length)],
-    likes: LIKES[Math.floor(r() * LIKES.length)],
+    likes: LIKES[Math.floor(r() * LIKES.length)], boots: BOOTS[Math.floor(r() * BOOTS.length)], pack: false,
     home: null, job: null, floor: 0, x: -0.5 - r(), fy: 0, path: [], goal: null,
     away: 0, mission: false, carrying: null, wait: 0, face: 1,
   };
@@ -178,7 +183,8 @@ export function autoHome(t) {
 // exits at col -1 and COLS. Upper floors walk across touching rooms and
 // change floor only where stairs sit on stairs.
 export function walkable(t, m, f, c) {
-  if (f === 0) return c >= -1 && c <= COLS;
+  // Col -1 on the bottom floor is the dock, the only way in or out.
+  if (f === 0 && c === -1) return true;
   return m.has(`${f},${c}`);
 }
 export function findPath(t, from, to) {
@@ -286,10 +292,9 @@ export function tick(t, dt) {
         if (r() < 0.5 && dayPart(t) !== 'night') setGoal(t, v, room.floor, room.col + Math.floor(r() * ROOMS[room.type].w));
       }
     } else {
-      // Nowhere to be: hang about the ground outside.
-      v.wait = 1 + r() * 2;
-      if (v.floor === 0) setGoal(t, v, 0, Math.floor(r() * (COLS + 2)) - 1);
-      else setGoal(t, v, 0, -1);
+      // Nowhere to be: hang about on the dock.
+      v.wait = 2 + r() * 3;
+      setGoal(t, v, 0, -1);
     }
   }
   if (dayPart(t) === 'day') produce(t, dt);
@@ -429,7 +434,7 @@ export function serialize(t) {
   return JSON.stringify({
     v: 1, time: t.time, seed: t.seed, nextId: t.nextId, stock: t.stock, owned: t.owned,
     rooms: t.rooms,
-    villagers: t.villagers.map((v) => ({ id: v.id, name: v.name, shirt: v.shirt, skin: v.skin, likes: v.likes, home: v.home, job: v.job })),
+    villagers: t.villagers.map((v) => ({ id: v.id, name: v.name, shirt: v.shirt, skin: v.skin, boots: v.boots, pack: v.pack, likes: v.likes, home: v.home, job: v.job })),
   });
 }
 export function restore(text) {

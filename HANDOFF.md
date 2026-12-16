@@ -136,6 +136,8 @@ Law: "we built a sand game with villagers"; building should be the core. Agreed 
 
 `next/tower/` (logic `tower.js`, tested in `tests/tower.test.mjs`; UI `main.js`). Live: /higherground/next/tower/. Law is weighing a bigger direction: play as a character, rising sea levels forcing the tower upward, narrative missions, quiet post-apocalyptic world, fallout-shelter home base. The tower prototype tests the home-base feel for that.
 
+Art pass t2 (after Law's concept art, kept in `next/tower/art/`: `backdrop1-3.jpg` are his three panorama strips (town, city, storm), `ref-character.png` and `ref-tower.png` are references). Layout is now two wide columns either side of a ladder shaft, on a concrete base in open water with a dock (the only way in or out). Drawn in code: timber frame, pendant lamps, rooftop pergola and planters, rain barrel, hooded villagers (the lead: olive parka, yellow boots, red pack), live water with the tower's reflection, mist, and a time-of-day tint with additive lamplight.
+
 ## Next (before the tower)
 
 Law plays the loop: Home → build houses → story levels → deliveries → better homes. Open: balance of start stock, delivery size and era gates; whether residents should walk out and about (they stay in their house now); weather at home (peaceful for now); moving villagers in by walking rather than appearing; furniture you place yourself. Then: the homeworld (saved map, houses detected as rooms with a door, villagers move in), then gate eras on housed villagers.
