@@ -15,33 +15,50 @@ const base = (extra) => ({
   water: { y: 0, surges: [] }, zones: [], backs: [], labels: [], ...extra,
 });
 
-// First room built from the rulebook (docs/design.md), R = 550: swing
-// (introduce), climb (change of pace), glide (twist), swing chain at
-// height (resolve), with the water rising behind her at 24 px/s.
+// Stairstep layout from beats, in units of R (the rulebook in
+// docs/design.md). Every roof is higher than the last; each surge raises
+// the water to just under the roof she has left.
+//   swing: gap 1 R, pole halfway, 0.55 R above the higher roof; steps up 0.15 R
+//   climb: a short hop to a building 0.4 R higher (its wall is the climb)
+//   glide: a sling pole 0.55 R above the roof, then 1.9 R of open water;
+//          lands 0.07 R higher than the roof before the sling
+function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText } = {}) {
+  const r = (k) => Math.round(k * R);
+  const platforms = [roof(-240, 440, start)], blocks = [], route = [[60, start - H]], surges = [];
+  let x = 200, top = start, i = 0;
+  const kinds = ['brick', 'plaster', 'concrete'];
+  const step = (nx, ntop, w = r(0.4)) => {
+    surges.push({ when: { x: x + 40 }, to: top + 30, rate });   // leaving this roof: water up to just under it
+    platforms.push(roof(nx, w, ntop, kinds[++i % 3]));
+    route.push([nx + w / 2, ntop - H]);
+    x = nx + w; top = ntop;
+  };
+  for (const beat of beats) {
+    if (beat === 'swing') {
+      const ntop = top - r(0.15), px = x + r(0.5);
+      blocks.push(post(px, Math.min(top, ntop) - r(0.55)));
+      route.push([px, ntop - r(0.3)]);
+      step(x + r(1), ntop);
+    } else if (beat === 'climb') {
+      route.push([x + r(0.3) - 20, top - r(0.2)]);
+      step(x + r(0.33), top - r(0.4));
+    } else if (beat === 'glide') {
+      const px = x + r(0.2), ptop = top - r(0.55);
+      blocks.push(post(px, ptop));
+      route.push([px, ptop + 80], [px + r(1), ptop + r(0.3)]);
+      step(px + r(1.9), top - r(0.07));
+    }
+  }
+  return base({ name, hint, endText, length: x + 300, start: { x: 60, y: start }, platforms, blocks, route,
+    survivor: { x: x - 60, y: top }, water: { y: 0, surges } });
+}
+
+// First room built from the rulebook: swing (introduce), climb (change of
+// pace), glide (twist), swing chain at height (resolve), stairstepping up
+// with the water rising behind her at 24 px/s.
 function first() {
-  const platforms = [
-    roof(-240, 440, -120),                 // start
-    roof(740, 220, -120), roof(1500, 220, -140),            // swing lanes: pole halfway, 1 R gaps
-    roof(1900, 220, -360, 'concrete'),     // the climb: 220 up from the last roof
-    roof(3300, 220, -380, 'plaster'),      // after the glide
-    roof(4060, 220, -380), roof(4820, 240, -400),            // swing chain at height
-  ];
-  const blocks = [
-    post(470, -420), post(1230, -440),    // 0.55 R above the roofs
-    post(2240, -660),                     // sling pole for the glide (300 above the roof)
-    post(3790, -680), post(4550, -680),
-  ];
-  return base({
-    name: 'First rise', hint: 'Swing, climb, glide. The water rises when you move on.', endText: 'Room done. What felt off?', length: 5200, start: { x: 60, y: -120 }, platforms, blocks,
-    route: [[60, -142], [470, -300], [850, -142], [1230, -320], [1610, -162], [1880, -250], [2010, -382], [2240, -560], [2800, -520], [3410, -402], [3790, -560], [4170, -402], [4550, -560], [4940, -422]],
-    survivor: { x: 4960, y: -400 },
-    water: { y: 0, surges: [
-      { when: { x: 250 }, to: -100, rate: 24 },      // leaving the start roof
-      { when: { x: 1750 }, to: -300, rate: 24 },     // leaving the last low roof: it follows her up the wall
-      { when: { x: 2300 }, to: -340, rate: 24 },     // under the glide
-      { when: { x: 3600 }, to: -360, rate: 24 },
-    ] },
-  });
+  return stairs(['swing', 'swing', 'swing', 'climb', 'glide', 'swing', 'swing'],
+    { name: 'First rise', hint: 'Every roof is higher. The water drowns the one behind you.', endText: 'Room done. What felt off?' });
 }
 
 // The swing test: one thing only. Roofs 540 apart (Law's spacing), a pole

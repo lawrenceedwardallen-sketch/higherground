@@ -82,6 +82,8 @@ The base pattern (Law: "perfect"; buildings "good restart points"):
 
 Parasol glide (Law: "felt right", recording of d14): leaping off a pole top 470 up (0.85 R) and holding ▶, she glides about 2000 across (3.6 R) in about 6.4 s before reaching the water: **4.4 across for every 1 down**. Holding ▲ as well stretches that to about 12 to 1 (5600 across); levels must allow for it or ▲ gets weakened.
 
+Stairstep (Law: "If the waters rising, then we need the level to stairstep"): every roof is higher than the last. A swing steps up 0.15 R, a climb 0.4 R; after a glide (1.9 R of open water from a sling pole 0.55 R above the roof) the landing is still 0.07 R higher than the roof before the sling. Each surge raises the water at 24 px/s to just under the roof she has just left, so the step behind her drowns next. `stairs(beats)` in `next/demo/rooms.js` builds a room from a list of beats this way.
+
 Hook rules: poles and other thin things are swung from; buildings pull her in (onto the roof if she hooks the top, onto the wall if she hooks the side).
 
 Climbing (55 px/s) is the slow beat between swings and glides: use walls and poles to break up the pace on purpose.
