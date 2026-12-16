@@ -379,3 +379,11 @@ console.log('climbing fronts: passed');
   assert.ok(g.hero.x > 420, `walked under the tank and out the far side (x ${Math.round(g.hero.x)})`);
 }
 console.log('scenery: passed');
+// Shimmying to the edge of a building's front, she stops there and holds on.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 400, w: 220, top: -300, kind: 'brick' }] }));
+  put(g, { x: 500, y: -150, state: 'air' });
+  S.setPad(g, 0, -1); run(g, 0.05); S.setPad(g, 1, 0); run(g, 2);
+  assert.ok(g.hero.state === 'climb' && Math.abs(g.hero.x - (620 - S.P.halfW)) < 1, `held on at the edge (${g.hero.state}, x ${Math.round(g.hero.x)})`);
+}
+console.log('shimmy edge: passed');

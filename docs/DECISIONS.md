@@ -4,6 +4,7 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-16 | Shimmying stops at the edge of a building's front (she holds on there; jump to leave). Tested with the real d-pad in the browser: the shimmy moved her, but at 220-wide buildings she reached the edge in under a second and dropped off, which read as no shimmy. | Law: "There is no shimmy." |
 | 2026-12-16 | Shimmy has its own speed, 140 px/s (was the climb speed, 55, too slow to notice); ⚙ Shimmy speed. Decorative blocks (`deco`) are drawn but never touched: the water tank's legs no longer stop her walking under it. | Law: "I cant shimmy while climbing, and idk how i was supposed to go under the tank." |
 | 2026-12-16 | Drone test room (`?room=drones`, 4 on the bar): read the sweep over a two-pole swing, hide under a water tank on a long roof, hook a low drone (it drops into the water for 10 s). Caught after 1.2 s in the light. Known gap: the beam is drawn through cover (detection is right); shadows later if hiding stays. | Law: "Im not sure if that mechanic will be fun or not but lets try it out." |
 | 2026-12-16 | ▲ means grab and climb only (data levels): no climbing or letting out the rope with ▲ ▼, no ▲ float on the parasol (▼ dive stays). The ▲ glow is off in the rooms (in front of a building it was always on). Supersedes keeping ▲ float. | Law: "No need to go up the rope, ive never done that even once. I also never use it with the parasol, only the right arrow." |

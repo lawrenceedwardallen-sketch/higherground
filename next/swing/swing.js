@@ -970,12 +970,11 @@ function stepClimb(g, dt) {
   // Toward a building's wall there's nowhere to go, so it does nothing.
   const tap = g.tap || 0;
   if (w.facade) {
-    // On a building's front: ◀ ▶ shimmy sideways; off its edge she lets go.
+    // On a building's front: ◀ ▶ shimmy sideways, stopping at its edges.
     const dir = g.dir || 0;
     if (dir) {
       h.face = dir; w.side = dir;
-      h.x += dir * P.shimmySpeed * dt;
-      if (h.x < w.x0 - 2 || h.x > w.x1 + 2) { h.state = 'air'; h.wall = null; h.vx = dir * 60; h.vy = 0; h.kickT = 0.25; return; }
+      h.x = Math.max(w.x0 + P.halfW, Math.min(w.x1 - P.halfW, h.x + dir * P.shimmySpeed * dt));   // stops at the edge; jump to leave
     }
   } else if (tap && (w.post || tap === -w.side)) { leapOff(g, tap); return; }
   if (vd < 0) {                                              // up, unless a floor or ceiling is in the way
