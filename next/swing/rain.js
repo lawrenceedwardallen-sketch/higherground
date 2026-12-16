@@ -37,16 +37,17 @@ export function spawnHits(wx, dt, view, surfaces, onWater, onRoof) {
 // over. art: { far, mid, near, sheet } as canvas patterns, with sizes.
 const LAYERS = [
   { key: 'far', scale: 0.55, speed: 520, par: 0.15, alpha: 1 },
-  { key: 'mid', scale: 0.8, speed: 820, par: 0.4, alpha: 1 },
-  { key: 'near', scale: 1.15, speed: 1250, par: 1.0, alpha: 0.7 },
+  { key: 'mid', scale: 0.75, speed: 820, par: 0.4, alpha: 0.75 },
+  { key: 'near', scale: 0.95, speed: 1250, par: 1.0, alpha: 0.28 },   // sparse: big near streaks hide her
 ];
 const SLANT = 0.32;   // the streaks in the art lean this much (x per y)
-export function drawRain(ctx, view, wx, art) {
+export function drawRain(ctx, view, wx, art, only = null) {
   const k = intensity(wx);
   if (k <= 0.01) return;
   const { W, H, now, cam, s } = view;
   ctx.save();
   for (const L of LAYERS) {
+    if (only && !only.includes(L.key)) continue;
     const pat = art[L.key];
     if (!pat) continue;
     const sc = L.scale * Math.max(0.8, s);
@@ -57,7 +58,7 @@ export function drawRain(ctx, view, wx, art) {
     ctx.globalAlpha = L.alpha * Math.min(1, 0.35 + k);
     ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
   }
-  if (art.sheet && wx.gust > 0.05) {
+  if (art.sheet && wx.gust > 0.05 && (!only || only.includes('sheet'))) {
     const sc = 1.3 * Math.max(0.8, s), tw = 1024 * sc;
     const fall = now * 900;
     const ox = ((-now * 420 - fall * SLANT) % tw + tw) % tw, oy = (fall % tw + tw) % tw;

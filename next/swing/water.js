@@ -128,6 +128,36 @@ export function drawFront(w, view, art, light) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   // (The light rays are painted into the deep-water bake.)
+  // The surface edge: a thin, uneven, softly lit line along the top of
+  // the water, brighter where the waves crest, fading in and out along its
+  // length so it never reads as a drawn line.
+  {
+    const xl = cam.x - W / 2 / s, step = 6 / s;
+    ctx.lineWidth = Math.max(0.8, 0.9 * s); ctx.lineCap = 'round';
+    let px = null, py = null;
+    for (let x = xl; x <= xl + W / s + step; x += step) {
+      const X = sx(x), Y = sy(height(w, x)) + 0.4;
+      if (px !== null) {
+        const crest = Math.max(0, -height(w, x) * 0.12);
+        const a = 0.14 + 0.16 * (0.5 + 0.5 * Math.sin(x * 0.045 + now * 0.7) * Math.sin(x * 0.013 - now * 0.3)) + crest;
+        ctx.strokeStyle = `rgba(214,228,226,${Math.min(0.55, a).toFixed(3)})`;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(X, Y); ctx.stroke();
+      }
+      px = X; py = Y;
+    }
+    // A few glints: short horizontal flecks of light just under the
+    // surface, slowly drifting and flickering.
+    for (let i = 0; i < 18; i += 1) {
+      const span = W + 60;
+      let gx = ((i * 211.7 - cam.x * s * 0.85 + now * (6 + (i % 4) * 3)) % span + span) % span - 30;
+      const wx = cam.x + (gx - W / 2) / s;
+      const gy = sy(height(w, wx)) + (2 + (i * 7) % 9) * s;
+      const a = 0.22 * Math.max(0, Math.sin(now * (0.9 + (i % 5) * 0.3) + i * 2.3));
+      if (a < 0.02) continue;
+      ctx.fillStyle = `rgba(226,236,234,${a.toFixed(3)})`;
+      ctx.fillRect(gx, gy, (6 + (i % 3) * 5) * s, Math.max(0.8, 0.8 * s));
+    }
+  }
   // Foam where the water slaps against walls: the painted loop, each edge
   // out of step with the others.
   if (art.foam && !sk.foam) {

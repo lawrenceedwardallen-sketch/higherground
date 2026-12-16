@@ -34,6 +34,7 @@ export const P = {
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
   perchLeapX: 330, perchLeapY: 560,   // leaping off the top of a pole
   swimTime: 10,         // seconds in the water before she's pulled back to the checkpoint
+  rain: 0.45,          // weather: how hard it rains, 0–1 (drawn by the renderer; levels can set it)
   climbOut: 46,
   reelIn: 140, reelOut: 180,   // up and down on the rope        // a platform this close above the water can be climbed onto
 };
@@ -641,6 +642,7 @@ function grabbable(g, h) {
   }
   return null;
 }
+export function canGrab(g) { const h = g.hero; return ['air', 'ground', 'swim', 'swing'].includes(h.state) && !!grabbable(g, h); }
 function tryGrab(g, h) {
   if (!(g.vdir < 0)) return false;
   const w = grabbable(g, h);

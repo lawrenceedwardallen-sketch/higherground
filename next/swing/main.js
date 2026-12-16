@@ -57,6 +57,9 @@ const fxArt = {}, waterArt = {}, rainArt = {};
 // game canvas, which the browser stretches on the GPU: full-screen layers
 // are the costliest thing on a phone.
 const rainCanvas = document.getElementById('rain'), rainCtx = rainCanvas.getContext('2d');
+// The far rain sits behind the game canvas: it only shows against the sky
+// and the distance, never over her or the rooftops.
+const rainBack = document.getElementById('rainBack'), rainBackCtx = rainBack.getContext('2d');
 function loadArt(src, done) { const i = new Image(); i.onload = () => done(i); i.src = src; }
 function boosted(i, k) {
   const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
@@ -107,7 +110,7 @@ loadArt(`${ART}water/depth-tile.png`, (i) => {
     return cache;
   };
 });
-for (const [k, boost] of [['far', 3.5], ['mid', 2.5], ['near', 1.8], ['sheet', 1.5]]) loadArt(`${ART}weather/rain-${k}.png`, (i) => { rainArt[k] = rainCtx.createPattern(boosted(i, boost), 'repeat'); });
+for (const [k, boost] of [['far', 3], ['mid', 1.6], ['near', 1.2], ['sheet', 1.2]]) loadArt(`${ART}weather/rain-${k}.png`, (i) => { rainArt[k] = rainCtx.createPattern(boosted(i, boost), 'repeat'); });
 // The surface strip fades out toward its bottom so it melts into the deep
 // water instead of ending in a hard line.
 function fadedStrip(i) {
@@ -154,7 +157,7 @@ function resize() {
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   // Landscape: see about 760 world px across. Portrait: get closer (520),
   // so she isn't tiny, and lean the camera ahead of her instead.
-  s = Math.min(W / 760, H / 560);
+  s = Math.min(W / 760, H / 480);   // closer than before so she reads at phone size; still ~1000 px ahead in landscape
   baked = null;
 }
 window.addEventListener('resize', resize);
@@ -163,7 +166,7 @@ const sy = (y) => (y - cam.y) * s + H / 2 + (feelShake.y || 0);
 const feelShake = { x: 0, y: 0 };
 function camTargetY() {
   // Keep the water low on screen; follow her up when she climbs.
-  const lowest = -(0.2 * H) / s;
+  const lowest = -(0.28 * H) / s;   // the surface sits about four-fifths of the way down
   return Math.min(g.hero.y + 20, lowest);
 }
 function moveCamera(dt, snap) {
@@ -246,13 +249,20 @@ function bake() {
   ctx.globalAlpha = 1;
   ctx = saveCtx; cam.x = saveCam.x; cam.y = saveCam.y;
   // Backdrop tiles at display size.
-  const tile = (key, hh) => {
+  // Distant layers get atmosphere: a little washed out and blue-grey, the
+  // far hills more than the town, so the playable foreground stands clear.
+  const tile = (key, hh, haze) => {
     const i = images[key];
     const c = makeCanvas(hh * i.naturalWidth / i.naturalHeight * DPR, hh * DPR);
-    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    const x = c.getContext('2d');
+    x.filter = `saturate(${1 - haze * 1.2}) contrast(${1 - haze * 0.8})`;
+    x.drawImage(i, 0, 0, c.width, c.height);
+    x.filter = 'none';
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = `rgba(146,160,178,${haze})`; x.fillRect(0, 0, c.width, c.height);
     return c;
   };
-  baked = { world: chunk(world), refl: chunk(refl), far: tile('far', Math.max(110, 260 * s)), mid: tile('mid', Math.max(120, 300 * s)) };
+  baked = { world: chunk(world), refl: chunk(refl), far: tile('far', Math.max(110, 260 * s), 0.34), mid: tile('mid', Math.max(120, 300 * s), 0.16) };
   // The sky is a CSS background on #sky behind the canvas: the compositor draws it for free.
 }
 function sprite(key, x, base, h, flip = false, alpha = 1) {
@@ -284,13 +294,18 @@ function drawBackdrop(now) {
   tiles(baked.far, horizon * DPR - baked.far.height + 3 * DPR, 0.12);
   tiles(baked.mid, horizon * DPR - baked.mid.height + 3 * DPR, 0.3);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // The distant flood at the foot of the backdrop: tinted toward the
+  // foreground water so it doesn't read as a flat grey strip.
+  const band = 34 * s, dw = ctx.createLinearGradient(0, horizon - band, 0, horizon + 2);
+  dw.addColorStop(0, 'rgba(64,92,98,0)'); dw.addColorStop(0.55, 'rgba(64,92,98,.45)'); dw.addColorStop(1, 'rgba(58,88,94,.8)');
+  ctx.fillStyle = dw; ctx.fillRect(0, horizon - band, W, band + 2);
 }
 function tiles(c, y, k) {
   const ww = c.width;
   let x0 = -((cam.x * s * DPR * k) % ww); if (x0 > 0) x0 -= ww;
   for (let x = x0; x < W * DPR; x += ww - 1) ctx.drawImage(c, Math.round(x), Math.round(y));
 }
-function sliced(L, wx0, wy0, band, wobble) {
+function sliced(L, wx0, wy0, band, wobble, fade) {
   // Copy a baked layer in horizontal bands, each with its own sideways nudge.
   const dx = sx(wx0) * DPR, dy = sy(wy0) * DPR, Wd = W * DPR, Hd = H * DPR;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -302,6 +317,7 @@ function sliced(L, wx0, wy0, band, wobble) {
       if (Y > Hd) break;
       if (Y + band < 0) continue;
       const hh = Math.min(band, t.h - yy);
+      if (fade) { const a = fade(t.y + yy); if (a <= 0.01) continue; ctx.globalAlpha = a; }
       ctx.drawImage(t.c, 0, yy, t.w, hh, Math.round(x + wobble(t.y + yy)), Math.round(Y), t.w, hh);
     }
   }
@@ -389,16 +405,34 @@ function drawRigHero(now, dt) {
   const sol = R.animate(anim, h, { dir: g.dir || 0, handUp: S.P.handUp, halfH: S.P.halfH, halfW: S.P.halfW }, Math.min(dt, 0.05));
   feel.squash = Math.max(0, feel.squash - dt * 6); feel.stretch = Math.max(0, feel.stretch - dt * 7);
   const sqY = 1 - 0.16 * feel.squash + 0.1 * feel.stretch, sqX = 1 + 0.12 * feel.squash - 0.07 * feel.stretch;
+  // She's drawn into a small canvas of her own first, so she can get a
+  // soft dark edge that lifts her off busy scenery (no hard outline).
+  const box = 120, px = Math.ceil(box * s * DPR);
+  if (heroCan.width !== px) { heroCan.width = heroCan.height = px; heroSil.width = heroSil.height = px; }
+  const hx = heroCan.getContext('2d');
+  hx.setTransform(1, 0, 0, 1, 0, 0); hx.clearRect(0, 0, px, px);
+  const bob = h.state === 'swim' ? waterY(h.x) : 0;   // she rides the waves
+  // Squash and stretch about her feet; her centre sits in the middle of the box.
+  hx.setTransform(DPR, 0, 0, DPR, px / 2, px / 2);
+  hx.translate(0, (S.P.halfH + bob) * s);
+  hx.scale(sqX * s * anim.face, sqY * s);
+  hx.translate(0, -S.P.halfH);
+  R.draw(hx, sol, rigImages);
+  const sl = heroSil.getContext('2d');
+  sl.globalCompositeOperation = 'copy'; sl.drawImage(heroCan, 0, 0);
+  sl.globalCompositeOperation = 'source-in'; sl.fillStyle = 'rgb(22,26,30)'; sl.fillRect(0, 0, px, px);
   ctx.save();
   if (h.state === 'caught') ctx.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(now * 12));
-  const bob = h.state === 'swim' ? waterY(h.x) : 0;   // she rides the waves
-  // Squash and stretch about her feet.
-  ctx.translate(sx(h.x), sy(h.y + S.P.halfH + bob));
-  ctx.scale(sqX * s * anim.face, sqY * s);
-  ctx.translate(0, -S.P.halfH);
-  R.draw(ctx, sol, rigImages);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const X = Math.round(sx(h.x) * DPR - px / 2), Y = Math.round(sy(h.y) * DPR - px / 2), o = Math.max(1, Math.round(1.2 * DPR));
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * 0.2;
+  for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, o], [-o, o], [o, -o]]) ctx.drawImage(heroSil, X + dx, Y + dy);
+  ctx.globalAlpha = a0;
+  ctx.drawImage(heroCan, X, Y);
   ctx.restore();
 }
+const heroCan = document.createElement('canvas'), heroSil = document.createElement('canvas');
 
 function drawHero(now, dt) {
   const h = g.hero;
@@ -532,10 +566,18 @@ function drawRope(now) {
     }
     ctx.lineTo(sx(pts[ROPE_N - 1].x), sy(pts[ROPE_N - 1].y));
   };
-  ctx.strokeStyle = 'rgba(60,45,30,.55)'; ctx.lineWidth = Math.max(2, 3.2 * s); path(); ctx.stroke();
-  ctx.strokeStyle = '#cdb68c'; ctx.lineWidth = Math.max(1.2, 1.9 * s); path(); ctx.stroke();
+  // Warm hemp: a dark edge so it reads against sky, a body, and a faint
+  // light along the top so it reads against dark walls.
+  ctx.strokeStyle = 'rgba(38,28,18,.62)'; ctx.lineWidth = Math.max(2.4, 3.8 * s); path(); ctx.stroke();
+  ctx.strokeStyle = '#c4a576'; ctx.lineWidth = Math.max(1.4, 2.2 * s); path(); ctx.stroke();
+  ctx.save(); ctx.translate(0, -0.5 * s); ctx.strokeStyle = 'rgba(250,236,206,.35)'; ctx.lineWidth = Math.max(0.6, 0.7 * s); path(); ctx.stroke(); ctx.restore();
   // The hook, along the last stretch of rope.
   const hk = images.hook, e = pts[ROPE_N - 1], p = pts[ROPE_N - 3];
+  // Attached: a small mark where the hook has bitten in.
+  if (g.hero.rope && rope.loose <= 0) {
+    ctx.fillStyle = 'rgba(30,24,18,.45)'; ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), 3.2 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,236,200,.75)'; ctx.beginPath(); ctx.arc(sx(e.x) - 0.6 * s, sy(e.y) - 0.6 * s, 1.1 * s, 0, 7); ctx.fill();
+  }
   if (ready(hk)) {
     const ang = Math.atan2(e.y - p.y, e.x - p.x);
     const hw = 22, hh = hw * hk.naturalHeight / hk.naturalWidth;
@@ -647,13 +689,17 @@ function ambient(dt) {
 }
 
 function drawTarget(now) {
-  // A small ring where the thumb pointed, fading out.
-  while (shots.length && now - shots[0].t > 0.5) shots.shift();
+  // Where the thumb pointed: a dashed ring while the hook is flying, gone
+  // the moment it bites (the attachment mark takes over).
+  while (shots.length && now - shots[0].t > 0.45) shots.shift();
+  if (g.hero.rope) { shots.length = 0; return; }
+  ctx.save(); ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5;
   for (const sh of shots) {
-    const a = 1 - (now - sh.t) / 0.5;
-    ctx.strokeStyle = `rgba(255,230,170,${0.8 * a})`; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(sx(sh.x), sy(sh.y), (6 + (1 - a) * 10) * Math.max(1, s), 0, 7); ctx.stroke();
+    const a = 1 - (now - sh.t) / 0.45;
+    ctx.strokeStyle = `rgba(255,232,190,${0.7 * a})`;
+    ctx.beginPath(); ctx.arc(sx(sh.x), sy(sh.y), (5 + (1 - a) * 7) * Math.max(1, s), 0, 7); ctx.stroke();
   }
+  ctx.restore();
 }
 
 function drawDrones(now) {
@@ -668,21 +714,40 @@ function drawDrones(now) {
       ctx.restore();
       continue;
     }
-    // The beam: additive, pale, red-tinged when it has her.
-    const ox = sx(d.x), oy = sy(d.y + 20);
+    // The beam: soft warm-white light from the lens, feathered at the edges
+    // (nested cones, brightest in the middle) and fading with distance,
+    // with a pool of light where it lands. Red-tinged when it has her.
+    const bob = Math.sin(now * 3 + d.x0) * 3;
+    const lx = d.x, ly = d.y + 20 + bob;
+    const ox = sx(lx), oy = sy(ly);
     const a = S.beamAngle(d), L = S.DRONE.coneLen * s, hw = S.DRONE.coneHalf;
+    const tint = d.lock > 0 ? '255,176,150' : '255,244,222';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const gr = ctx.createRadialGradient(ox, oy, 4, ox, oy, L);
-    const tint = d.lock > 0 ? '255,170,150' : '230,240,255';
-    gr.addColorStop(0, `rgba(${tint},.42)`); gr.addColorStop(1, `rgba(${tint},0)`);
+    const gr = ctx.createRadialGradient(ox, oy, 3, ox, oy, L);
+    gr.addColorStop(0, `rgba(${tint},.085)`); gr.addColorStop(0.5, `rgba(${tint},.045)`); gr.addColorStop(1, `rgba(${tint},0)`);
     ctx.fillStyle = gr;
-    ctx.beginPath(); ctx.moveTo(ox, oy);
-    ctx.lineTo(ox + Math.sin(a - hw) * L, oy + Math.cos(a - hw) * L);
-    ctx.lineTo(ox + Math.sin(a + hw) * L, oy + Math.cos(a + hw) * L);
-    ctx.closePath(); ctx.fill();
+    for (let k = 1; k > 0.05; k -= 0.1) {
+      const w = hw * k;
+      ctx.beginPath(); ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.sin(a - w) * L, oy + Math.cos(a - w) * L);
+      ctx.lineTo(ox + Math.sin(a + w) * L, oy + Math.cos(a + w) * L);
+      ctx.closePath(); ctx.fill();
+    }
+    // Where the centre of the beam lands: a roof, a wall, or the water.
+    const dx = Math.sin(a), dy = Math.cos(a), Lw = S.DRONE.coneLen;
+    let hit = S.raycast(g, lx, ly, dx, dy, Lw);
+    if (!hit && dy > 0 && -ly / dy < Lw) hit = { t: -ly / dy, x: lx + dx * (-ly / dy), y: 0 };
+    if (hit) {
+      const r = Math.max(10, hit.t * Math.tan(hw)) * s, fade = 1 - hit.t / Lw;
+      const px = sx(hit.x), py = sy(hit.y);
+      const pg = ctx.createRadialGradient(px, py, 0, px, py, r);
+      pg.addColorStop(0, `rgba(${tint},${(0.3 * fade).toFixed(3)})`); pg.addColorStop(1, `rgba(${tint},0)`);
+      ctx.fillStyle = pg;
+      ctx.save(); ctx.translate(px, py); ctx.scale(1, 0.35); ctx.translate(-px, -py);
+      ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); ctx.restore();
+    }
     ctx.restore();
-    const bob = Math.sin(now * 3 + d.x0) * 3;
     ctx.save(); ctx.translate(sx(d.x), sy(d.y + bob));
     if (d.dir < 0) ctx.scale(-1, 1);
     if (ready(images.drone)) ctx.drawImage(images.drone, -dw * s / 2, -dh * s / 2, dw * s, dh * s);
@@ -691,7 +756,7 @@ function drawDrones(now) {
     for (const rx of [-0.36, 0.36]) { ctx.beginPath(); ctx.ellipse(rx * dw * s, -dh * s * 0.52, dw * 0.2 * s, 2.2 * s, 0, 0, 7); ctx.fill(); }
     ctx.restore();
     ctx.fillStyle = d.lock > 0 ? 'rgba(255,200,180,.95)' : 'rgba(240,248,255,.95)';
-    ctx.beginPath(); ctx.arc(sx(d.x), sy(d.y + 20 + bob), 3.5 * s + 1, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(ox, oy, 3 * s + 1, 0, 7); ctx.fill();
   }
 }
 
@@ -733,7 +798,7 @@ function drawReflection(now) {
   const y0 = sy(0);
   if (y0 >= H) return;
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, y0, W, Math.min(H - y0, 70 * s)); ctx.clip();   // below that the deep water hides it
+  ctx.beginPath(); ctx.rect(0, y0, W, Math.min(H - y0, 80 * s)); ctx.clip();
   // Cut into thin bands, each nudged sideways: the deeper, the more it
   // breaks up. Bands near the surface also shift with the waves.
   const band = 7 * DPR, k = 1 / (s * DPR);
@@ -741,7 +806,8 @@ function drawReflection(now) {
     const d = ty * k;   // world px below the surface
     const a = (0.5 + d * 0.035) * s * DPR;
     return Math.sin(d * 0.32 - now * 2.1) * a + Math.sin(d * 0.09 + now * 0.8) * a * 0.9;
-  });
+  }, (ty) => Math.max(0, 1 - (ty * k) / 80) ** 1.3);   // fades out with depth, no edge
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
@@ -756,18 +822,24 @@ function draw(now, dt = 1 / 60) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const off = skip;
   if (!off.back) timed('back', () => drawBackdrop(now));
-  if (!off.refl) timed('refl', () => drawReflection(now));
   drawBirds();
   if (!off.world) timed('world', () => drawWorld(now, dt));
   if (!off.water) timed('water', () => drawWaterFront(now));
+  // Reflections lie on the water's surface, so they go over it.
+  if (!off.refl) timed('refl', () => drawReflection(now));
   timed('fx', () => { Fx.draw(fx, viewNow(now), fxArt, waterY); drawParts(); });
   if (!off.drones) timed('drones', () => drawDrones(now));
   if (!off.rain) timed('rain', () => {
-    const rw = Math.ceil(W / 3), rh = Math.ceil(H / 3);
-    if (rainCanvas.width !== rw || rainCanvas.height !== rh) { rainCanvas.width = rw; rainCanvas.height = rh; }
-    rainCtx.setTransform(1, 0, 0, 1, 0, 0); rainCtx.clearRect(0, 0, rw, rh);
-    rainCtx.setTransform(1 / 3, 0, 0, 1 / 3, 0, 0);
-    Rn.drawRain(rainCtx, viewNow(now), weather, rainArt);
+    weather.rain = S.P.rain;
+    const rw = Math.ceil(W / 3), rh = Math.ceil(H / 3), surface = Math.max(0, Math.min(H, sy(0)));
+    for (const [c, x, layers] of [[rainBack, rainBackCtx, ['far']], [rainCanvas, rainCtx, ['mid', 'near', 'sheet']]]) {
+      if (c.width !== rw || c.height !== rh) { c.width = rw; c.height = rh; }
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, rw, rh);
+      x.setTransform(1 / 3, 0, 0, 1 / 3, 0, 0);
+      x.save(); x.beginPath(); x.rect(0, 0, W, surface); x.clip();   // rain ends at the water
+      Rn.drawRain(x, viewNow(now), weather, rainArt, layers);
+      x.restore();
+    }
   });
   drawTarget(now);
   if (debug) {
@@ -894,6 +966,7 @@ const TUNE = [
   ['wallJumpX', 'Wall jump out', 100, 700, 10, 'Sideways kick off a wall'],
   ['wallJumpY', 'Wall jump up', 200, 800, 10, 'Upward kick off a wall'],
   ['walk', 'Walk speed', 60, 300, 10, 'Walking on roofs'],
+  ['rain', 'Rain', 0, 1, 0.05, 'How hard it rains (levels can set this)'],
 ];
 const DEFAULTS = Object.fromEntries(TUNE.map(([k]) => [k, S.P[k]]));
 try { Object.assign(S.P, JSON.parse(localStorage.getItem(TUNE_KEY) || '{}')); } catch (e) { /* none saved */ }
@@ -986,4 +1059,8 @@ resize();
 moveCamera(0, true);
 requestAnimationFrame(frame);
 
+if (!debug) $('build').style.display = 'none';
+// ▲ glows when she's at something she can grab, so walls and poles
+// announce themselves without markers in the world.
+setInterval(() => { $('padU').classList.toggle('hintOn', S.canGrab(g) && g.hero.state !== 'climb'); }, 150);
 if (debug) window.__sw = { get g() { return g; }, S, cam, sx, sy, skip, get fps() { return fps; }, get water() { return water; }, weather, Wt, timing };
