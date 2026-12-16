@@ -53,7 +53,7 @@ The d1 demo level is still at `/next/demo/` but is not the way forward; don't tu
 
 ## Next
 
-Law's verdict on each test room. Then the first short room built from those numbers.
+Law's answers so far: rising water 24 px/s. Release was flinging her too far: calmed (see DECISIONS); he hasn't played the calmer swing yet. Waiting on his verdict for rooms 1–4 and 6. Then the first short room built from those numbers.
 
 ## Questions for Law
 

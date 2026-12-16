@@ -29,8 +29,8 @@ export const P = {
   gravity: 1500,
   maxRope: 420,        // how far the hook reaches
   minRope: 34,
-  swingAssist: 320,    // extra push along the swing in the way she's already moving (keeps arcs lively)
-  launch: 420,         // shot from a roof: the yank that lifts her off her feet into the swing
+  swingAssist: 260,    // extra push along the swing in the way she's already moving (keeps arcs lively)
+  launch: 380,         // shot from a roof: the yank that lifts her off her feet into the swing
   clearReel: 520,      // a rope that would drag her through the water shortens itself this fast
   waterPull: 600,      // hooked from the water: the rope hauls her out this fast
   maxSpeed: 1100,      // nothing goes faster than this
@@ -38,9 +38,9 @@ export const P = {
   jumpOff: 430,        // jump while on the rope: let go and spring up
   waterLeap: 560,      // jump while swimming: leap out of the water
   hookSpeed: 4200,     // how fast the hook flies out
-  releaseBoost: 1.15,  // speed kept when letting go of a swing
-  releaseLift: 120,    // a pop upward on release
-  releaseForward: 220, // and a push forward, the way she's going
+  releaseBoost: 1.05,  // speed kept when letting go of a swing
+  releaseLift: 80,    // a pop upward on release
+  releaseForward: 120, // and a push forward, the way she's going
   airDrag: 0.04,       // per second
   hopUp: 470,          // jump
   walk: 175,           // running speed on a roof

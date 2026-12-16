@@ -116,7 +116,7 @@ function surfaces() {
     { x: 1300, y: -560, w: 250, h: 20, surf: 'nohook', kind: 'roof', opaque: true }, { x: 1550, y: -560, w: 20, h: 20, kind: 'lip', opaque: true },
     { x: 1620, y: -560, w: 20, h: 20, kind: 'lip', opaque: true }, { x: 1640, y: -560, w: 80, h: 20, surf: 'nohook', kind: 'roof', opaque: true },
   ];
-  platforms.push(roof(700, 120, -140), roof(1100, 120, -180), roof(1300, 420, -180, 'concrete'), roof(1900, 260, -300));
+  platforms.push(roof(700, 120, -140), roof(1100, 120, -180), roof(1300, 420, -180, 'concrete'), roof(1760, 400, -300));
   const labels = [
     { x: 370, y: 34, text: 'brown: holds one swing, then snaps' },
     { x: 960, y: 34, text: 'dark: slick (no hook, no grip)' },
@@ -125,7 +125,7 @@ function surfaces() {
   return base({ name: 'Surfaces', hint: 'Grey hooks and climbs. Dark is slick. Brown snaps. Indoors, floors block the hook.', length: 2300, start: { x: 60, y: -120 }, platforms, blocks, labels,
     backs: [{ x: 1300, y: -560, w: 420, h: 380 }],
     route: [[60, -142], [600, -260], [760, -162], [960, -594], [1160, -202], [1400, -202], [1590, -382], [1600, -582], [2000, -322]],
-    survivor: { x: 2080, y: -300 } });
+    survivor: { x: 2060, y: -300 } });
 }
 
 export const ROOMS = { spacing, height, chain, climb, rising, surfaces };

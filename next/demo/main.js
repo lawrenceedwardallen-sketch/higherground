@@ -20,7 +20,7 @@ const debug = params.has('debug');
 const rec = params.has('rec');
 
 // The ⚙ numbers tuned on the swing prototype apply here too.
-try { Object.assign(S.P, JSON.parse(localStorage.getItem('higherground.swing.tune3') || '{}')); } catch (e) { /* none */ }
+try { Object.assign(S.P, JSON.parse(localStorage.getItem('higherground.swing.tune4') || '{}')); } catch (e) { /* none */ }
 
 // ---------- the hero rig ----------
 const rigImages = {};

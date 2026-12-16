@@ -946,7 +946,7 @@ function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); wate
 // ---------- tuning panel ----------
 // Sliders for the feel numbers in S.P. Changes apply at once, are saved on
 // this phone, and "Copy numbers" gives Law a block to paste back to Claude.
-const TUNE_KEY = 'higherground.swing.tune3';  // tune1 belonged to the dropped Rico-style grapple
+const TUNE_KEY = 'higherground.swing.tune4';  // tune3 held the old, too-flingy release numbers  // tune1 belonged to the dropped Rico-style grapple
 const TUNE = [
   ['swingAssist', 'Swing assist', 0, 900, 20, 'Extra push along the swing in the way she is moving'],
   ['launch', 'Lift-off pull', 0, 900, 20, 'Shot from a roof: the yank into the swing'],
