@@ -69,7 +69,7 @@ Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one 
 
 ## Demo rooms now (d32)
 
-Rooms show a small readout at the bottom left (state, wall kind, d-pad, position) so Law's recordings show what the game thinks. d32 fixed the shimmy: she moved but the climb pose was drawn from the grab point (`wall.x`), so she looked stuck. `stepClimb` now moves `wall.x` with her. Check pictures, not only numbers, when verifying anything visual.
+Shimmy speed 90 (d33). Rooms show a small readout at the bottom left (state, wall kind, d-pad, position) so Law's recordings show what the game thinks. d32 fixed the shimmy: she moved but the climb pose was drawn from the grab point (`wall.x`), so she looked stuck. `stepClimb` now moves `wall.x` with her. Check pictures, not only numbers, when verifying anything visual.
 
 ## Questions for Law
 

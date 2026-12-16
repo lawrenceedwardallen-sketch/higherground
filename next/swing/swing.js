@@ -64,7 +64,7 @@ export const P = {
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 150,
-  shimmySpeed: 140,    // sideways along a building's front
+  shimmySpeed: 90,     // sideways along a building's front
   climbSpeed: 55,      // up a wall or pole, holding toward it
   mantleTime: 0.7,     // the pull-up over a roof edge
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
