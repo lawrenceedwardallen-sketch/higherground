@@ -318,7 +318,7 @@ console.log('buildings pull her in: passed');
 }
 console.log('walls in flight: passed');
 // On the rope she swings straight through buildings; let go inside one
-// near its top and she's set on its roof.
+// and she drops through it.
 {
   const lv = () => level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 260, w: 120, top: -140, kind: 'brick' }], blocks: [{ x: 393, y: -460, w: 14, h: 1060, post: true }] });
   const g = S.createGame(lv());
@@ -331,6 +331,6 @@ console.log('walls in flight: passed');
   put(p, { x: 300, y: -125, state: 'swing', vx: 0, vy: 0 });
   p.hero.rope = { x: 400, y: -460, len: 340, target: 340, ledge: null, t: 0 };
   S.hookUp(p); run(p, 0.25);
-  assert.ok(p.events.includes('popup') && p.hero.state === 'ground' && Math.abs(p.hero.y - (-140 - S.P.halfH)) < 1, `let go inside near the top: on its roof (${p.hero.state}, y ${Math.round(p.hero.y)})`);
+  assert.ok(p.hero.state !== 'ground' && p.hero.y > -125, `let go inside: she drops through, no pop-up (${p.hero.state}, y ${Math.round(p.hero.y)})`);
 }
 console.log('rope through buildings: passed');

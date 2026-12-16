@@ -440,7 +440,6 @@ export function jump(g) {
   if (h.rope) {
     // Spring off: let go and kick upward.
     h.rope = null; h.held = false;
-    if (g.c.water) popOut(g);
     h.vy = Math.min(h.vy, 0) - P.jumpOff; h.state = 'air'; h.kickT = 0.15;
     g.events.push('springoff');
     return;
@@ -557,7 +556,6 @@ function attach(g) {
 function letGo(g) {
   const h = g.hero;
   h.rope = null;
-  if (g.c.water) popOut(g);
   h.vx *= P.releaseBoost; h.vy = h.vy * P.releaseBoost - P.releaseLift;
   const fwd = Math.abs(h.vx) > 20 ? Math.sign(h.vx) : (g.dir || h.face || 1);
   h.vx += fwd * P.releaseForward;
@@ -566,24 +564,6 @@ function letGo(g) {
   if (h.state === 'swing') h.state = 'air';
   h.kickT = 0.15;
   g.events.push('release');
-}
-
-// Let go (or sprung off the rope) while inside a building: near its top,
-// she's set on its roof; deeper in, she drops through to the water.
-function popOut(g) {
-  const h = g.hero;
-  for (const b of g.boxes) {
-    if (!b.plat || b.broken) continue;
-    const feet = h.y + P.halfH;
-    if (h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1 && feet > b.y0 + 1 && h.y - P.halfH < b.y1) {
-      if (feet - b.y0 <= P.halfH * 2.2) {
-        h.x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
-        h.y = b.y0 - P.halfH; h.vy = Math.min(h.vy, 0); h.state = 'air';
-        g.events.push('popup');
-      }
-      return;
-    }
-  }
 }
 
 // ---------- step ----------
