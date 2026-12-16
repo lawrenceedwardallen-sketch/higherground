@@ -18,6 +18,7 @@ export const P = {
   hookSpeed: 4200,     // how fast the hook flies out
   releaseBoost: 1.15,  // speed kept when letting go of a swing
   releaseLift: 120,    // a pop upward on release
+  releaseForward: 220, // and a push forward, the way she's going
   airDrag: 0.04,       // per second
   hopUp: 470,          // jump
   walk: 150,           // walking speed on a roof
@@ -332,6 +333,8 @@ function letGo(g) {
   const h = g.hero;
   h.rope = null;
   h.vx *= P.releaseBoost; h.vy = h.vy * P.releaseBoost - P.releaseLift;
+  const fwd = Math.abs(h.vx) > 20 ? Math.sign(h.vx) : (g.dir || h.face || 1);
+  h.vx += fwd * P.releaseForward;
   const sp = Math.hypot(h.vx, h.vy);
   if (sp > P.maxSpeed) { h.vx *= P.maxSpeed / sp; h.vy *= P.maxSpeed / sp; }
   if (h.state === 'swing') h.state = 'air';
@@ -456,8 +459,8 @@ export function step(g, dt) {
   if (dir) h.face = dir;
   else if (Math.abs(h.vx) > 30 && h.state !== 'swing' && h.state !== 'ground') h.face = Math.sign(h.vx);
 
-  // Into the water.
-  if (h.y - P.halfH * 0.3 > 0) {
+  // Into the water (unless a rope is hauling her out of it).
+  if (h.y - P.halfH * 0.3 > 0 && !h.rope) {
     h.state = 'swim'; h.rope = null; h.hook = null; h.swimT = 0;
     h.vy *= 0.2; h.vx *= 0.4;
     g.events.push('splash');

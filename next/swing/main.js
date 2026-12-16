@@ -511,6 +511,7 @@ const TUNE = [
   ['launch', 'Lift-off pull', 0, 900, 20, 'Shot from a roof: the yank into the swing'],
   ['releaseBoost', 'Release boost', 1, 1.5, 0.01, 'Speed multiplier when you let go'],
   ['releaseLift', 'Release lift', 0, 300, 10, 'Upward pop when you let go'],
+  ['releaseForward', 'Release push', 0, 600, 10, 'Forward push when you let go'],
   ['pump', 'Swing pump', 0, 1400, 20, '◀ ▶ push along the rope'],
   ['maxRope', 'Reach', 200, 700, 10, 'How far the hook can go'],
   ['gravity', 'Gravity', 700, 2600, 50, 'How heavy she is'],

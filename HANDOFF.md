@@ -12,14 +12,14 @@ What exists:
 
 Law is generating art with ChatGPT from his doc "Higher Ground art prompts". The materials and building-piece prompts there are obsolete since building in the world was dropped.
 
-## Swing prototype (P1, build s10)
+## Swing prototype (P1, build s11)
 
 `next/swing/`: `swing.js` (physics and course, no DOM; tested by `tests/swing.test.mjs`, which includes a beam-search bot that aims at the tops and corners of things, like a thumb, and must finish the course), `main.js` (render, camera, input), `sprites/` (cut from `next/art/` with a manifest of grip points). The site root opens a menu (`next/index.html`) with Swing and Tower.
 
 - Landscape only (an upright phone shows it turned 90°). Left: ◀ ▶ pad (slide between halves) to walk, swim and pump the swing. Touch anywhere else and the hook goes exactly there, onto any painted foreground pixel (a mask baked from the art: `bakeMask` in `main.js`, `pickAt`/`maskHit` in `swing.js`; reference: Just Cause's grapple), hold to swing (Spider-Man: rope as long as the shot, momentum kept, swing assist), lift to let go. Jump button: hop off a roof, spring off the rope, or leap out of the water. A hook shot from the water hauls her out. Keyboard: arrows or A D to move, space or Z to hook the nearest anchor, up / W / X to jump.
 - Course: start roof → pole → light → sign (car to climb onto) → roof → tree → billboard → bus-shelter roof with a drone overhead → poles (boat) → roof → light → water tower with the kid. About 10 swings.
 - Rendering: painted sky is a CSS layer (`#sky`); far and mid backdrops are pre-scaled tiles; the course and its reflection are baked once per zoom and cut into non-empty 256 px tiles. 37–56 fps on an emulated Pixel 7 at 4x CPU throttle (software rendering; real phones should do better).
-- Tuning: every feel number is in `P` and `DRONE` at the top of `swing.js`. The ⚙ panel in the game tunes 14 of them live; when Law pastes a "Higher Ground swing tune: {...}" line, copy those values into `P` as the new defaults.
+- Tuning: every feel number is in `P` and `DRONE` at the top of `swing.js`. The ⚙ panel in the game tunes 15 of them live; when Law pastes a "Higher Ground swing tune: {...}" line, copy those values into `P` as the new defaults.
 
 ## Next
 

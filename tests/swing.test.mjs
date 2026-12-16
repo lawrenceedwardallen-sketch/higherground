@@ -88,6 +88,7 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   const before = Math.hypot(g2.hero.vx, g2.hero.vy);
   S.hookUp(g2);
   assert.ok(Math.hypot(g2.hero.vx, g2.hero.vy) > before, 'release boost');
+  assert.ok(g2.hero.vx > S.P.releaseForward, 'thrown forward');
 }
 
 // Out of the water: jump leaps out; a hook hauls her out.
@@ -97,7 +98,9 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   S.jump(g); run(g, 0.25);
   assert.ok(g.hero.y < -60 && g.events.includes('leap'), 'leapt out');
   const h = S.createGame();
-  Object.assign(h.hero, { x: 450, y: 10, state: 'swim', vx: 0, vy: 0 });
+  Object.assign(h.hero, { x: 450, y: 30, state: 'swim', vx: 0, vy: 0 });
+  run(h, 1);  // settle to floating
+  assert.equal(h.hero.state, 'swim');
   assert.ok(S.shootAt(h, 370, -295));
   run(h, 0.8);
   assert.ok(h.hero.state !== 'swim' && h.hero.y < -40, `hauled out (${h.hero.state} y=${h.hero.y | 0})`);
