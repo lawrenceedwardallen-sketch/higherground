@@ -82,6 +82,8 @@ The base pattern (Law: "perfect"; buildings "good restart points"):
 
 Parasol glide (Law: "felt right", recording of d14): leaping off a pole top 470 up (0.85 R) and holding ▶, she glides about 2000 across (3.6 R) in about 6.4 s before reaching the water: **4.4 across for every 1 down**. Holding ▲ as well stretches that to about 12 to 1 (5600 across); levels must allow for it or ▲ gets weakened.
 
+Hook rules: poles and other thin things are swung from; buildings pull her in (onto the roof if she hooks the top, onto the wall if she hooks the side).
+
 Climbing (55 px/s) is the slow beat between swings and glides: use walls and poles to break up the pace on purpose.
 
 Flight after letting go depends on gravity and air speed, not reach, so a new R must be checked in play (bot and Law) before levels use it.

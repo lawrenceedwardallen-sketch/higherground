@@ -525,14 +525,21 @@ function attach(g) {
     g.events.push('yank');
     return;
   }
-  if (k.y > h.y + 10 && k.ledge && k.ledge.x1 - k.ledge.x0 >= 40 && h.state !== 'climb') {
-    // The top of a roof or platform below her: no swing, she zips straight
-    // down onto it. (Anything else below her, a pole top included, is an
-    // ordinary swing: she falls until the rope catches.)
-    h.zip = { x: k.x, y: k.y, ledge: k.ledge || null };
-    h.state = 'air'; h.wall = null; h.perch = null; h.held = false;
-    g.events.push('zip');
-    return;
+  // Buildings aren't for swinging: hooked, they pull her in. The top of
+  // one: she's pulled onto the roof (sliding up its wall and over if she
+  // comes from below). Its side: she's pulled in and grabs the wall.
+  // Poles, beams and other thin things are swung from as usual.
+  const bld = !!g.c.water && isBuilding(k.solid);   // data levels (the painted course keeps its roof swings)
+  if (bld || (k.y > h.y + 10 && k.ledge && k.ledge.x1 - k.ledge.x0 >= 40)) {
+    if (h.state !== 'climb' || bld) {
+      const top = bld && (k.ledge || Math.abs(k.y - k.solid.y0) < P.pick);
+      const side = k.x >= h.x ? 1 : -1;
+      h.zip = top || !bld ? { x: k.x, y: (k.ledge || k.solid).y0, ledge: k.ledge || k.solid, t: 0 }
+        : { x: k.x, y: k.y, wall: { side, face: side > 0 ? k.solid.x0 : k.solid.x1 }, t: 0 };
+      h.state = 'air'; h.wall = null; h.perch = null; h.held = false; h.rope = null;
+      g.events.push('zip');
+      return;
+    }
   }
   const dx = k.x - h.x, dy = k.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
   // The rope is as long as the shot. If the bottom of that arc would drag
@@ -766,10 +773,17 @@ function step2(g, dt, onRope, dir) {
 
 // Zipping down to a spot below her: straight there, feet first, landing on
 // it if it's a top; anything in the way stops the zip and she drops.
+function isBuilding(q) {
+  if (!q || q.ghost || q.broken) return false;
+  if (q.plat) return true;                                   // roofs, platforms, boats
+  return !!q.block && q.x1 - q.x0 >= 40 && q.y1 - q.y0 >= 60;  // big blocks: walls and towers
+}
 function stepZip(g, dt) {
   const h = g.hero, z = h.zip;
+  z.t = (z.t || 0) + dt;
   let tx = z.x, ty = z.y - P.halfH;
   if (z.ledge) tx = Math.max(z.ledge.x0 + P.halfW, Math.min(z.ledge.x1 - P.halfW, tx));
+  if (z.wall) { tx = z.wall.face - z.wall.side * P.halfW; ty = z.y + P.handUp; }
   const dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy), stp = P.zipSpeed * dt;
   const k = d <= stp ? 1 : stp / d;
   h.vx = dx / (d || 1) * P.zipSpeed; h.vy = dy / (d || 1) * P.zipSpeed;
@@ -780,7 +794,13 @@ function stepZip(g, dt) {
     h.zip = null; h.state = 'ground'; h.vx = 0; h.vy = 0; h.landT = 0.2; h.impact = 300;
     g.events.push('land');
     if (!h.lit && !res.box.plat?.float) setCheckpoint(g);
-  } else if (res.hitX || res.ceiling || k === 1) {
+  } else if (z.wall && (res.hitX || k === 1)) {
+    // At the wall: grab it.
+    h.zip = null; h.vx = 0; h.vy = 0;
+    const w = grabbable(g, h);
+    if (w) startClimb(g, w);
+  } else if ((res.hitX && !z.ledge) || res.ceiling || k === 1 || z.t > 1.5) {
+    // (Pulled toward a roof's edge, a wall in the way is slid up, not stopped at.)
     h.zip = null; h.vx *= 0.1; h.vy = Math.min(h.vy, 0) * 0.1;
   }
   if (h.y - P.halfH * 0.3 > g.waterY) { h.zip = null; h.state = 'swim'; h.swimT = 0; h.vx *= 0.3; h.vy *= 0.2; g.events.push('splash'); }

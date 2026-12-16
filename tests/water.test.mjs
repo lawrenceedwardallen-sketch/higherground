@@ -278,3 +278,24 @@ console.log('parasol: passed');
   assert.ok(dive > S.P.glideFall * 1.8 && g.hero.vy < S.P.glideFall * 0.8, `▼ dives (${Math.round(dive)}), ▲ floats (${Math.round(g.hero.vy)})`);
 }
 console.log('parasol steering: passed');
+// Buildings pull her in: its side → she grabs the wall; its top from
+// below → she's pulled up and over onto the roof. Poles still swing.
+{
+  const lv = () => level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 500, w: 200, top: -300, kind: 'brick' }] });
+  const g = S.createGame(lv());
+  put(g, { x: 150, y: -122, state: 'ground' });
+  assert.ok(S.shootAt(g, 500, -200), 'hooks the side');
+  run(g, 0.8);
+  assert.equal(g.hero.state, 'climb', `grabbed the wall (${g.hero.state})`);
+  const t = S.createGame(lv());
+  put(t, { x: 150, y: -122, state: 'ground' });
+  assert.ok(S.shootAt(t, 560, -300), 'hooks the roof edge');
+  run(t, 1.6);
+  assert.equal(t.hero.state, 'ground', `on the roof (${t.hero.state})`);
+  assert.ok(Math.abs(t.hero.y - (-300 - S.P.halfH)) < 1, `up top (y ${Math.round(t.hero.y)})`);
+  const p = S.createGame(level({ blocks: [{ x: 393, y: -420, w: 14, h: 1020, post: true }] }));
+  put(p, { x: 150, y: -122, state: 'ground' });
+  S.shootAt(p, 400, -420); run(p, 0.2);
+  assert.ok(p.hero.rope && !p.hero.zip, 'a pole is still a swing');
+}
+console.log('buildings pull her in: passed');
