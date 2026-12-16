@@ -5,20 +5,22 @@
 
 export const P = {
   gravity: 1500,
-  maxRope: 320,        // how far the hook reaches
-  ropeCap: 230,        // a longer grab is reeled straight in to this length: a yank toward the anchor
-  minRope: 70,         // reeling stops here
-  reel: 120,           // rope shortens this fast while held (px/s)
+  maxRope: 360,        // how far the hook reaches
+  minRope: 60,
+  snap: 0.94,          // the rope takes up this share of the shot distance when it bites: a little tug
+  zip: 60,             // jump on the rope: pull in this much...
+  zipKick: 260,        // ...with this burst toward the anchor
+  assist: [0.06, -0.06, 0.12, -0.12, 0.2, -0.2],  // radians tried either side when a shot misses
   hookSpeed: 2600,     // how fast the hook flies out
-  releaseBoost: 1.1,   // speed kept when letting go of a swing
-  releaseLift: 90,     // a little upward kick on release
+  releaseBoost: 1.12,  // speed kept when letting go of a swing
+  releaseLift: 110,    // a little upward kick on release
   airDrag: 0.04,       // per second
   hopUp: 470,          // jump
   walk: 150,           // walking speed on a roof
   walkAccel: 1400,
   walkFriction: 10,    // per second on a roof with no input
-  airControl: 260,     // sideways push in the air (px/s²)
-  pump: 520,           // push along the swing while holding a direction on the rope
+  airControl: 380,     // sideways push in the air (px/s²)
+  pump: 620,           // push along the swing while holding a direction on the rope
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 90,
@@ -41,13 +43,14 @@ export const DRONE = {
 // Props carry anchors at fractions of their size: (fx, fy) from the
 // top-left of the sprite. h is the world height of the whole prop; its base
 // sits sink px below the water.
+// boxes are the solid parts a shot can stick to, as [fx0, fy0, fx1, fy1].
 export const PROPS = {
-  pole: { anchors: [[0.5, 0.06]], aspect: 307 / 380, sink: 20 },
-  light: { anchors: [[0.33, 0.02]], aspect: 106 / 437, sink: 20 },
-  sign: { anchors: [[0.5, 0.03]], aspect: 244 / 425, sink: 40 },
-  tree: { anchors: [[0.5, 0.08]], aspect: 340 / 290, sink: 30 },
-  billboard: { anchors: [[0.12, 0.04], [0.88, 0.04]], aspect: 342 / 261, sink: 30 },
-  tower: { anchors: [], aspect: 169 / 293, sink: 10 },
+  pole: { anchors: [[0.5, 0.06]], aspect: 307 / 380, sink: 20, boxes: [[0.44, 0.03, 0.56, 1], [0.1, 0.05, 0.9, 0.11]] },
+  light: { anchors: [[0.33, 0.02]], aspect: 106 / 437, sink: 20, boxes: [[0.2, 0, 0.45, 1], [0.4, 0.06, 1, 0.36]] },
+  sign: { anchors: [[0.5, 0.03]], aspect: 244 / 425, sink: 40, boxes: [[0.36, 0, 0.6, 1], [0, 0.16, 1, 0.36]] },
+  tree: { anchors: [[0.5, 0.08]], aspect: 340 / 290, sink: 30, boxes: [[0.42, 0.35, 0.58, 1], [0.12, 0.03, 0.88, 0.42]] },
+  billboard: { anchors: [[0.12, 0.04], [0.88, 0.04]], aspect: 342 / 261, sink: 30, boxes: [[0.02, 0.02, 0.98, 0.5], [0.08, 0.5, 0.18, 1], [0.82, 0.5, 0.92, 1]] },
+  tower: { anchors: [], aspect: 169 / 293, sink: 10, boxes: [[0.12, 0.02, 0.95, 0.6]] },
 };
 
 export function course() {
@@ -103,10 +106,47 @@ export function anchorsOf(c) {
   return out;
 }
 
+// Everything a shot can stick to, as rects in world space.
+export function solidsOf(c) {
+  const out = [];
+  for (const p of c.platforms) out.push({ x0: p.x, y0: p.top, x1: p.x + p.w, y1: 0 });
+  for (const p of c.props) {
+    const spec = PROPS[p.type];
+    const w = p.h * spec.aspect, left = p.x - w / 2, topY = spec.sink - p.h;
+    for (const [a, b, cc, d] of spec.boxes) out.push({ x0: left + a * w, y0: topY + b * p.h, x1: left + cc * w, y1: Math.min(0, topY + d * p.h) });
+  }
+  for (const r of c.cover) out.push({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h });
+  return out;
+}
+
+// First thing a ray from (ox, oy) along (dx, dy) hits within len.
+export function raycast(g, ox, oy, dx, dy, len) {
+  let best = null;
+  for (const r of g.solids) {
+    // Slab test.
+    let t0 = 0, t1 = len;
+    for (const [o, d, lo, hi] of [[ox, dx, r.x0, r.x1], [oy, dy, r.y0, r.y1]]) {
+      if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { t0 = Infinity; break; } continue; }
+      let a = (lo - o) / d, b = (hi - o) / d;
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      if (t0 > t1) break;
+    }
+    if (t0 <= t1 && t0 > 2 && (!best || t0 < best.t)) best = { t: t0, x: ox + dx * t0, y: oy + dy * t0 };
+  }
+  for (const d of g.drones) {
+    if (d.down > 0) continue;
+    const fx = d.x - ox, fy = d.y - oy, t = fx * dx + fy * dy;
+    if (t < 0 || t > len) continue;
+    if (Math.hypot(fx - dx * t, fy - dy * t) < 30 && (!best || t < best.t)) best = { t, x: d.x, y: d.y, drone: d };
+  }
+  return best;
+}
+
 // ---------- state ----------
 export function createGame(c = course()) {
   const g = {
-    c, anchors: anchorsOf(c),
+    c, anchors: anchorsOf(c), solids: solidsOf(c),
     t: 0,
     hero: {
       x: c.start.x, y: c.start.y - P.halfH, vx: 0, vy: 0, face: 1,
@@ -156,6 +196,31 @@ export function hookDown(g) {
   h.held = true;
   if (!h.rope && !h.hook) fireHook(g, g.dir || h.face || 1);
 }
+// Point and shoot: fire the hook at a world point. It sticks to the first
+// solid thing on the line, within reach; near misses get a little help.
+export function shootAt(g, wx, wy) {
+  const h = g.hero;
+  if (g.rescued || h.state === 'caught') return false;
+  h.held = true;
+  if (h.rope) h.rope = null;
+  const ox = h.x, oy = h.y - P.handUp;
+  const base = Math.atan2(wy - oy, wx - ox);
+  if (wx !== ox) h.face = Math.sign(wx - ox);
+  let hit = null;
+  for (const da of [0, ...P.assist]) {
+    hit = raycast(g, ox, oy, Math.cos(base + da), Math.sin(base + da), P.maxRope);
+    if (hit) break;
+  }
+  if (!hit) {
+    const L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
+    h.hook = { miss: true, x: ox + Math.cos(base) * L, y: oy + Math.sin(base) * L, t: 0, dur: L / P.hookSpeed };
+    g.events.push('miss');
+    return false;
+  }
+  h.hook = { x: hit.x, y: hit.y, drone: hit.drone || null, t: 0, dur: hit.t / P.hookSpeed };
+  return true;
+}
+
 export function hookUp(g) {
   const h = g.hero;
   h.held = false;
@@ -164,7 +229,15 @@ export function hookUp(g) {
 }
 export function jump(g) {
   const h = g.hero;
-  if (h.state !== 'ground' || h.rope) return;
+  if (h.rope) {
+    // Zip: haul in on the rope with a burst toward the anchor.
+    const r = h.rope, dx = r.x - h.x, dy = r.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
+    r.len = Math.max(P.minRope, r.len - P.zip);
+    h.vx += dx / d * P.zipKick; h.vy += dy / d * P.zipKick;
+    g.events.push('zip');
+    return;
+  }
+  if (h.state !== 'ground') return;
   h.vy = -P.hopUp; h.state = 'air';
   g.events.push('hop');
 }
@@ -191,9 +264,18 @@ function attach(g) {
     g.events.push('yank');
     return;
   }
-  const d = Math.hypot(k.x - h.x, k.y - h.y);
-  h.rope = { x: k.x, y: k.y, len: Math.min(P.ropeCap, Math.max(P.minRope, d)) };
-  if (d > P.ropeCap) { const u = (d - P.ropeCap) / d; h.vx += (k.x - h.x) * u * 4; h.vy += (k.y - h.y) * u * 4; }
+  const d = Math.hypot(k.x - h.x, k.y - (h.y - P.handUp));
+  // Smart rope, as in the Spider-Man games: never long enough to drag her
+  // feet through the water at the bottom of the arc. A longer shot hauls
+  // her in to that length with a tug.
+  const clear = -14 - P.halfH - P.handUp - k.y;
+  const len = Math.max(P.minRope, Math.min(d * P.snap, clear));
+  h.rope = { x: k.x, y: k.y, len };
+  if (d > len + 4) {
+    const u = (d - len) / d;
+    h.vx += (k.x - h.x) * u * 3.5; h.vy += (k.y - h.y) * u * 3.5;
+    g.events.push('tug');
+  }
   if (h.state === 'ground' || h.state === 'swim') h.state = 'air';
   g.events.push('attach');
 }
@@ -247,7 +329,6 @@ export function step(g, dt) {
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
-  if (onRope && h.held && h.rope.len > P.minRope) h.rope.len = Math.max(P.minRope, h.rope.len - P.reel * dt);
   let nx = h.x + h.vx * dt, ny = h.y + h.vy * dt;
 
   // Rope: an inextensible line from the anchor to her hand.
@@ -259,9 +340,15 @@ export function step(g, dt) {
     if (d > r.len) {
       const ux = dx / d, uy = dy / d;
       nx = r.x + ux * r.len; ny = r.y + uy * r.len + P.handUp;
-      // Drop the velocity that would stretch the rope.
+      // Turn the velocity that would stretch the rope along the swing
+      // instead of throwing it away: momentum carries into the arc.
       const out = h.vx * ux + h.vy * uy;
-      if (out > 0) { h.vx -= out * ux; h.vy -= out * uy; }
+      if (out > 0) {
+        const speed = Math.hypot(h.vx, h.vy);
+        h.vx -= out * ux; h.vy -= out * uy;
+        const t = Math.hypot(h.vx, h.vy);
+        if (t > 1) { const k = Math.min(speed * 0.97, t + out * 0.6) / t; h.vx *= k; h.vy *= k; }
+      }
       if (h.state !== 'ground') h.state = 'swing';
     }
   }

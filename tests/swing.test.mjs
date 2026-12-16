@@ -54,6 +54,33 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   assert.equal(S.pickTarget(g, -1), null, 'nothing behind the start');
 }
 
+// Point and shoot: aim at the pole's crossbar and the hook sticks there;
+// aim at open sky and it misses.
+{
+  const g = S.createGame();
+  assert.ok(S.shootAt(g, 370, -300), 'hit the pole');
+  run(g, 0.3);
+  assert.ok(g.hero.rope && Math.abs(g.hero.rope.x - 370) < 40, 'roped to the pole');
+  const m = S.createGame();
+  assert.equal(S.shootAt(m, -200, -500), false, 'nothing up there');
+  // A shot that just misses the pole gets help.
+  const n = S.createGame();
+  assert.ok(S.shootAt(n, 430, -330), 'aim assist');
+  // Walls count: shoot the side of the next building.
+  const w = S.createGame();
+  Object.assign(w.hero, { x: 430, y: -200, state: 'air' });
+  assert.ok(S.shootAt(w, 600, -120), 'stuck to a wall');
+}
+
+// Zip: jump on the rope hauls her in.
+{
+  const g = S.createGame();
+  S.shootAt(g, 370, -300); run(g, 0.4);
+  const len = g.hero.rope.len;
+  S.jump(g);
+  assert.ok(g.hero.rope.len < len && g.events.includes('zip'), 'zipped');
+}
+
 // The rope never stretches.
 {
   const g = S.createGame();
@@ -136,6 +163,16 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   console.log(`  bot finished in ${best.swings} swings, ${best.t.toFixed(1)} s of game time`);
 }
 
+function canShoot(g) {
+  // Is there something up and ahead to shoot at?
+  const h = g.hero;
+  for (const deg of [-75, -60, -45, -30]) {
+    const a = deg * Math.PI / 180;
+    if (S.raycast(g, h.x, h.y - S.P.handUp, Math.cos(a), Math.sin(a), S.P.maxRope)) return true;
+  }
+  return false;
+}
+
 function solve() {
   // Beam search: each round, every kept state tries every way of acting
   // (hold the hook for k steps with or without pumping, or walk and jump),
@@ -148,7 +185,7 @@ function solve() {
     for (let i = 0; i < 3 / DT; i += 1) {
       S.step(trial, DT);
       if (trial.hero.state === 'ground' || trial.hero.state === 'swim' || trial.rescued) break;
-      if (S.pickTarget(trial, 1) && trial.hero.vy > 0 && trial.hero.x > x0 + 40) break;
+      if (trial.hero.vy > 0 && trial.hero.x > x0 + 60 && canShoot(trial)) break;
     }
   };
   let farthest = start, rounds = 0;
@@ -156,14 +193,23 @@ function solve() {
     const next = [];
     const keep = (trial, from) => {
       if (trial.hero.state === 'swim') return;
-      if (!trial.rescued && trial.hero.state !== 'ground' && !S.pickTarget(trial, 1)) return;
+      // In the air only counts if she's high, moving, and has something to shoot.
+      if (!trial.rescued && trial.hero.state !== 'ground' && (trial.hero.y > -110 || !canShoot(trial))) return;
       if (trial.hero.x <= from.hero.x + 5 && !trial.rescued) return;
       next.push(trial);
     };
     for (const g of beam) {
-      for (const pump of [0, 1]) for (let k = 2; k <= 70; k += 3) {
+      // Aim like a thumb would: at the tops and corners of things up ahead.
+      const hx = g.hero.x, hy = g.hero.y - S.P.handUp;
+      const aims = [];
+      for (const r of g.solids) for (const [x, y] of [[r.x0, r.y0], [(r.x0 + r.x1) / 2, r.y0], [r.x1, r.y0]]) {
+        const d = Math.hypot(x - hx, y - hy);
+        if (x > hx - 40 && y < hy - 20 && d < S.P.maxRope && d > 60) aims.push([x, y]);
+      }
+      for (const [ax, ay] of aims) for (const pump of [0, 1]) for (let k = 2; k <= 72; k += 2) {
         const trial = structuredClone(g);
-        S.setDir(trial, 1); S.hookDown(trial); S.setDir(trial, pump);
+        if (!S.shootAt(trial, ax, ay)) break;
+        S.setDir(trial, pump);
         for (let i = 0; i < k * 0.025 / DT; i += 1) S.step(trial, DT);
         S.setDir(trial, 0); S.hookUp(trial);
         flyOut(trial, g.hero.x);
@@ -188,6 +234,7 @@ function solve() {
     beam = [];
     for (const t of next) if (beam.length < 8 && beam.every((b) => Math.abs(b.hero.x - t.hero.x) > 60 || b.hero.state !== t.hero.state)) beam.push(t);
     if (beam[0].hero.x > farthest.hero.x) farthest = beam[0];
+    if (process.env.BOT) console.log(rounds, beam.map((b) => `${b.hero.state[0]}${b.hero.x | 0},${b.hero.y | 0}`).join(' '));
   }
   return { rescued: false, x: farthest.hero.x, swings: rounds, t: farthest.t };
 }

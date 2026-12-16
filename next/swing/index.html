@@ -18,7 +18,7 @@
   #pad div, #jump, #hook { border-radius: 50%; background: rgba(255,248,236,.16); border: 2px solid rgba(255,248,236,.45); color: rgba(255,248,236,.9); display: grid; place-items: center; font-size: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.25); backdrop-filter: blur(2px); }
   #pad div { width: 80px; height: 80px; }
   #pad div.on, #jump.on, #hook.on { background: rgba(255,248,236,.42); }
-  #jump { right: 134px; bottom: 22px; width: 70px; height: 70px; font-size: 26px; }
+  #jump { right: 26px; bottom: 26px; width: 84px; height: 84px; font-size: 30px; }
   #hook { right: 22px; bottom: 26px; width: 100px; height: 100px; }
   #hook img { width: 70px; transform: rotate(-35deg); pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
   #hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); color: rgba(255,248,236,.92); background: rgba(30,36,44,.55); padding: 8px 14px; border-radius: 14px; font-size: 14px; white-space: nowrap; pointer-events: none; transition: opacity .6s; }
@@ -31,8 +31,8 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "./swing.js": "./swing.js?v=s4",
-  "./main.js": "./main.js?v=s4"
+  "./swing.js": "./swing.js?v=s5",
+  "./main.js": "./main.js?v=s5"
 } }
 </script>
 </head>
@@ -45,12 +45,11 @@
   <button class="btn" id="restart" title="Restart">⟲</button>
   <div class="ctl" id="pad"><div id="padL">◀</div><div id="padR">▶</div></div>
   <div class="ctl" id="jump">⤒</div>
-  <div class="ctl" id="hook"><img src="./sprites/hook.png" alt="hook"></div>
-  <div id="hint">◀ ▶ walk and swim · hold the hook to swing · let go to fly</div>
+  <div id="hint">Touch where to throw the hook · hold to swing · let go to fly · jump on the rope to zip</div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the test course.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">swing prototype · s4</div>
+  <div id="build">swing prototype · s5</div>
 </div>
-<script type="module" src="./main.js?v=s4"></script>
+<script type="module" src="./main.js?v=s5"></script>
 </body>
 </html>

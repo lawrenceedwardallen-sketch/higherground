@@ -32,6 +32,7 @@ const HERO_H = 60;               // her standing height, world px
 // ---------- canvas and camera ----------
 let W = 0, H = 0, DPR = 1, s = 1;
 const cam = { x: 0, y: -200 };
+let camLead = 0;
 // Always landscape: on a phone held upright the whole game is turned 90
 // degrees clockwise, so it reads right when the phone is turned sideways
 // (rotation lock on or off).
@@ -65,7 +66,9 @@ function camTargetY() {
 }
 function moveCamera(dt, snap) {
   const h = g.hero;
-  const lead = Math.max(-140, Math.min(140, h.vx * 0.35)) + h.face * 60;
+  const want = Math.max(-170, Math.min(170, h.vx * 0.4)) + h.face * 50;
+  camLead += (want - camLead) * (snap ? 1 : Math.min(1, dt * 1.6));
+  const lead = camLead;
   const tx = Math.max(-200 + (W / 2) / s, Math.min(g.c.length - (W / 2) / s + 100, h.x + lead));
   const k = snap ? 1 : Math.min(1, dt * 3.5);
   cam.x += (tx - cam.x) * k;
@@ -301,14 +304,13 @@ function drawRope(now) {
 }
 
 function drawTarget(now) {
-  const h = g.hero;
-  if (h.rope || h.hook || h.state === 'caught' || g.rescued) return;
-  const t = S.pickTarget(g, h.face || 1);
-  if (!t) return;
-  const r = (7 + Math.sin(now * 6) * 1.5) * Math.max(1, s);
-  ctx.strokeStyle = 'rgba(255,230,170,.9)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(sx(t.x), sy(t.y), r, 0, 7); ctx.stroke();
-  ctx.beginPath(); ctx.arc(sx(t.x), sy(t.y), 2, 0, 7); ctx.fillStyle = 'rgba(255,230,170,.9)'; ctx.fill();
+  // A small ring where the thumb pointed, fading out.
+  while (shots.length && now - shots[0].t > 0.5) shots.shift();
+  for (const sh of shots) {
+    const a = 1 - (now - sh.t) / 0.5;
+    ctx.strokeStyle = `rgba(255,230,170,${0.8 * a})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx(sh.x), sy(sh.y), (6 + (1 - a) * 10) * Math.max(1, s), 0, 7); ctx.stroke();
+  }
 }
 
 function drawDrones(now) {
@@ -426,7 +428,26 @@ function padFrom(e) {
   $('padL').classList.toggle('on', d < 0); $('padR').classList.toggle('on', d > 0);
 }
 holdButton($('pad'), padFrom, () => { padDir = 0; pushDir(); $('padL').classList.remove('on'); $('padR').classList.remove('on'); }, padFrom);
-holdButton($('hook'), () => S.hookDown(g), () => S.hookUp(g));
+// Point and shoot: touch the world (anywhere that isn't a button) to throw
+// the hook there; hold to swing; lift to let go. A second finger re-throws.
+let hookPointer = null;
+function toGame(e) {
+  // Screen point to game-box point (the box may be turned 90 degrees).
+  return turned ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
+}
+canvas.addEventListener('pointerdown', (e) => {
+  const p = toGame(e);
+  const wx = (p.x - W / 2) / s + cam.x, wy = (p.y - H / 2) / s + cam.y;
+  hookPointer = e.pointerId;
+  canvas.setPointerCapture(e.pointerId);
+  S.shootAt(g, wx, wy);
+  shots.push({ x: wx, y: wy, t: performance.now() / 1000 });
+  hideHint();
+});
+const liftHook = (e) => { if (e.pointerId !== hookPointer) return; hookPointer = null; S.hookUp(g); };
+canvas.addEventListener('pointerup', liftHook);
+canvas.addEventListener('pointercancel', liftHook);
+const shots = [];
 holdButton($('jump'), () => S.jump(g), () => {});
 
 const keys = { left: false, right: false };
@@ -467,6 +488,7 @@ function buzz(ms) { try { navigator.vibrate?.(ms); } catch (e) { /* no haptics *
 function handleEvents() {
   for (const ev of g.events) {
     if (ev === 'attach') buzz(8);
+    if (ev === 'zip' || ev === 'tug') buzz(6);
     if (ev === 'land') buzz(12);
     if (ev === 'yank') buzz([20, 30, 20]);
     if (ev === 'caught') { buzz(80); $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
