@@ -42,6 +42,7 @@ export const P = {
   releaseLift: 80,    // a pop upward on release
   releaseForward: 120, // and a push forward, the way she's going
   airDrag: 0.04,       // per second
+  airBrake: 0.8,       // free flight (not on the rope): sideways speed lost per second, so a fling has a strong start and a short tail
   hopUp: 470,          // jump
   walk: 175,           // running speed on a roof
   walkAccel: 2400,
@@ -596,6 +597,7 @@ export function step(g, dt) {
     } else if (dir && !onRope) {
       if (h.vx * dir < P.walk) h.vx += dir * P.airControl * dt;
     }
+    if (!onRope && h.state === 'air' && Math.abs(h.vx) > P.walk) h.vx *= Math.max(0, 1 - P.airBrake * dt);
   } else {
     if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * P.walk - h.vx));
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);

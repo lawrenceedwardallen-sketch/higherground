@@ -10,6 +10,7 @@ import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
 import { demoLevel } from './level.js';
 import { ROOMS, ROOM_ORDER } from './rooms.js';
+import { setupTune } from '../swing/tune.js';
 
 const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
@@ -19,8 +20,6 @@ const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const rec = params.has('rec');
 
-// The ⚙ numbers tuned on the swing prototype apply here too.
-try { Object.assign(S.P, JSON.parse(localStorage.getItem('higherground.swing.tune4') || '{}')); } catch (e) { /* none */ }
 
 // ---------- the hero rig ----------
 const rigImages = {};
@@ -360,6 +359,9 @@ $('full').onclick = async () => { try { await document.documentElement.requestFu
 let hintTimer = setTimeout(() => {}, 0);
 function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = '0'; }, 4000); }
 $('back').onclick = () => { location.href = '../'; };
+// ⚙: the same tuning panel as the swing course (shared, saved on the phone).
+let paused = false;
+setupTune($, S, (p) => { paused = p; });
 // Test rooms: a bar to jump between them; the end card goes to the next one.
 function roomBar() {
   const bar = $('rooms');
@@ -390,6 +392,7 @@ function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   acc += dt;
+  if (paused) acc = 0;
   physics();
   handleEvents(t / 1000);
   moveCamera(dt);
