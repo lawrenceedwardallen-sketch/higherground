@@ -29,7 +29,7 @@ export const P = {
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 150,
-  climbSpeed: 65,      // up a wall or pole, holding toward it
+  climbSpeed: 55,      // up a wall or pole, holding toward it
   mantleTime: 0.7,     // the pull-up over a roof edge
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
   swimTime: 10,         // seconds in the water before she's pulled back to the checkpoint
@@ -266,6 +266,7 @@ export function shootAt(g, wx, wy) {
   const ox = h.x, oy = h.y - P.handUp;
   if (wx !== ox) h.face = Math.sign(wx - ox);
   const hit = pickAt(g, wx, wy);
+  if (hit && !hit.drone) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
   const d = hit ? Math.hypot(hit.x - ox, hit.y - oy) : Infinity;
   if (!hit || d > P.maxRope) {
     const a = Math.atan2(wy - oy, wx - ox), L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
@@ -323,6 +324,87 @@ function fireHook(g, dir) {
   h.hook = { x: tgt.x, y: tgt.y, drone: tgt.drone, t: 0, dur: d / P.hookSpeed };
 }
 
+// ---------- rope wrapping ----------
+// The rope can't pass through buildings or poles: it bends around their
+// corners as she swings past them and unbends when she swings back.
+// rope.bends holds the corners in order from the anchor; she swings from
+// the last one, and rope.len is the free length from there.
+export function ropePivot(r) { return r.bends && r.bends.length ? r.bends[r.bends.length - 1] : r; }
+const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+function segHitsRect(ax, ay, bx, by, q, inset = 0.5) {
+  // Liang–Barsky against the rect shrunk by `inset`.
+  const x0 = q.x0 + inset, x1 = q.x1 - inset, y0 = q.y0 + inset, y1 = q.y1 - inset;
+  if (x1 <= x0 || y1 <= y0) return null;
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dy = by - ay;
+  for (const [pp, qq] of [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]]) {
+    if (pp === 0) { if (qq < 0) return null; continue; }
+    const r = qq / pp;
+    if (pp < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return { t0, t1 };
+}
+function inTri(px, py, ax, ay, bx, by, cx, cy) {
+  const d1 = cross(bx - ax, by - ay, px - ax, py - ay), d2 = cross(cx - bx, cy - by, px - bx, py - by), d3 = cross(ax - cx, ay - cy, px - cx, py - cy);
+  const neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(neg && pos);
+}
+function ropeWrap(g, r, px, py, hx, hy) {
+  if (!r.bends) r.bends = [];
+  // Unwrap: the rope has swung back past a corner.
+  while (r.bends.length && r.bends[r.bends.length - 1].dir) {
+    const B = r.bends[r.bends.length - 1], A = r.bends.length > 1 ? r.bends[r.bends.length - 2] : r;
+    if (cross(B.x - A.x, B.y - A.y, hx - B.x, hy - B.y) * B.dir < 0) {
+      r.bends.pop();
+      const d = Math.hypot(B.x - A.x, B.y - A.y);
+      r.len += d; r.target += d;
+    } else break;
+  }
+  // Wrap: the rope from the pivot to her hand now cuts through something.
+  for (let n = 0; n < 3; n += 1) {
+    const A = ropePivot(r);
+    let best = null, near = null;
+    for (const q of g.solids) {
+      if (A.x > q.x0 + 0.5 && A.x < q.x1 - 0.5 && A.y > q.y0 + 0.5 && A.y < q.y1 - 0.5) continue;   // hooked inside a beam or pole: not in its way
+      if (!segHitsRect(A.x, A.y, hx, hy, q)) continue;
+      for (const [cx, cy] of [[q.x0 - 1.5, q.y0 - 1.5], [q.x1 + 1.5, q.y0 - 1.5], [q.x0 - 1.5, q.y1 + 1.5], [q.x1 + 1.5, q.y1 + 1.5]]) {
+        if (Math.hypot(cx - A.x, cy - A.y) < 2) continue;
+        // Fallback when she was dragged across a corner rather than swung
+        // past it: the corner closest to the rope's line.
+        const sx_ = hx - A.x, sy_ = hy - A.y, sl = sx_ * sx_ + sy_ * sy_ || 1;
+        const u = Math.max(0, Math.min(1, ((cx - A.x) * sx_ + (cy - A.y) * sy_) / sl));
+        const dl = Math.hypot(A.x + sx_ * u - cx, A.y + sy_ * u - cy);
+        if (u > 0.02 && u < 0.98 && (!near || dl < near.dl)) near = { x: cx, y: cy, dl };
+        if (!inTri(cx, cy, A.x, A.y, px, py, hx, hy)) continue;
+        // The corner the rope meets first as it sweeps from the old line.
+        const ang = Math.abs(Math.atan2(cross(px - A.x, py - A.y, cx - A.x, cy - A.y), (px - A.x) * (cx - A.x) + (py - A.y) * (cy - A.y)));
+        if (!best || ang < best.ang) best = { x: cx, y: cy, ang };
+      }
+    }
+    if (!best) best = near;
+    if (!best) break;
+    const d = Math.hypot(best.x - A.x, best.y - A.y);
+    const dir = Math.sign(cross(best.x - A.x, best.y - A.y, hx - best.x, hy - best.y)) || 1;
+    r.bends.push({ x: best.x, y: best.y, dir });
+    r.len = Math.max(10, r.len - d); r.target = Math.max(10, r.target - d);
+    px = best.x + (px - A.x) * 0.001; py = best.y + (py - A.y) * 0.001;
+  }
+}
+// A point inside something solid (the hook hit a wall's painted face):
+// the hook bites the face of it that looks toward her instead.
+function onNearFace(g, x, y, ox, oy) {
+  for (const q of g.solids) {
+    if (q.x1 - q.x0 < 40 || q.y1 - q.y0 < 40) continue;   // poles and beams: hook them where you touch
+    if (x <= q.x0 + 2 || x >= q.x1 - 2 || y <= q.y0 + 2 || y >= q.y1 - 2) continue;
+    const hit = segHitsRect(x, y, ox, oy, q, 0);
+    if (!hit) continue;
+    // Leaving the rect from inside: t0 is 0, t1 is where it exits.
+    const t = hit.t1;
+    return { x: x + (ox - x) * t + Math.sign(ox - x) * (Math.abs(ox - x) > 1 ? 1.5 : 0), y: y + (oy - y) * t + Math.sign(oy - y) * 0.5 };
+  }
+  return null;
+}
+
 function attach(g) {
   const h = g.hero, k = h.hook;
   h.hook = null;
@@ -337,7 +419,7 @@ function attach(g) {
   // The rope is as long as the shot. If the bottom of that arc would drag
   // her through the water, it will shorten itself smoothly to clear it.
   const clear = -14 - P.halfH - P.handUp - k.y;
-  h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim' };
+  h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim', bends: [] };
   if (P.bite) { h.vx += dx / d * P.bite; h.vy += dy / d * P.bite; }
   // Shot from a roof: she's pulled off her feet into the swing.
   if (h.state === 'ground' || h.state === 'climb') { h.vx += dx / d * P.launch; h.vy += dy / d * P.launch; h.y -= 2; }
@@ -393,7 +475,8 @@ export function step(g, dt) {
     h.vx *= drag; h.vy *= drag;
     if (onRope && h.state === 'swing' && P.swingAssist) {
       // Swing assist: below the anchor, push along the way she's moving.
-      const rx = h.x - h.rope.x, ry = h.y - P.handUp - h.rope.y, rl = Math.hypot(rx, ry) || 1;
+      const pv = ropePivot(h.rope);
+      const rx = h.x - pv.x, ry = h.y - P.handUp - pv.y, rl = Math.hypot(rx, ry) || 1;
       if (ry > 0) {
         let tx = ry / rl, ty = -rx / rl;
         const along = h.vx * tx + h.vy * ty;
@@ -402,7 +485,8 @@ export function step(g, dt) {
     }
     if (dir && onRope && h.state === 'swing') {
       // Pump: push along the swing (perpendicular to the rope).
-      const rx = h.x - h.rope.x, ry = h.y - P.handUp - h.rope.y, rl = Math.hypot(rx, ry) || 1;
+      const pv = ropePivot(h.rope);
+      const rx = h.x - pv.x, ry = h.y - P.handUp - pv.y, rl = Math.hypot(rx, ry) || 1;
       let tx = ry / rl, ty = -rx / rl;           // a tangent
       if (tx * dir < 0) { tx = -tx; ty = -ty; }  // the one pointing the way she's pushing
       h.vx += tx * P.pump * dt; h.vy += ty * P.pump * dt;
@@ -428,12 +512,14 @@ export function step(g, dt) {
   // Rope: an inextensible line from the anchor to her hand.
   if (onRope) {
     const r = h.rope;
+    ropeWrap(g, r, h.x, h.y - P.handUp, nx, ny - P.handUp);
+    const pv = ropePivot(r);
     const hx = nx, hy = ny - P.handUp;
-    const dx = hx - r.x, dy = hy - r.y;
+    const dx = hx - pv.x, dy = hy - pv.y;
     const d = Math.hypot(dx, dy);
     if (d > r.len) {
       const ux = dx / d, uy = dy / d;
-      nx = r.x + ux * r.len; ny = r.y + uy * r.len + P.handUp;
+      nx = pv.x + ux * r.len; ny = pv.y + uy * r.len + P.handUp;
       // The rope catches: speed that would stretch it is turned along the
       // swing instead of lost.
       const out = h.vx * ux + h.vy * uy;
@@ -447,8 +533,27 @@ export function step(g, dt) {
     }
   }
 
+  // The rope bent over a roof's edge and she's been hauled up to it: pull
+  // up and over onto the roof.
+  if (onRope && h.rope.bends && h.rope.bends.length) {
+    const B = h.rope.bends[h.rope.bends.length - 1];
+    if (Math.hypot(nx - B.x, ny - P.handUp - B.y) < 18) {
+      for (const p of g.c.platforms) {
+        if (p.top > -40 || Math.abs(B.y - (p.top - 1.5)) > 1) continue;
+        const side = Math.abs(B.x - (p.x - 1.5)) < 1 ? 1 : Math.abs(B.x - (p.x + p.w + 1.5)) < 1 ? -1 : 0;
+        if (!side) continue;
+        const wx = side > 0 ? p.x : p.x + p.w;
+        h.x = wx - side * P.halfW; h.y = Math.max(ny, p.top - P.halfH + 4); h.vx = 0; h.vy = 0;
+        h.rope = null; h.hook = null; h.face = side;
+        h.state = 'mantle';
+        h.mantle = { t: 0, dur: P.mantleTime, side, fx: h.x, fy: h.y, tx: wx + side * (P.halfW + 8), ty: p.top - P.halfH };
+        g.events.push('pullup');
+        return;
+      }
+    }
+  }
   // Hooked onto a roof edge and hauled up to it: climb over onto the roof.
-  if (onRope && h.rope.ledge && Math.hypot(nx - h.rope.x, ny - P.handUp - h.rope.y) < 46) {
+  if (onRope && h.rope.ledge && !(h.rope.bends && h.rope.bends.length) && Math.hypot(nx - h.rope.x, ny - P.handUp - h.rope.y) < 46) {
     const L = h.rope.ledge;
     nx = Math.max(L.x0 + P.halfW, Math.min(L.x1 - P.halfW, h.rope.x + Math.sign(h.rope.x - h.x || 1) * 14));
     ny = L.y0 - P.halfH; h.vx *= 0.3; h.vy = 0; h.rope = null; h.held = false;
@@ -483,6 +588,12 @@ export function step(g, dt) {
   if (dir) h.face = dir;
   else if (Math.abs(h.vx) > 30 && h.state !== 'swing' && h.state !== 'ground') h.face = Math.sign(h.vx);
 
+  // On the rope, swung against a wall and steering into it: let go of the
+  // rope and grab the wall.
+  if (h.rope && h.state === 'swing' && dir && res.hitX) {
+    const w = wallTouch(g, h, dir, true);
+    if (w && w.side === dir) { startClimb(g, w); return; }
+  }
   // Flying or falling into a wall (not on a rope): grab it.
   if (h.kickT > 0) h.kickT -= dt;
   if (!h.rope && h.state === 'air' && !(h.kickT > 0)) {

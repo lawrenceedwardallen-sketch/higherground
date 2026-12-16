@@ -92,9 +92,9 @@ export function soles(s) {
   return out;
 }
 
-// Two-bone IK: from joint S, reach T with bones L1 and L2. bend = +1 puts the
-// middle joint forward (+x side of the line), -1 behind. Returns absolute
-// angles [upper, lower].
+// Two-bone IK: from joint S, reach T with bones L1 and L2. For a limb pointing
+// down, bend = -1 puts the middle joint forward (knees) and +1 behind; for one
+// pointing up it's the other way round. Returns absolute angles [upper, lower].
 export function ik2(S, T, L1, L2, bend) {
   const dx = T[0] - S[0], dy = T[1] - S[1];
   const d = clamp(Math.hypot(dx, dy), Math.abs(L1 - L2) + 1e-3, (L1 + L2) * 0.999);
@@ -172,7 +172,7 @@ function placeGait(p, g, feetY, k) {
     const hip = solve(p)['thigh' + side].J;
     const T = [hip[0] + 0.6 + f.x, feetY + f.y - ANKLE_H];
     const old = { hip: p['hip' + side], kn: p['kn' + side] };
-    legTo(p, side, T, 1);
+    legTo(p, side, T, -1);
     p['hip' + side] = old.hip + wrap(p['hip' + side] - old.hip) * Math.min(1, k * 3);
     p['kn' + side] = old.kn + wrap(p['kn' + side] - old.kn) * Math.min(1, k * 3);
     const As = -p.rot + p['hip' + side] + p['kn' + side];
@@ -251,7 +251,7 @@ export function animate(an, h, world, dt) {
     target = swingPose(an, h, world, face);
     rate = 22; ik = 'rope';
   } else if (h.state === 'climb') {
-    target = { ...idle(an.t), rot: 0.12, spine: 0.04, neck: -0.25 };
+    target = { ...idle(an.t), rot: 0.35, spine: 0.06, neck: -0.55 };   // chest in to the wall, hips back
     rate = 16; ik = 'climb';
   } else if (h.state === 'mantle') {
     target = mantlePose(h); rate = 20; ik = 'mantle';
@@ -311,7 +311,7 @@ function swingPose(an, h, world, face) {
   // Legs follow the swing: trail behind on the way down, kick through at
   // the bottom, tuck at the top. Pumping (◀ ▶ toward the swing) drives
   // the legs harder.
-  const r = h.rope;
+  const r = h.rope.bends && h.rope.bends.length ? h.rope.bends[h.rope.bends.length - 1] : h.rope;   // the corner she swings from
   const hx = 0, hy = -world.handUp;
   const ax = (r.x - h.x) * face, ay = r.y - h.y;
   const ra = Math.atan2(ax - hx, ay - hy);          // hand → anchor
@@ -325,7 +325,7 @@ function swingPose(an, h, world, face) {
     hipF: 0.1 + 0.45 * w + kick * 0.8, knF: -0.55 - 0.5 * Math.max(0, -w), anF: 0.35 };
 }
 function placeOnRope(an, p, h, world, face) {
-  const r = h.rope;
+  const r = h.rope.bends && h.rope.bends.length ? h.rope.bends[h.rope.bends.length - 1] : h.rope;   // the corner she swings from
   const grip = [0, -world.handUp];
   const ax = (r.x - h.x) * face, ay = r.y - h.y;
   const ra = Math.atan2(ax - grip[0], ay - grip[1]);   // up the rope
@@ -354,7 +354,7 @@ function placeOnRope(an, p, h, world, face) {
 // has to: one hand at a time, the opposite foot with it.
 function placeOnWall(an, p, h, world, face, dt) {
   const wallX = (h.wall.x - h.x) * face;   // in front of her
-  p.x = wallX - 9; p.y = -2;
+  p.x = wallX - 11; p.y = -2;   // hips back off the wall so the knees have room
   const s = solve(p);
   const S = s.shoulder;
   const toWorld = (ly) => h.y + ly, toLocal = (wy) => wy - h.y;
@@ -363,9 +363,9 @@ function placeOnWall(an, p, h, world, face, dt) {
       move: null };
   }
   const H = an.holds;
-  const reachTop = toWorld(S[1] - L.arm * 0.95), lowHand = toWorld(S[1] + L.arm * 0.2);
+  const reachTop = toWorld(S[1] - L.arm * 1.0), lowHand = toWorld(S[1] - L.arm * 0.1);
   const hipY = s.thighN.J[1];
-  const lowFoot = toWorld(hipY + L.leg * 0.92), footTop = toWorld(hipY + L.leg * 0.5);
+  const lowFoot = toWorld(hipY + L.leg * 0.8), footTop = toWorld(hipY + L.leg * 0.42);   // knees always bent
   if (!H.move) {
     // The lower hand reaches up once it falls to the bottom of its reach,
     // with the opposite foot stepping up after it. Each stroke takes about
@@ -387,16 +387,17 @@ function placeOnWall(an, p, h, world, face, dt) {
   // Keep everything within reach if she slides or the wall changes.
   for (const side of ['N', 'F']) {
     H.hand[side] = clamp(H.hand[side], toWorld(S[1] - L.arm * 0.98), toWorld(S[1] + L.arm * 0.45));
-    H.foot[side] = clamp(H.foot[side], toWorld(hipY + L.leg * 0.35), toWorld(hipY + L.leg * 0.99));
+    H.foot[side] = clamp(H.foot[side], toWorld(hipY + L.leg * 0.38), toWorld(hipY + L.leg * 0.85));
   }
-  const handX = wallX - 1.5, footX = wallX - 3;
+  const handX = wallX - 1.5, footX = wallX - 1.5;
   armTo(p, 'N', [handX, toLocal(H.hand.N)], -1);
   armTo(p, 'F', [handX - 1, toLocal(H.hand.F)], -1);
-  legTo(p, 'N', [footX, toLocal(H.foot.N)], 1);
-  legTo(p, 'F', [footX - 1, toLocal(H.foot.F)], 1);
+  legTo(p, 'N', [footX, toLocal(H.foot.N)], -1);
+  legTo(p, 'F', [footX - 2.5, toLocal(H.foot.F)], -1);
   p.handN = mv && mv.side === 'N' && mv.t < mv.dur * 0.8 ? 'Reach' : 'Grip';
   p.handF = mv && mv.side === 'F' && mv.t < mv.dur * 0.8 ? 'Reach' : 'Grip';
-  p.anN = 0.9; p.anF = 0.9;   // toes against the wall
+  // Up on her toes against the wall: the boot tips toe-down.
+  for (const side of ['N', 'F']) p['an' + side] = wrap(-0.55 - (-p.rot + p['hip' + side] + p['kn' + side]));
 }
 
 // ---------- the pull-up over a roof edge ----------
@@ -431,7 +432,7 @@ function placeMantle(p, h, world, face) {
     // The near knee comes up and that foot goes onto the edge.
     const T = [cx + 2.5, cy - 0.3];
     const hip = solve(p).thighN.J;
-    if (Math.hypot(T[0] - hip[0], T[1] - hip[1]) < L.leg * 0.98) { legTo(p, 'N', T, 1); p.anN = 0.15; }
+    if (Math.hypot(T[0] - hip[0], T[1] - hip[1]) < L.leg * 0.98) { legTo(p, 'N', T, -1); p.anN = 0.15; }
   }
   if (k < 0.66) {
     // Hands stay planted on the roof edge: hanging, then pushing down.

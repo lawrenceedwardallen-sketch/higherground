@@ -309,3 +309,38 @@ function solve() {
 }
 
 console.log('swing: all passed');
+
+// Hooking the painted face of a building: the hook bites the wall that
+// faces her, not a point inside the building.
+{
+  const g = S.createGame(); g.drones = [];
+  Object.assign(g.hero, { x: 540, y: -100, vx: 0, vy: 0, state: 'air' });
+  assert.ok(S.shootAt(g, 760, -100 - S.P.handUp), 'hooks the facade');
+  assert.ok(g.hero.hook.x < 600 && g.hero.hook.x > 595, `hook on the near wall, got x ${g.hero.hook.x}`);
+}
+
+// The rope bends around a roof corner instead of passing through the
+// building, and she ends up hanging beside the wall, not inside it.
+{
+  const g = S.createGame(); g.drones = [];
+  Object.assign(g.hero, { x: 560, y: -200, vx: 0, vy: 0, state: 'air', hook: null });
+  const hand = { x: 560, y: -200 - S.P.handUp };
+  const len = Math.hypot(710 - hand.x, -150 - hand.y);
+  g.hero.rope = { x: 710, y: -150, len, target: len, ledge: null, t: 0, bends: [] };
+  g.hero.state = 'swing';
+  let wrapped = false;
+  for (let i = 0; i < 1.5 / DT; i += 1) { S.step(g, DT); if (g.hero.rope && g.hero.rope.bends.length) wrapped = true; }
+  assert.ok(wrapped, 'the rope wrapped the roof corner');
+  assert.ok(g.hero.x < 600, `she stays outside the building (x ${g.hero.x.toFixed(1)})`);
+}
+
+// Swung against a wall on the rope, steering into it: she grabs the wall.
+{
+  const g = S.createGame(); g.drones = [];
+  Object.assign(g.hero, { x: 560, y: -90, vx: 200, vy: 0, state: 'swing', hook: null });
+  g.hero.rope = { x: 598.5, y: -151.5, len: 70, target: 70, ledge: null, t: 0, bends: [] };
+  S.setDir(g, 1);
+  run(g, 0.6);
+  assert.equal(g.hero.state, 'climb', 'grabbed the wall from the rope');
+}
+console.log('rope wrap: passed');
