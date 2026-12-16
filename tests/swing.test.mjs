@@ -162,7 +162,7 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
 {
   const g = S.createGame();
   Object.assign(g.hero, { x: 560, y: 12, state: 'swim', vx: 0, vy: 0 });
-  S.setDir(g, 1);
+  S.setPad(g, 1, -1);   // right to swim to it, up to grab and climb
   for (let i = 0; i < 4 / DT && g.hero.state !== 'ground'; i += 1) S.step(g, DT);
   assert.ok(g.events.includes('grab'), 'grabbed the wall');
   assert.ok(g.events.includes('pullup'), 'pulled up over the edge');
@@ -172,8 +172,10 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
 {
   const g = S.createGame();
   Object.assign(g.hero, { x: 560, y: -80, state: 'air', vx: 200, vy: 0 });
+  S.setPad(g, 0, -1);
   run(g, 0.3);
-  assert.equal(g.hero.state, 'climb', 'clung to the wall instead of falling in');
+  assert.equal(g.hero.state, 'climb', 'up grabbed the wall instead of falling in');
+  S.setPad(g, 0, 0);
   S.jump(g);
   assert.ok(g.hero.vx < 0 && g.hero.vy < 0 && g.events.includes('walljump'), 'wall jump');
   run(g, 0.4);
@@ -183,30 +185,31 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
 {
   const g = S.createGame();
   Object.assign(g.hero, { x: 340, y: 12, state: 'swim', vx: 0, vy: 0 });
-  S.setDir(g, 1);
+  S.setPad(g, 1, -1);
   run(g, 1.5);
   assert.ok(g.hero.state === 'climb' && g.hero.y < -60, `on the pole (${g.hero.state} y=${g.hero.y | 0})`);
   // Keep climbing: she pulls up onto the top and perches there.
   run(g, 6);
   assert.equal(g.hero.state, 'perch', `perched on top (${g.hero.state})`);
   // Jump with nothing held: a leap forward, the way she was going.
-  S.setDir(g, 0); S.jump(g);
+  S.setPad(g, 0, 0); S.jump(g);
   assert.ok(g.hero.vx > 0 && g.hero.vy < 0, 'leaps forward off the top');
 }
 // Jumping off a pole goes where you aim; with nothing held, onward past it.
 {
   const g = S.createGame();
   Object.assign(g.hero, { x: 340, y: 12, state: 'swim', vx: 0, vy: 0 });
-  S.setDir(g, 1); run(g, 1.2);
+  S.setPad(g, 1, -1); run(g, 1.2);
   assert.equal(g.hero.state, 'climb');
   const px = g.hero.x;
-  S.setDir(g, 0); S.jump(g);
+  S.setPad(g, 0, 0); S.jump(g);
   assert.ok(g.hero.vx > 0 && g.hero.x > px + 10, 'jumps on past the pole, not back');
   const k = S.createGame();
   Object.assign(k.hero, { x: 340, y: 12, state: 'swim', vx: 0, vy: 0 });
-  S.setDir(k, 1); run(k, 1.2);
-  S.setDir(k, -1); S.jump(k);
-  assert.ok(k.hero.vx < 0, 'holding back jumps back');
+  S.setPad(k, 1, -1); run(k, 1.2);
+  S.setPad(k, 0, -1); run(k, 0.1);
+  S.setPad(k, -1, 0); run(k, 0.02);
+  assert.ok(k.hero.state === 'air' && k.hero.vx < 0, 'pressing left on the pole jumps left');
 }
 // Flying past a pole fast doesn't snag her on it.
 {
@@ -353,8 +356,9 @@ console.log('swing: all passed');
   const g = S.createGame(); g.drones = [];
   Object.assign(g.hero, { x: 540, y: -190, vx: 0, vy: 0, state: 'air' });
   S.shootAt(g, 758, -150);
-  run(g, 1.5);
-  assert.ok(['climb', 'mantle', 'ground'].includes(g.hero.state), `not stuck on the rope (state ${g.hero.state})`);
+  run(g, 1.0);
+  S.setPad(g, 0, -1); run(g, 0.5);
+  assert.ok(['climb', 'mantle', 'ground'].includes(g.hero.state), `up grabbed the wall from the rope (state ${g.hero.state})`);
 }
 
 // Swung against a wall on the rope, steering into it: she grabs the wall.
@@ -362,8 +366,42 @@ console.log('swing: all passed');
   const g = S.createGame(); g.drones = [];
   Object.assign(g.hero, { x: 560, y: -90, vx: 200, vy: 0, state: 'swing', hook: null });
   g.hero.rope = { x: 598.5, y: -151.5, len: 70, target: 70, ledge: null, t: 0 };
-  S.setDir(g, 1);
+  S.setPad(g, 1, -1);
   run(g, 0.6);
   assert.equal(g.hero.state, 'climb', 'grabbed the wall from the rope');
+}
+// The d-pad on the rope: up climbs it, down lets it out.
+{
+  const g = S.createGame(); g.drones = [];
+  S.shootAt(g, 370, -295); run(g, 0.7);   // swung clear of the start roof's wall
+  const L0 = g.hero.rope.len;
+  S.setPad(g, 0, -1); run(g, 0.3);
+  assert.ok(g.hero.rope.len < L0 - 20, 'up climbs the rope');
+  S.setPad(g, 0, 1); run(g, 0.4);
+  assert.ok(g.hero.rope.len > L0, 'down lets it out');
+}
+// On a wall: right (toward it) does nothing, left jumps away; down to
+// the bottom lets go into the water.
+{
+  const g = S.createGame(); g.drones = [];
+  Object.assign(g.hero, { x: 560, y: 12, state: 'swim', vx: 0, vy: 0 });
+  S.setPad(g, 1, -1); run(g, 0.5);
+  assert.equal(g.hero.state, 'climb');
+  S.setPad(g, 0, 0); run(g, 0.05); S.setPad(g, 1, 0); run(g, 0.2);
+  assert.equal(g.hero.state, 'climb', 'pressing into the wall keeps her on it');
+  S.setPad(g, 0, 1); run(g, 1.5);
+  assert.ok(g.hero.state === 'swim' || g.hero.state === 'air', `down the wall into the water (${g.hero.state})`);
+  const k = S.createGame(); k.drones = [];
+  Object.assign(k.hero, { x: 560, y: 12, state: 'swim', vx: 0, vy: 0 });
+  S.setPad(k, 1, -1); run(k, 0.5);
+  S.setPad(k, 0, 0); run(k, 0.05); S.setPad(k, -1, 0); run(k, 0.02);
+  assert.ok(k.hero.state === 'air' && k.hero.vx < 0 && k.events.includes('walljump'), 'left jumps away');
+}
+// Nothing grabs on its own: falling past a wall without up, she falls.
+{
+  const g = S.createGame(); g.drones = [];
+  Object.assign(g.hero, { x: 560, y: -80, state: 'air', vx: 200, vy: 0 });
+  S.setPad(g, 1, 0); run(g, 0.4);
+  assert.notEqual(g.hero.state, 'climb', 'no grab without up');
 }
 console.log('rope and walls: passed');

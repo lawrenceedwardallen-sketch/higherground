@@ -32,10 +32,13 @@
   #tune footer { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid #eadfcd; }
   #tune textarea { width: 100%; height: 60px; font-size: 11px; display: none; box-sizing: border-box; }
   .ctl { position: absolute; bottom: 16px; touch-action: none; }
-  #pad { left: 18px; width: 172px; height: 84px; display: flex; gap: 12px; }
-  #pad div, #jump, #hook { border-radius: 50%; background: rgba(255,248,236,.16); border: 2px solid rgba(255,248,236,.45); color: rgba(255,248,236,.9); display: grid; place-items: center; font-size: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.25); backdrop-filter: blur(2px); }
-  #pad div { width: 80px; height: 80px; }
-  #pad div.on, #jump.on, #hook.on { background: rgba(255,248,236,.42); }
+  /* The d-pad: one round pad, arrows at the four points; the thumb slides around it. */
+  #pad { left: 16px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,248,236,.10); border: 2px solid rgba(255,248,236,.35); box-shadow: 0 2px 8px rgba(0,0,0,.25); backdrop-filter: blur(2px); }
+  #pad div { position: absolute; width: 50px; height: 50px; border-radius: 12px; display: grid; place-items: center; color: rgba(255,248,236,.9); font-size: 22px; }
+  #padU { left: 50px; top: 4px; } #padD { left: 50px; bottom: 4px; } #padL { left: 4px; top: 50px; } #padR { right: 4px; top: 50px; }
+  #pad div.on { background: rgba(255,248,236,.38); }
+  #jump, #hook { border-radius: 50%; background: rgba(255,248,236,.16); border: 2px solid rgba(255,248,236,.45); color: rgba(255,248,236,.9); display: grid; place-items: center; font-size: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.25); backdrop-filter: blur(2px); }
+  #jump.on, #hook.on { background: rgba(255,248,236,.42); }
   #jump { right: 26px; bottom: 26px; width: 84px; height: 84px; font-size: 30px; }
   #hook { right: 22px; bottom: 26px; width: 100px; height: 100px; }
   #hook img { width: 70px; transform: rotate(-35deg); pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
@@ -49,13 +52,13 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "./swing.js": "./swing.js?v=s18",
-  "./main.js": "./main.js?v=s18",
-  "./rigmotion.js": "./rigmotion.js?v=s18",
-  "./rig/pivots.js": "./rig/pivots.js?v=s18",
-  "./water.js": "./water.js?v=s18",
-  "./rain.js": "./rain.js?v=s18",
-  "./sound.js": "./sound.js?v=s18"
+  "./swing.js": "./swing.js?v=s19",
+  "./main.js": "./main.js?v=s19",
+  "./rigmotion.js": "./rigmotion.js?v=s19",
+  "./rig/pivots.js": "./rig/pivots.js?v=s19",
+  "./water.js": "./water.js?v=s19",
+  "./rain.js": "./rain.js?v=s19",
+  "./sound.js": "./sound.js?v=s19"
 } }
 </script>
 </head>
@@ -68,13 +71,13 @@
   <button class="btn" id="restart" title="Restart">⟲</button>
   <button class="btn" id="tuneBtn" title="Tune the grapple">⚙</button>
   <div id="tune"><header><span>Tune</span><button id="tuneClose">Done</button></header><div id="tuneRows"></div><textarea id="tuneOut" readonly></textarea><footer><button id="tuneReset">Reset all</button><button id="tuneCopy">Copy numbers</button></footer></div>
-  <div class="ctl" id="pad"><div id="padL">◀</div><div id="padR">▶</div></div>
+  <div class="ctl" id="pad"><div id="padU">▲</div><div id="padL">◀</div><div id="padR">▶</div><div id="padD">▼</div></div>
   <div class="ctl" id="jump">⤒</div>
-  <div id="hint">Touch where to hook · hold to swing · ◀ ▶ into a wall or pole to climb · hold ◀ ▶ to aim a jump</div>
+  <div id="hint">Touch to hook, hold to swing · ▲ grab and climb · ◀ ▶ on a wall jumps that way</div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the test course.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">swing prototype · s18</div>
+  <div id="build">swing prototype · s19</div>
 </div>
-<script type="module" src="./main.js?v=s18"></script>
+<script type="module" src="./main.js?v=s19"></script>
 </body>
 </html>

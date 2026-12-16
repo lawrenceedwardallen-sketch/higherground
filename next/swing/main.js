@@ -679,10 +679,12 @@ function draw(now, dt = 1 / 60) {
 }
 
 // ---------- input: buttons ----------
-// Left thumb: a two-way pad (slide between ◀ and ▶). Right thumb: jump,
-// and the hook (hold to swing, let go to fly). Each takes its own finger.
-let padDir = 0, keyDir = 0;
-const pushDir = () => S.setDir(g, padDir || keyDir);
+// Left thumb: a d-pad. Slide the thumb around it: left and right walk,
+// swim, pump the swing, and on a wall or pole jump that way; up and down
+// grab and climb, and climb or let out the rope. Diagonals count. Right
+// thumb: jump, and the hook (hold to swing, let go to fly).
+let padX = 0, padY = 0, keyX = 0, keyY = 0;
+const pushPad = () => S.setPad(g, padX || keyX, padY || keyY);
 function holdButton(el, down, up, move) {
   let id = null;
   el.addEventListener('pointerdown', (e) => {
@@ -697,14 +699,21 @@ function holdButton(el, down, up, move) {
   el.addEventListener('lostpointercapture', end);
 }
 function padFrom(e) {
-  // Which half of the pad is the thumb over? Works turned or not.
+  // Where is the thumb from the pad's centre, in the game's own frame
+  // (the box may be turned)?
   const r = $('pad').getBoundingClientRect();
-  const along = turned ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
-  const d = along < 0.5 ? -1 : 1;
-  if (d !== padDir) { padDir = d; pushDir(); }
-  $('padL').classList.toggle('on', d < 0); $('padR').classList.toggle('on', d > 0);
+  const c = toGame({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), p = toGame(e);
+  const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+  let x = 0, y = 0;
+  if (d > 14) {
+    // 8 directions: each axis counts once the thumb is past 22.5° off it.
+    if (Math.abs(dx) / d > 0.38) x = Math.sign(dx);
+    if (Math.abs(dy) / d > 0.38) y = Math.sign(dy);
+  }
+  if (x !== padX || y !== padY) { padX = x; padY = y; pushPad(); }
+  for (const [id, on] of [['padL', x < 0], ['padR', x > 0], ['padU', y < 0], ['padD', y > 0]]) $(id).classList.toggle('on', on);
 }
-holdButton($('pad'), padFrom, () => { padDir = 0; pushDir(); $('padL').classList.remove('on'); $('padR').classList.remove('on'); }, padFrom);
+holdButton($('pad'), padFrom, () => { padX = 0; padY = 0; pushPad(); for (const id of ['padL', 'padR', 'padU', 'padD']) $(id).classList.remove('on'); }, padFrom);
 // Point and shoot: touch the world (anywhere that isn't a button) to throw
 // the hook there; hold to swing; lift to let go. A second finger re-throws.
 let hookPointer = null;
@@ -727,23 +736,27 @@ canvas.addEventListener('pointercancel', liftHook);
 const shots = [];
 holdButton($('jump'), () => S.jump(g), () => {});
 
-const keys = { left: false, right: false };
+const keys = { left: false, right: false, up: false, down: false };
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key;
   if (k === 'ArrowLeft' || k === 'a') keys.left = true;
   else if (k === 'ArrowRight' || k === 'd') keys.right = true;
-  else if (k === ' ' || k === 'z' || k === 'Shift') S.hookDown(g);
-  else if (k === 'ArrowUp' || k === 'w' || k === 'x') S.jump(g);
+  else if (k === 'ArrowUp' || k === 'w') keys.up = true;
+  else if (k === 'ArrowDown' || k === 's') keys.down = true;
+  else if (k === 'z' || k === 'Shift') S.hookDown(g);
+  else if (k === ' ' || k === 'x') S.jump(g);
   else return;
-  e.preventDefault(); keyDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); pushDir(); hideHint();
+  e.preventDefault(); keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad(); hideHint();
 });
 window.addEventListener('keyup', (e) => {
   const k = e.key;
   if (k === 'ArrowLeft' || k === 'a') keys.left = false;
   else if (k === 'ArrowRight' || k === 'd') keys.right = false;
-  else if (k === ' ' || k === 'z' || k === 'Shift') S.hookUp(g);
-  keyDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); pushDir();
+  else if (k === 'ArrowUp' || k === 'w') keys.up = false;
+  else if (k === 'ArrowDown' || k === 's') keys.down = false;
+  else if (k === 'z' || k === 'Shift') S.hookUp(g);
+  keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad();
 });
 
 $('full').onclick = async () => {
@@ -758,7 +771,7 @@ function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $(
 $('back').onclick = () => { location.href = '../'; };
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); water = Wt.createWater(WORLD_X[0], WORLD_X[1], g.c.platforms); roofCache = null; if (mask) S.setMask(g, mask); padDir = 0; keyDir = 0; $('card').style.display = 'none'; moveCamera(0, true); }
+function restart() { rope.pts = null; parts.length = 0; g = S.createGame(); water = Wt.createWater(WORLD_X[0], WORLD_X[1], g.c.platforms); roofCache = null; if (mask) S.setMask(g, mask); padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; moveCamera(0, true); }
 
 // ---------- tuning panel ----------
 // Sliders for the feel numbers in S.P. Changes apply at once, are saved on
