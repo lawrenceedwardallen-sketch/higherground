@@ -69,6 +69,8 @@ Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one 
 
 ## Questions for Law
 
+- Keep passing in front of building walls while flying/swinging (d21), or should walls stop her again? Kept for now.
+
 - Demo: is outside water harmless the right call (no swim timer)? Is the stairwell's 5 s of air under a flooded floor too harsh or too soft?
 
 - What caused the flood, and how much does the game say?
