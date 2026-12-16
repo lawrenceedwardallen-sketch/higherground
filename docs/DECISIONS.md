@@ -4,6 +4,7 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-16 | ▲ float on the parasol stays as is for now (about 12 to 1 with ▶). Revisit when levels need it. | Law: "You can keep it for now". |
 | 2026-12-16 | Parasol glide distance approved: about 4.4 across for every 1 down while holding ▶ (from a pole top 470 up: about 2000 across, 6.4 s). Logged in the rulebook. Open: holding ▲ too gives about 12 to 1 (5600 across), which may be too strong for level design. | Law, of his glide in the d14 recording: "Check the distance I floated. It felt right." |
 | 2026-12-16 | The parasol room is a small test room, not a level: start roof, one sling pole, three roofs to land on (near, middle, far), nothing to finish. | Law: "i wanted a parasol test room. Not a whole level". |
 | 2026-12-16 | Parasol room (`?room=parasol`, on the bar as 2): a tall pole to sling off, then glides of 700, 850, 1000 (onto a narrow roof) and 1150, a tall pole at each roof's far edge to sling again; every roof a restart point. Sharper parasol: steer 1600, top speed 420, ▲ float 0.35, the fall responds faster (12), and letting go of ◀ ▶ drifts her to a stop (drag 0.8 only when not steering) for precise landings. The route bot glides now. | Law: "Gimme a parasol level. Gimme a pole to start so i can sling up and hit the parasol. Gimme even more control tho." |
