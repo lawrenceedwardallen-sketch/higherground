@@ -221,3 +221,20 @@ console.log('review fixes: passed');
   assert.ok(!w.hero.under && w.hero.air >= S.P.breath - 0.01, 'diving in open water costs no air');
 }
 console.log('ghost poles: passed');
+// Hooking something below her zips her down onto it.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 400, w: 200, top: -60, kind: 'block' }] }));
+  put(g, { x: 300, y: -400, state: 'air', vx: 100, vy: 0 });
+  assert.ok(S.shootAt(g, 500, -60), 'hooks the roof below');
+  run(g, 0.6);
+  assert.equal(g.hero.state, 'ground', `landed (${g.hero.state})`);
+  assert.ok(Math.abs(g.hero.x - 500) < 20 && Math.abs(g.hero.y - (-60 - S.P.halfH)) < 1, `on that spot (${Math.round(g.hero.x)},${Math.round(g.hero.y)})`);
+  assert.ok(g.events.includes('zip'));
+}
+// Forgiving aim: a touch near a slick wall and a hookable ledge takes the ledge.
+{
+  const g = S.createGame(level({ blocks: [{ x: 200, y: -400, w: 60, h: 200, surf: 'nohook' }, { x: 262, y: -330, w: 40, h: 10 }] }));
+  const hit = S.pickAt(g, 258, -320);
+  assert.ok(hit && !hit.nohook, 'chose the hookable ledge over the nearer slick wall');
+}
+console.log('zip and aim: passed');

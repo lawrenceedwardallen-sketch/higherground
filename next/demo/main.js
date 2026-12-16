@@ -195,6 +195,7 @@ function drawRope() {
   const h = g.hero, hx = sx(h.x), hy = sy(h.y - S.P.handUp);
   let ex = null, ey = null, miss = false;
   if (h.rope) { ex = h.rope.x; ey = h.rope.y; }
+  else if (h.zip) { ex = h.zip.x; ey = h.zip.y; }
   else if (h.hook) { const k = Math.min(1, h.hook.t / Math.max(1e-3, h.hook.dur)); ex = h.x + (h.hook.x - h.x) * k; ey = h.y - S.P.handUp + (h.hook.y - h.y + S.P.handUp) * k; miss = h.hook.miss; }
   if (ex === null) return;
   ctx.strokeStyle = 'rgba(38,28,18,.6)'; ctx.lineWidth = Math.max(2.4, 3.6 * s);

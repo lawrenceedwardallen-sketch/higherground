@@ -27,14 +27,15 @@
 
 export const P = {
   gravity: 1500,
-  maxRope: 420,        // how far the hook reaches
+  maxRope: 550,        // how far the hook reaches (Law's setting)
   minRope: 34,
   swingAssist: 260,    // extra push along the swing in the way she's already moving (keeps arcs lively)
   launch: 380,         // shot from a roof: the yank that lifts her off her feet into the swing
   clearReel: 520,      // a rope that would drag her through the water shortens itself this fast
   waterPull: 600,      // hooked from the water: the rope hauls her out this fast
   maxSpeed: 1100,      // nothing goes faster than this
-  pick: 26,            // a touch this close to something solid counts as on it
+  pick: 56,            // a touch this close to something solid counts as on it (forgiving: a thumb isn't precise)
+  zipSpeed: 1000,      // hooking something below her zips her down to it this fast
   jumpOff: 430,        // jump while on the rope: let go and spring up
   waterLeap: 560,      // jump while swimming: leap out of the water
   hookSpeed: 4200,     // how fast the hook flies out
@@ -42,7 +43,7 @@ export const P = {
   releaseLift: 80,    // a pop upward on release
   releaseForward: 120, // and a push forward, the way she's going
   airDrag: 0.04,       // per second
-  airSlow: 0.85,       // in the air (not on the rope) she moves at this fraction of normal speed: same arcs, more hang time
+  airSlow: 0.75,       // in the air (not on the rope) she moves at this fraction of normal speed: same arcs, more hang time
   airBrake: 0.8,       // free flight (not on the rope): sideways speed lost per second, so a fling has a strong start and a short tail
   hopUp: 470,          // jump
   walk: 175,           // running speed on a roof
@@ -367,7 +368,10 @@ export function pickAt(g, wx, wy) {
     // A ledge is its top edge: on something thin, only a touch at the top
     // counts (not its underside).
     const ledge = r.ledge && cy - r.y0 < Math.min(P.pick, (r.y1 - r.y0) / 2) ? r : null;
-    if (dist <= P.pick && (!best || dist < best.dist - 0.5)) best = { x: cx, y: cy, dist, ledge, solid: r, nohook: r.surf === 'nohook' };
+    if (dist > P.pick) continue;
+    const cand = { x: cx, y: cy, dist, ledge, solid: r, nohook: r.surf === 'nohook' };
+    // Something hookable near the touch beats something slick nearer to it.
+    if (!best || (best.nohook && !cand.nohook) || (best.nohook === cand.nohook && dist < best.dist - 0.5)) best = cand;
   }
   return best;
 }
@@ -502,6 +506,13 @@ function attach(g) {
     g.events.push('yank');
     return;
   }
+  if (k.y > h.y + 10 && h.state !== 'climb') {
+    // Below her: no swing, she zips straight down to it.
+    h.zip = { x: k.x, y: k.y, ledge: k.ledge || null };
+    h.state = 'air'; h.wall = null; h.perch = null; h.held = false;
+    g.events.push('zip');
+    return;
+  }
   const dx = k.x - h.x, dy = k.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
   // The rope is as long as the shot. If the bottom of that arc would drag
   // her through the water, it will shorten itself smoothly to clear it.
@@ -548,6 +559,7 @@ export function step(g, dt) {
     if (h.hook.t >= h.hook.dur) { if (h.hook.miss) h.hook = null; else attach(g); }
   }
 
+  if (h.zip) return stepZip(g, dt);
   if (h.state === 'swim') {
     // Up at a wall or pole: grab it.
     if (tryGrab(g, h)) return;
@@ -709,6 +721,29 @@ function step2(g, dt, onRope, dir) {
 
   checkDetection(g, dt);
   checkRescue(g);
+}
+
+// Zipping down to a spot below her: straight there, feet first, landing on
+// it if it's a top; anything in the way stops the zip and she drops.
+function stepZip(g, dt) {
+  const h = g.hero, z = h.zip;
+  let tx = z.x, ty = z.y - P.halfH;
+  if (z.ledge) tx = Math.max(z.ledge.x0 + P.halfW, Math.min(z.ledge.x1 - P.halfW, tx));
+  const dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy), stp = P.zipSpeed * dt;
+  const k = d <= stp ? 1 : stp / d;
+  h.vx = dx / (d || 1) * P.zipSpeed; h.vy = dy / (d || 1) * P.zipSpeed;
+  if (dx) h.face = Math.sign(dx);
+  const res = collide(g, h.x, h.y, h.x + dx * k, h.y + dy * k);
+  h.x = res.x; h.y = res.y;
+  if (res.landed) {
+    h.zip = null; h.state = 'ground'; h.vx = 0; h.vy = 0; h.landT = 0.2; h.impact = 300;
+    g.events.push('land');
+    if (!h.lit && !res.box.plat?.float) setCheckpoint(g);
+  } else if (res.hitX || res.ceiling || k === 1) {
+    h.zip = null; h.vx *= 0.1; h.vy = Math.min(h.vy, 0) * 0.1;
+  }
+  if (h.y - P.halfH * 0.3 > g.waterY) { h.zip = null; h.state = 'swim'; h.swimT = 0; h.vx *= 0.3; h.vy *= 0.2; g.events.push('splash'); }
+  checkDetection(g, dt); checkRescue(g);
 }
 
 function stepSwim(g, dt) {
@@ -887,7 +922,7 @@ export function respawn(g) {
   const h = g.hero, cw = h.checkpoint.water;
   if (cw) { g.waterY = cw.y; g.surge.k = cw.k; g.surge.active = cw.active && { ...cw.active }; floatAll(g); }
   for (const q of g.solids) q.broken = false;
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false });
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false });
   g.dir = 0;
   g.events.push('respawn');
 }

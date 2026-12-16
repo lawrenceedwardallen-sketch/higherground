@@ -517,6 +517,7 @@ function stepRope(dt) {
   const hand = { x: h.x, y: h.y - S.P.handUp };
   let end = null, len = 0, hookFlying = false;
   if (h.rope) { end = { x: h.rope.x, y: h.rope.y }; len = h.rope.len; }
+  else if (h.zip) { end = { x: h.zip.x, y: h.zip.y }; len = Math.hypot(end.x - hand.x, end.y - hand.y); }
   else if (h.hook) {
     const f = Math.min(1, h.hook.t / h.hook.dur);
     end = { x: hand.x + (h.hook.x - hand.x) * f, y: hand.y + (h.hook.y - hand.y) * f };
