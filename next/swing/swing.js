@@ -161,7 +161,9 @@ export function solidsOf(c) {
 // Free boxes from the level's blocks. Each is both something to collide
 // with and something to hook (its top edge is a ledge).
 function blocksOf(c) {
-  return (c.blocks || []).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: true, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, block: b }));
+  // Poles (block.post) are for hooking and climbing only: she swings past
+  // them, never into them.
+  return (c.blocks || []).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: true, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, ghost: !!b.post, block: b }));
 }
 // Does the line from her hand to a spot pass through anything opaque?
 // (Touching the spot's own surface is fine; going through its body isn't.)
@@ -709,11 +711,12 @@ function stepSwim(g, dt) {
   // she's under water and holding her breath.
   let rest = W + P.halfH * 0.55, ceil = -Infinity;
   for (const b of g.boxes) {
-    if (b.broken || (b.plat && b.plat.float) || h.x + P.halfW <= b.x0 || h.x - P.halfW >= b.x1) continue;
+    if (b.broken || b.ghost || (b.plat && b.plat.float) || h.x + P.halfW <= b.x0 || h.x - P.halfW >= b.x1) continue;
     if (b.y1 <= h.y + 2 && b.y1 > ceil) ceil = b.y1;
   }
   const minY = ceil + P.halfH + 1;
-  if (rest < minY) rest = minY;
+  const pinned = rest < minY;
+  if (pinned) rest = minY;
   h.vy += (rest - h.y) * 30 * dt; h.vy *= Math.max(0, 1 - 6 * dt);
   const dir = g.dir || 0;
   if (dir) h.vx += (dir * P.swimSpeed - h.vx) * Math.min(1, 4 * dt);
@@ -721,14 +724,14 @@ function stepSwim(g, dt) {
   h.x += h.vx * dt; h.y += h.vy * dt;
   if (h.y < minY) { h.y = minY; h.vy = Math.max(0, h.vy); }
   if (Math.abs(h.vx) > 5) h.face = Math.sign(h.vx);
-  h.under = W < h.y - P.halfH * 0.7;   // the water is over her mouth
+  h.under = pinned && W < h.y - P.halfH * 0.7;   // held under a ceiling with the water over her mouth
   if (h.under) {
     h.air -= dt;
     if (h.air <= 0) { g.events.push('drown'); respawn(g); return; }
   } else h.air = Math.min(P.breath, h.air + dt * 2);
   // Low things can be climbed onto from the water.
   for (const b of g.boxes) {
-    if (b.broken || b.y0 < W - P.climbOut || b.y0 > W + 2 || b.y1 <= h.y - P.halfH) continue;   // not one overhead
+    if (b.broken || b.ghost || b.y0 < W - P.climbOut || b.y0 > W + 2 || b.y1 <= h.y - P.halfH) continue;   // not one overhead
     if (h.x + P.halfW > b.x0 - 6 && h.x - P.halfW < b.x1 + 6 && !g.boxes.some((q) => q !== b && !q.broken && q.y1 <= b.y0 && q.y1 > b.y0 - P.halfH * 2 && h.x + P.halfW > q.x0 && h.x - P.halfW < q.x1)) {
       h.x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
       h.y = b.y0 - P.halfH; h.vx = 0; h.vy = 0; h.state = 'ground'; h.landT = 0.25;
@@ -738,7 +741,7 @@ function stepSwim(g, dt) {
   }
   // Higher walls stop her.
   for (const b of g.boxes) {
-    if (b.broken || b.y0 >= W - P.climbOut && b.y0 <= W + 2) continue;
+    if (b.broken || b.ghost || b.y0 >= W - P.climbOut && b.y0 <= W + 2) continue;
     if (b.y0 > h.y + P.halfH || b.y1 < h.y - P.halfH) continue;
     if (h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1) {
       h.x = h.vx > 0 ? b.x0 - P.halfW : b.x1 + P.halfW; h.vx = 0;
@@ -846,7 +849,7 @@ function stepClimb(g, dt) {
   if (tap && (w.post || tap === -w.side)) { leapOff(g, tap); return; }
   if (vd < 0) {                                              // up, unless a floor or ceiling is in the way
     const ny = h.y - P.climbSpeed * dt, head = ny - P.halfH;
-    const blocked = g.boxes.some((b) => !b.broken && b !== (w.box || null) && b.plat !== w.ledge && h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1 && b.y1 > head && b.y1 <= h.y - P.halfH + 0.5);
+    const blocked = g.boxes.some((b) => !b.broken && !b.ghost && b !== (w.box || null) && b.plat !== w.ledge && h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1 && b.y1 > head && b.y1 <= h.y - P.halfH + 0.5);
     if (!blocked) h.y = ny;
   }
   else if (vd > 0) {                                        // down
@@ -886,7 +889,7 @@ export function respawn(g) {
 export function collide(g, ox, oy, nx, ny) {
   const out = { x: nx, y: ny, landed: false, hitX: false, ceiling: false, platform: null, box: null };
   for (const b of g.boxes) {
-    if (b.broken) continue;
+    if (b.broken || b.ghost) continue;
     const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
     const inX = nx + P.halfW > l && nx - P.halfW < r;
     // Landing: feet cross the top from above.

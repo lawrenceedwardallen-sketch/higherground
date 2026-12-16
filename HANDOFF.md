@@ -38,9 +38,22 @@ Reviewed by a fresh agent before pushing; fixed from it: a touch at the waterlin
 
 Known: the bot plays without drones (it would need to learn hiding), so 'finished' says nothing about the shaft drone; the stairwell flood never reaches a perfect bot (it's there for a person who fumbles); the swing prototype's build is s23 (physics changed underneath it, same behaviour).
 
+## Test rooms (d2)
+
+Law played the d1 demo and couldn't finish it (recording 2026-12-16): poles were solid so swings off them slammed into them; the billboard, the most obvious target, was slick; after the low route drowned the only way up was slow pole climbing; air dots showed in open water. Law stopped the rebuild: the process was wrong (the agent designed alone, on paper, and checked with a bot that plays nothing like a person). New process, from research (paper sketch → blockout → playtest loop; Celeste's in-house editor and short rooms; Nintendo's introduce/develop/twist/resolve; one mechanic per level):
+
+1. Test rooms (now): `next/demo/rooms.js`, played at `/next/demo/?room=spacing` (bar at the top switches rooms). Six rooms, each one thing with labelled variations: pole spacing (gaps 300–660), anchor height (140–380 above the roof), pole chains (240–400 apart), climbing (walls 140–400, a pole), rising water (6, 12, 24 px/s), surfaces (rotten, slick, indoor). Law plays and says which version of each feels best; those become the numbers for levels.
+2. Then short rooms, one idea each, built from those numbers; Law plays each as it's made.
+3. Later a simple on-phone editor for nudging things.
+4. ChatGPT for ideas and concept paintings per area, not layouts.
+
+Physics fixes in d2: poles (`block.post`) don't collide (hook and climb only, `ghost`), like the painted course; `h.under` only when pinned under a ceiling. Camera (demo renderer): about 540 world px tall, she sits below the middle so anchors 400+ above the water are on screen.
+
+The d1 demo level is still at `/next/demo/` but is not the way forward; don't tune it.
+
 ## Next
 
-Law plays the demo on his phone and says what to change. Then tune the level, then art for it (screenshots of each section as paint-over prompts).
+Law's verdict on each test room. Then the first short room built from those numbers.
 
 ## Questions for Law
 

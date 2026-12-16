@@ -1,0 +1,132 @@
+// Test rooms: small spaces that each test one thing, with labelled
+// variations side by side, so Law can play them and say which feels right.
+// The answers become the numbers real levels are built from (how far apart
+// poles go, how high anchors sit, how tall a wall can be before climbing
+// gets dull, how fast the water should rise).
+//
+// Coordinates as in level.js: x right, y DOWN, water at y = 0, she's about
+// 60 tall, the hook reaches 420.
+const H = 22;
+const deep = 600;
+const roof = (x, w, top, kind = 'brick') => ({ x, w, top, kind });
+const post = (x, top, w = 14) => ({ x: x - w / 2, y: top, w, h: deep - top, post: true, kind: 'pole' });
+const base = (extra) => ({
+  props: [], scenery: [], cover: [], drones: [], blocks: [], swimTime: Infinity,
+  water: { y: 0, surges: [] }, zones: [], backs: [], labels: [], ...extra,
+});
+
+// 1. How far apart can two roofs be with one pole between them?
+function spacing() {
+  const platforms = [roof(-240, 440, -120)], blocks = [], labels = [], route = [[60, -142]];
+  let x = 200;
+  for (const gap of [300, 420, 540, 660]) {
+    blocks.push(post(x + gap / 2, -400));
+    labels.push({ x: x + gap / 2, y: 34, text: `gap ${gap}` });
+    route.push([x + gap / 2, -300], [x + gap + 60, -142]);
+    x += gap;
+    platforms.push(roof(x, 220, -120));
+    x += 220;
+  }
+  return base({ name: 'Pole spacing', hint: 'One pole between two roofs. The gap gets wider each time.', length: x + 200, start: { x: 60, y: -120 }, platforms, blocks, labels, route, survivor: { x: x - 60, y: -120 } });
+}
+
+// 2. How high should an anchor be? Same gap, the pole gets taller.
+function height() {
+  const platforms = [roof(-240, 440, -120)], blocks = [], labels = [], route = [[60, -142]];
+  let x = 200;
+  const gap = 480;
+  for (const above of [140, 220, 300, 380]) {
+    const top = -120 - above;
+    blocks.push(post(x + gap / 2, top));
+    labels.push({ x: x + gap / 2, y: 34, text: `pole ${above} above the roof` });
+    route.push([x + gap / 2, -200], [x + gap + 60, -142]);
+    x += gap;
+    platforms.push(roof(x, 220, -120));
+    x += 220;
+  }
+  return base({ name: 'Anchor height', hint: 'Same gap every time. The pole gets taller.', length: x + 200, start: { x: 60, y: -120 }, platforms, blocks, labels, route, survivor: { x: x - 60, y: -120 } });
+}
+
+// 3. Swinging pole to pole over water, no roofs between.
+function chain() {
+  const platforms = [roof(-240, 440, -120)], blocks = [], labels = [], route = [[60, -142]];
+  let x = 200;
+  for (const sp of [240, 320, 400]) {
+    labels.push({ x: x + sp * 2.5, y: 34, text: `poles ${sp} apart` });
+    for (let i = 1; i <= 4; i += 1) { blocks.push(post(x + sp * i, -420)); route.push([x + sp * i, -260]); }
+    x += sp * 5;
+    platforms.push(roof(x, 240, -140));
+    route.push([x + 60, -162]);
+    x += 240;
+  }
+  return base({ name: 'Pole chains', hint: 'Four poles over the water, then a roof. Each set is further apart.', length: x + 200, start: { x: 60, y: -120 }, platforms, blocks, labels, route, survivor: { x: x - 60, y: -140 } });
+}
+
+// 4. Climbing: how tall before it gets dull?
+function climb() {
+  const platforms = [roof(-240, 440, -120)], blocks = [], labels = [], route = [[60, -142]];
+  let x = 360;
+  for (const tall of [140, 260, 400]) {
+    platforms.push(roof(x, 200, -tall, 'concrete'));
+    labels.push({ x: x + 100, y: 34, text: `wall ${tall} · about ${Math.round(tall / 55)} s` });
+    route.push([x - 20, -20], [x + 100, -tall - H]);
+    x += 360;
+  }
+  blocks.push(post(x, -360));
+  labels.push({ x, y: 34, text: 'pole 360' });
+  route.push([x, -200]);
+  platforms.push(roof(x + 160, 220, -300));
+  route.push([x + 220, -322]);
+  return base({ name: 'Climbing', hint: 'Drop in and climb out (hold ▲ at the wall). The walls get taller.', length: x + 600, start: { x: 60, y: -120 }, platforms, blocks, labels, route, survivor: { x: x + 320, y: -300 } });
+}
+
+// 5. Rising water: three speeds, a staircase of roofs to stay ahead on.
+function rising() {
+  const platforms = [roof(-240, 440, -120)], blocks = [], labels = [], route = [[60, -142]], surges = [];
+  let x = 260, top = -120;
+  for (const [rate, steps] of [[6, 4], [12, 4], [24, 4]]) {
+    surges.push({ when: { x: x - 40 }, to: top - steps * 50 + 20, rate });
+    labels.push({ x: x + 400, y: top + 40, text: `water ${rate} px/s` });
+    for (let i = 0; i < steps; i += 1) {
+      top -= 50;
+      platforms.push(roof(x, 160, top, i % 2 ? 'plaster' : 'brick'));
+      if (i % 2 === 1) blocks.push(post(x + 200, top - 230));
+      route.push([x + 80, top - H]);
+      x += 260;
+    }
+  }
+  return base({ name: 'Rising water', hint: 'The water follows you up three times, faster each time.', length: x + 300, start: { x: 60, y: -120 }, platforms, blocks, labels, route, survivor: { x: x - 160, y: top },
+    water: { y: 0, surges } });
+}
+
+// 6. Surfaces: can you read slick, rotten and indoor at a glance?
+function surfaces() {
+  const platforms = [roof(-240, 440, -120)];
+  const blocks = [
+    // rotten beam over a gap, a sound pole after it
+    { x: 300, y: -420, w: 140, h: 12, surf: 'rotten', kind: 'beam' },
+    post(600, -400),
+    // a slick glass tower with a hookable steel lip on top
+    { x: 860, y: -560, w: 200, h: 1160, surf: 'nohook', kind: 'glass' },
+    { x: 860, y: -572, w: 200, h: 12, kind: 'lip' },
+    // a two-storey room: walls and floors are opaque; hook the gap's edge
+    { x: 1300, y: -560, w: 20, h: 290, surf: 'nohook', kind: 'wall', opaque: true },   // door below it
+    { x: 1700, y: -560, w: 20, h: 440, surf: 'nohook', kind: 'wall', opaque: true },
+    { x: 1320, y: -360, w: 230, h: 16, kind: 'floor', opaque: true }, { x: 1620, y: -360, w: 80, h: 16, kind: 'floor', opaque: true },
+    { x: 1300, y: -560, w: 250, h: 20, surf: 'nohook', kind: 'roof', opaque: true }, { x: 1550, y: -560, w: 20, h: 20, kind: 'lip', opaque: true },
+    { x: 1620, y: -560, w: 20, h: 20, kind: 'lip', opaque: true }, { x: 1640, y: -560, w: 80, h: 20, surf: 'nohook', kind: 'roof', opaque: true },
+  ];
+  platforms.push(roof(700, 120, -140), roof(1100, 120, -180), roof(1300, 420, -180, 'concrete'), roof(1900, 260, -300));
+  const labels = [
+    { x: 370, y: 34, text: 'brown: holds one swing, then snaps' },
+    { x: 960, y: 34, text: 'dark: slick (no hook, no grip)' },
+    { x: 1510, y: 34, text: 'indoors: the hook can’t pass floors' },
+  ];
+  return base({ name: 'Surfaces', hint: 'Grey hooks and climbs. Dark is slick. Brown snaps. Indoors, floors block the hook.', length: 2300, start: { x: 60, y: -120 }, platforms, blocks, labels,
+    backs: [{ x: 1300, y: -560, w: 420, h: 380 }],
+    route: [[60, -142], [600, -260], [760, -162], [960, -594], [1160, -202], [1400, -202], [1590, -382], [1600, -582], [2000, -322]],
+    survivor: { x: 2080, y: -300 } });
+}
+
+export const ROOMS = { spacing, height, chain, climb, rising, surfaces };
+export const ROOM_ORDER = ['spacing', 'height', 'chain', 'climb', 'rising', 'surfaces'];

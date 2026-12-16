@@ -62,16 +62,22 @@
   #air { position: absolute; left: 50%; top: calc(56px + var(--st)); transform: translateX(-50%); display: flex; gap: 5px; pointer-events: none; }
   #air i { width: 11px; height: 11px; border-radius: 50%; background: rgba(220,240,255,.9); box-shadow: 0 0 0 1.5px rgba(20,40,56,.6); }
   #air i.gone { background: rgba(220,240,255,.15); }
+  #rooms { position: absolute; left: 50%; top: calc(8px + var(--st)); transform: translateX(-50%); display: flex; gap: 6px; align-items: center; }
+  #rooms button { width: 36px; height: 36px; border-radius: 18px; border: 1px solid rgba(255,248,236,.3); background: rgba(24,30,38,.35); color: rgba(255,248,236,.9); font-weight: 700; font-size: 14px; }
+  #rooms button.on { background: rgba(255,207,107,.85); color: #3a2a1a; }
+  #rooms span { color: rgba(255,248,236,.95); font-size: 13px; font-weight: 600; margin-left: 4px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  #hint { top: calc(52px + var(--st)) !important; white-space: normal !important; max-width: 70%; text-align: center; }
   #build { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; color: rgba(255,255,255,.45); pointer-events: none; }
 </style>
 <script type="importmap">
 { "imports": {
-  "../swing/swing.js": "../swing/swing.js?v=d1",
-  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d1",
-  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d1",
-  "../swing/sound.js": "../swing/sound.js?v=d1",
-  "./level.js": "./level.js?v=d1",
-  "./main.js": "./main.js?v=d1"
+  "../swing/swing.js": "../swing/swing.js?v=d2",
+  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d2",
+  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d2",
+  "../swing/sound.js": "../swing/sound.js?v=d2",
+  "./level.js": "./level.js?v=d2",
+  "./rooms.js": "./rooms.js?v=d2",
+  "./main.js": "./main.js?v=d2"
 } }
 </script>
 </head>
@@ -84,12 +90,13 @@
   <div class="ctl" id="pad"><div id="padU">▲</div><div id="padL">◀</div><div id="padR">▶</div><div id="padD">▼</div></div>
   <div class="ctl" id="jump">⤒</div>
   <div id="hint">Blockout · grey hooks · dark is slick · brown snaps · the water rises when you move on</div>
+  <div id="rooms"></div>
   <div id="surge">▲ the water is rising</div>
   <div id="air"></div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the demo level.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">demo blockout · d1</div>
+  <div id="build">demo blockout · d2</div>
 </div>
-<script type="module" src="./main.js?v=d1"></script>
+<script type="module" src="./main.js?v=d2"></script>
 </body>
 </html>

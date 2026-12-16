@@ -208,3 +208,16 @@ console.log('drones and walls: passed');
   assert.equal(S.pickAt(g, 595, 5), null, 'painted course: a touch in the water beside a roof misses');
 }
 console.log('review fixes: passed');
+// Poles are ghosts to collision: swinging from a pole's top past it, she
+// doesn't hit it. Bobbing in open water never counts as under.
+{
+  const g = S.createGame(level({ blocks: [{ x: 300, y: -380, w: 14, h: 980, post: true }] }));
+  put(g, { x: 200, y: -100 - S.P.halfH, state: 'ground' });
+  S.shootAt(g, 307, -380); run(g, 0.9);
+  assert.ok(g.hero.x > 320, `swung past the pole (x ${Math.round(g.hero.x)})`);
+  const w = S.createGame(level());
+  put(w, { x: 400, y: -40, state: 'air', vy: 600 }); run(w, 2);
+  assert.equal(w.hero.state, 'swim');
+  assert.ok(!w.hero.under && w.hero.air >= S.P.breath - 0.01, 'diving in open water costs no air');
+}
+console.log('ghost poles: passed');

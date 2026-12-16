@@ -9,6 +9,7 @@ import * as S from '../swing/swing.js';
 import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
 import { demoLevel } from './level.js';
+import { ROOMS, ROOM_ORDER } from './rooms.js';
 
 const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
@@ -38,7 +39,10 @@ const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 
 // ---------- game ----------
-let g = S.createGame(demoLevel());
+// ?room=<name> plays a test room (rooms.js); otherwise the demo level.
+let room = ROOMS[params.get('room')] ? params.get('room') : null;
+const makeLevel = () => (room ? ROOMS[room]() : demoLevel());
+let g = S.createGame(makeLevel());
 
 // ---------- layout and camera ----------
 let W = 0, H = 0, DPR = 1, s = 1, sBase = 1;
@@ -56,7 +60,9 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = gameEl.clientWidth; H = gameEl.clientHeight;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-  sBase = Math.min(W / 760, H / 480);
+  // About 540 world px top to bottom: enough to see anchors 400+ above
+  // the water while she's down at roof height.
+  sBase = Math.min(W / 860, H / 540);
   if (!s || s === 1) s = sBase;
 }
 window.addEventListener('resize', resize);
@@ -88,8 +94,10 @@ function moveCamera(dt, snap) {
   camLead += (want - camLead) * k(1.6);
   const tx = Math.max(-260 + (W / 2) / s, Math.min(g.c.length - (W / 2) / s + 160, h.x + camLead));
   cam.x += (tx - cam.x) * k(3.5);
-  const lowest = g.waterY - (0.28 * H) / s;
-  cam.y += (Math.min(h.y + 20, lowest) - cam.y) * k(2.5);
+  // Look up: she sits a bit below the middle, so what she'll hook next is
+  // on screen; the water never rises above the bottom seventh.
+  const viewH = H / s, lowest = g.waterY - 0.36 * viewH;
+  cam.y += (Math.min(h.y - 0.12 * viewH, lowest) - cam.y) * k(2.5);
 }
 
 // ---------- drawing ----------
@@ -243,6 +251,18 @@ function drawMarks(now) {
     }
   }
 }
+function drawLabels() {
+  ctx.font = `600 ${Math.max(11, Math.round(15 * s))}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const l of g.c.labels || []) {
+    const x = sx(l.x), y = sy(l.y);
+    if (x < -200 || x > W + 200 || y < -40 || y > H + 40) continue;
+    const w = ctx.measureText(l.text).width + 14;
+    ctx.fillStyle = 'rgba(24,30,38,.55)'; ctx.fillRect(x - w / 2, y - 11, w, 22);
+    ctx.fillStyle = 'rgba(255,248,236,.95)'; ctx.fillText(l.text, x, y + 1);
+  }
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+}
 function draw(now, dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawSky(now);
@@ -254,6 +274,7 @@ function draw(now, dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   for (const b of g.boxes) if (b.plat && b.plat.float) drawBox(b);
   drawWater(now);
+  drawLabels();
   drawDrones(now);
   drawMarks(now);
   // HUD
@@ -339,9 +360,20 @@ $('full').onclick = async () => { try { await document.documentElement.requestFu
 let hintTimer = setTimeout(() => {}, 0);
 function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = '0'; }, 4000); }
 $('back').onclick = () => { location.href = '../'; };
+// Test rooms: a bar to jump between them; the end card goes to the next one.
+function roomBar() {
+  const bar = $('rooms');
+  if (!room) { bar.style.display = 'none'; return; }
+  bar.innerHTML = ROOM_ORDER.map((k, i) => `<button data-k="${k}" class="${k === room ? 'on' : ''}">${i + 1}</button>`).join('') + `<span>${g.c.name}</span>`;
+  bar.querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.k); });
+  $('hint').textContent = g.c.hint || '';
+  $('card').querySelector('span').textContent = 'Room done. Which version felt best?';
+  $('again').textContent = ROOM_ORDER.indexOf(room) < ROOM_ORDER.length - 1 ? 'Next room' : 'Back to room 1';
+}
+function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '&debug' : ''}`); restart(); roomBar(); $('hint').style.opacity = '1'; hideHint(); }
 $('restart').onclick = () => restart();
-$('again').onclick = () => restart();
-function restart() { g = S.createGame(demoLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
+$('again').onclick = () => { if (!room) return restart(); const i = ROOM_ORDER.indexOf(room); go(ROOM_ORDER[(i + 1) % ROOM_ORDER.length]); };
+function restart() { g = S.createGame(makeLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
 setInterval(() => { $('padU').classList.toggle('hintOn', S.canGrab(g) && g.hero.state !== 'climb'); }, 150);
 
 // ---------- loop ----------
@@ -369,6 +401,7 @@ resize();
 moveCamera(0, true);
 if (!debug) $('build').style.display = 'none';
 if (rec) $('hint').style.display = 'none';
+roomBar();
 if (!rec) requestAnimationFrame(frame);
 else {
   let clock = 0;

@@ -20,7 +20,11 @@ Done when:
 - 60 fps on an emulated mid-range phone at 4x CPU throttle
 - Law says the swing feels right in the first 30 seconds
 
-## P1.5: Demo level blockout (built d1, waiting on Law's play)
+## P1.5: Level design (d1 demo failed Law's play; now test rooms, d2)
+
+Test rooms at `/next/demo/?room=spacing` set the numbers; then short rooms one idea each. The d1 demo below is kept for reference only.
+
+### d1 demo (superseded)
 
 `next/demo/`. The level is data (`next/demo/level.js`), drawn as grey shapes; art comes after it's fun.
 
