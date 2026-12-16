@@ -140,16 +140,13 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   assert.ok(g.events.includes('release') && !g.hero.rope);
 }
 
-// Water: fall in, float, swim to the car and climb out.
+// Water: fall in and float at the surface.
 {
   const g = S.createGame();
-  Object.assign(g.hero, { x: 900, y: -40, vx: 0, vy: 0, state: 'air' });
+  Object.assign(g.hero, { x: 1300, y: -40, vx: 0, vy: 0, state: 'air' });
   run(g, 1);
   assert.equal(g.hero.state, 'swim');
   assert.ok(Math.abs(g.hero.y) < 20, 'floating at the surface');
-  S.setDir(g, 1); // swim right
-  for (let i = 0; i < 600 && g.hero.state === 'swim'; i += 1) S.step(g, DT);
-  assert.equal(g.hero.state, 'ground', 'climbed onto the car');
 }
 
 // Too long in the water: back to the checkpoint.
@@ -159,6 +156,42 @@ const run = (g, sec) => { for (let i = 0; i < sec / DT; i += 1) S.step(g, DT); }
   run(g, S.P.swimTime + 0.5);
   assert.ok(g.events.includes('respawn'));
   assert.equal(g.hero.state, 'ground');
+}
+
+// Climbing: swim into a building, climb it with the pad, pull up onto the roof.
+{
+  const g = S.createGame();
+  Object.assign(g.hero, { x: 560, y: 12, state: 'swim', vx: 0, vy: 0 });
+  S.setDir(g, 1);
+  for (let i = 0; i < 4 / DT && g.hero.state !== 'ground'; i += 1) S.step(g, DT);
+  assert.ok(g.events.includes('grab'), 'grabbed the wall');
+  assert.ok(g.events.includes('climbup') && g.hero.state === 'ground' && g.hero.y < -150, `climbed onto the roof (${g.hero.state} y=${g.hero.y | 0})`);
+}
+// Falling against a wall: cling, then wall-jump off it.
+{
+  const g = S.createGame();
+  Object.assign(g.hero, { x: 560, y: -80, state: 'air', vx: 200, vy: 0 });
+  run(g, 0.3);
+  assert.equal(g.hero.state, 'climb', 'clung to the wall instead of falling in');
+  S.jump(g);
+  assert.ok(g.hero.vx < 0 && g.hero.vy < 0 && g.events.includes('walljump'), 'wall jump');
+  run(g, 0.4);
+  assert.notEqual(g.hero.state, 'climb', 'flew off, not straight back on');
+}
+// Poles: steer into one from the water and shimmy up.
+{
+  const g = S.createGame();
+  Object.assign(g.hero, { x: 340, y: 12, state: 'swim', vx: 0, vy: 0 });
+  S.setDir(g, 1);
+  run(g, 1.5);
+  assert.ok(g.hero.state === 'climb' && g.hero.y < -60, `on the pole (${g.hero.state} y=${g.hero.y | 0})`);
+}
+// Debris floats in the gaps and can be climbed onto from the water.
+{
+  const g = S.createGame();
+  Object.assign(g.hero, { x: 922, y: 12, state: 'swim', vx: 0, vy: 0 });
+  S.setDir(g, 1); run(g, 1);
+  assert.equal(g.hero.state, 'ground', 'up on the crates');
 }
 
 // Drones: the beam spots her in the open, not under cover; caught sends her back.

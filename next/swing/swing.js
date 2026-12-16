@@ -29,6 +29,8 @@ export const P = {
   halfW: 9, halfH: 22, // body box (center to edge)
   handUp: 26,          // hand is this far above the body center
   swimSpeed: 150,
+  climbSpeed: 85,      // up a wall or pole, holding toward it
+  wallJumpX: 360, wallJumpY: 480,  // jump off a wall
   swimTime: 10,         // seconds in the water before she's pulled back to the checkpoint
   climbOut: 46,        // a platform this close above the water can be climbed onto
 };
@@ -74,6 +76,11 @@ export function course() {
       { x: 2880, w: 130, top: -14, kind: 'boat' },
       { x: 3220, w: 230, top: -185, kind: 'plaster' },
       { x: 3822, w: 112, top: -232, kind: 'tower' },
+      // Floating debris: stepping stones in the water.
+      { x: 930, w: 70, top: -14, kind: 'crates' },
+      { x: 2010, w: 70, top: -14, kind: 'crates' },
+      { x: 2700, w: 46, top: -10, kind: 'barrel' },
+      { x: 3560, w: 70, top: -14, kind: 'crates' },
     ],
     // Things that block a drone's light (the bus shelter's roof).
     cover: [{ x: 2330, y: -161, w: 190, h: 10 }],
@@ -284,6 +291,13 @@ export function jump(g) {
     g.events.push('springoff');
     return;
   }
+  if (h.state === 'climb') {
+    // Kick off the wall.
+    h.vx = -h.wall.side * P.wallJumpX; h.vy = -P.wallJumpY; h.face = -h.wall.side;
+    h.state = 'air'; h.wall = null; h.kickT = 0.25;
+    g.events.push('walljump');
+    return;
+  }
   if (h.state === 'swim') {
     // Leap out of the water.
     h.vy = -P.waterLeap; h.vx += (g.dir || h.face || 1) * 80; h.state = 'air'; h.y -= 6; h.swimT = 0;
@@ -324,8 +338,8 @@ function attach(g) {
   h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim' };
   if (P.bite) { h.vx += dx / d * P.bite; h.vy += dy / d * P.bite; }
   // Shot from a roof: she's pulled off her feet into the swing.
-  if (h.state === 'ground') { h.vx += dx / d * P.launch; h.vy += dy / d * P.launch; h.y -= 2; }
-  if (h.state === 'ground' || h.state === 'swim') h.state = 'air';
+  if (h.state === 'ground' || h.state === 'climb') { h.vx += dx / d * P.launch; h.vy += dy / d * P.launch; h.y -= 2; }
+  if (h.state === 'ground' || h.state === 'swim' || h.state === 'climb') { h.state = 'air'; h.wall = null; }
   g.events.push('attach');
 }
 
@@ -359,7 +373,13 @@ export function step(g, dt) {
     if (h.hook.t >= h.hook.dur) { if (h.hook.miss) h.hook = null; else attach(g); }
   }
 
-  if (h.state === 'swim') return stepSwim(g, dt);
+  if (h.state === 'swim') {
+    // Swimming into a wall: grab it.
+    const w = wallTouch(g, h, g.dir || 0, true);
+    if (w) { startClimb(g, w); return; }
+    return stepSwim(g, dt);
+  }
+  if (h.state === 'climb') return stepClimb(g, dt);
 
   // Integrate.
   const onRope = !!h.rope;
@@ -447,7 +467,7 @@ export function step(g, dt) {
     h.state = 'ground';
     if (h.rope && h.held) { /* stays hooked while reeling on the roof */ } else if (h.rope) h.rope = null;
     // A fresh landing on a roof (not a boat or wreck) is a checkpoint, unless a drone is on her.
-    if (was !== 'ground' && !h.lit && res.platform.kind !== 'raft' && res.platform.kind !== 'boat' && res.platform.kind !== 'car') {
+    if (was !== 'ground' && !h.lit && !['raft', 'boat', 'car', 'crates', 'barrel'].includes(res.platform.kind)) {
       h.checkpoint = { x: h.x, y: h.y };
     }
   } else if (h.state === 'ground' && !res.landed) {
@@ -458,6 +478,13 @@ export function step(g, dt) {
   if (h.landT > 0) h.landT -= dt;
   if (dir) h.face = dir;
   else if (Math.abs(h.vx) > 30 && h.state !== 'swing' && h.state !== 'ground') h.face = Math.sign(h.vx);
+
+  // Flying or falling into a wall (not on a rope): grab it.
+  if (h.kickT > 0) h.kickT -= dt;
+  if (!h.rope && h.state === 'air' && !(h.kickT > 0)) {
+    const w = wallTouch(g, h, g.dir || Math.sign(h.vx), res.hitX);
+    if (w) { startClimb(g, w); return; }
+  }
 
   // Into the water (unless a rope is hauling her out of it).
   if (h.y - P.halfH * 0.3 > 0 && !h.rope) {
@@ -501,9 +528,71 @@ function stepSwim(g, dt) {
   checkDetection(g, dt);
 }
 
+// ---------- climbing ----------
+// Walls are the sides of buildings; poles, posts and trunks can be climbed too.
+// A wall is { x: the face she clings to, side: which way it is from her,
+// top, bottom, ledge: the platform she can pull up onto, or null }.
+function climbables(g) {
+  if (g.climbs) return g.climbs;
+  const out = [];
+  for (const p of g.c.platforms) {
+    if (p.top > -40) continue;  // debris is stood on, not climbed
+    out.push({ x0: p.x, x1: p.x + p.w, top: p.top, ledge: p });
+  }
+  for (const p of g.c.props) {
+    const spec = PROPS[p.type];
+    const w = p.h * spec.aspect, left = p.x - w / 2, topY = spec.sink - p.h;
+    for (const [a, b, c2, d] of spec.boxes) {
+      const bw = (c2 - a) * w;
+      if (bw > 60 || (d - b) * p.h < Math.max(60, bw * 3)) continue;  // only tall, narrow posts and trunks
+      out.push({ x0: left + a * w, x1: left + c2 * w, top: topY + b * p.h, ledge: null, post: true });
+    }
+  }
+  g.climbs = out;
+  return out;
+}
+function wallTouch(g, h, dir, bumped) {
+  for (const c of climbables(g)) {
+    if (h.y + P.halfH < c.top + 6 || h.y - P.halfH > 2) continue;  // her body must overlap its height
+    if (c.post) {
+      // Poles: grab when she's across one and steering toward it.
+      if (!dir || h.x + P.halfW < c.x0 - 4 || h.x - P.halfW > c.x1 + 4) continue;
+      return { x: dir > 0 ? c.x0 : c.x1, side: dir, top: c.top, ledge: null, post: true };
+    }
+    // Building sides: grab when touching one, moving or steering into it.
+    if (Math.abs(h.x + P.halfW - c.x0) < 3 && (bumped || dir > 0 || h.vx > 0)) return { x: c.x0, side: 1, top: c.top, ledge: c.ledge };
+    if (Math.abs(h.x - P.halfW - c.x1) < 3 && (bumped || dir < 0 || h.vx < 0)) return { x: c.x1, side: -1, top: c.top, ledge: c.ledge };
+  }
+  return null;
+}
+function startClimb(g, w) {
+  const h = g.hero;
+  h.state = 'climb'; h.wall = w; h.vx = 0; h.vy = 0; h.face = w.side; h.rope = null; h.swimT = 0;
+  h.x = w.x - w.side * P.halfW;
+  if (h.y > -P.halfH * 0.6) h.y = -P.halfH * 0.6;  // pull up out of the water a little
+  g.events.push('grab');
+}
+function stepClimb(g, dt) {
+  const h = g.hero, w = h.wall, dir = g.dir || 0;
+  if (dir === w.side) h.y -= P.climbSpeed * dt;            // toward the wall: climb
+  else if (dir === -w.side) {                               // away: let go
+    h.state = 'air'; h.vx = dir * 60; h.wall = null; return;
+  }
+  // Over the top.
+  if (h.y + P.halfH <= w.top + 8) {
+    if (w.ledge) {
+      h.x = w.x + w.side * (P.halfW + 6); h.y = w.top - P.halfH;
+      h.state = 'ground'; h.landT = 0.2; h.wall = null;
+      if (!h.lit) h.checkpoint = { x: h.x, y: h.y };
+      g.events.push('climbup');
+    } else h.y = w.top + 8 - P.halfH;                       // top of a pole: hang there
+  }
+  checkDetection(g, dt);
+}
+
 export function respawn(g) {
   const h = g.hero;
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false });
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, swimT: 0, spotted: 0, held: false, wall: null });
   g.dir = 0;
   g.events.push('respawn');
 }

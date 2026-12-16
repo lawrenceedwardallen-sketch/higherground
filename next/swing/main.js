@@ -13,7 +13,7 @@ const ART = '../art/';
 const SPR = './sprites/';
 const images = {};
 function img(key, src) { const i = new Image(); i.src = src; images[key] = i; return i; }
-for (const n of ['hero-idle', 'hero-walk', 'hero-jump', 'hero-hang', 'hero-tuck', 'hero-fly', 'hero-land', 'hero-swim', 'hero-stand', 'kid', 'hook', 'drone',
+for (const n of ['hero-climb', 'crates', 'barrel', 'hero-idle', 'hero-walk', 'hero-jump', 'hero-hang', 'hero-tuck', 'hero-fly', 'hero-land', 'hero-swim', 'hero-stand', 'kid', 'hook', 'drone',
   'pole', 'light', 'sign', 'tree', 'billboard', 'car', 'shelter', 'boat', 'raft', 'roofedge', 'window', 'wall', 'tower']) img(n, `${SPR}${n}.png`);
 img('sky', `${ART}backdrops/act1-sky.jpg`);
 img('far', `${ART}backdrops/act1-far.png`);
@@ -247,6 +247,7 @@ function drawKid(now) {
 function heroFrame(h) {
   if (h.state === 'swing' || (h.rope && h.state !== 'ground')) return 'hero-hang';
   if (h.state === 'swim') return 'hero-swim';
+  if (h.state === 'climb') return 'hero-climb';
   if (h.state === 'ground' || h.state === 'caught') {
     if (h.landT > 0) return 'hero-land';
     if (Math.abs(h.vx) > 25) return Math.floor(g.t / 0.16) % 2 ? 'hero-walk' : 'hero-idle';
@@ -257,7 +258,7 @@ function heroFrame(h) {
 }
 // World scale for each frame: the pose sheet and the standing art were
 // drawn at different sizes.
-const FRAME_H = { 'hero-idle': HERO_H, 'hero-walk': HERO_H, 'hero-jump': HERO_H * 0.9, 'hero-hang': HERO_H * 1.28, 'hero-tuck': HERO_H * 0.86, 'hero-fly': HERO_H * 0.96, 'hero-land': HERO_H * 0.66, 'hero-swim': HERO_H * 0.42, 'hero-stand': HERO_H };
+const FRAME_H = { 'hero-climb': HERO_H, 'hero-idle': HERO_H, 'hero-walk': HERO_H, 'hero-jump': HERO_H * 0.9, 'hero-hang': HERO_H * 1.28, 'hero-tuck': HERO_H * 0.86, 'hero-fly': HERO_H * 0.96, 'hero-land': HERO_H * 0.66, 'hero-swim': HERO_H * 0.42, 'hero-stand': HERO_H };
 
 function drawHero(now) {
   const h = g.hero;
@@ -282,6 +283,7 @@ function drawHero(now) {
     let base = h.y + S.P.halfH;
     if (key === 'hero-swim') base = 9 + Math.sin(now * 2.4) * 1.5;  // head and shoulders above the surface, bobbing
     if (key === 'hero-tuck' || key === 'hero-fly' || key === 'hero-jump') base = h.y + fh / 2;
+    if (key === 'hero-climb') base += g.dir === h.face ? Math.sin(now * 14) * 1.5 : 0;  // a little effort while climbing
     ctx.translate(sx(h.x), sy(base));
     if (key === 'hero-fly') ctx.rotate(Math.atan2(h.vy, Math.abs(h.vx)) * 0.4 * (flip ? -1 : 1));
     if (flip) ctx.scale(-1, 1);
@@ -368,8 +370,20 @@ function drawDrones(now) {
   }
 }
 
+function drawDebris(now) {
+  // Floating stepping stones, bobbing (drawn live, not baked).
+  for (const p of g.c.platforms) {
+    if (p.kind !== 'crates' && p.kind !== 'barrel') continue;
+    const bob = Math.sin(now * 1.7 + p.x) * 1.8;
+    const i = images[p.kind];
+    if (!ready(i)) continue;
+    const h = p.w * i.naturalHeight / i.naturalWidth;
+    sprite(p.kind, p.x + p.w / 2, p.top + h * (p.kind === 'barrel' ? 0.82 : 0.72) + bob, h);
+  }
+}
 function drawWorld(now) {
   blit(baked.world, WORLD.x0, WORLD.y0);
+  drawDebris(now);
   drawKid(now);
   drawRope(now);
   drawHero(now);
@@ -521,6 +535,9 @@ const TUNE = [
   ['waterLeap', 'Water leap', 200, 900, 10, 'Jump while swimming'],
   ['waterPull', 'Water haul', 200, 1200, 20, 'How fast a hook pulls her out of the water'],
   ['swimSpeed', 'Swim speed', 60, 300, 10, '◀ ▶ in the water'],
+  ['climbSpeed', 'Climb speed', 30, 250, 5, 'Up walls and poles'],
+  ['wallJumpX', 'Wall jump out', 100, 700, 10, 'Sideways kick off a wall'],
+  ['wallJumpY', 'Wall jump up', 200, 800, 10, 'Upward kick off a wall'],
   ['walk', 'Walk speed', 60, 300, 10, 'Walking on roofs'],
 ];
 const DEFAULTS = Object.fromEntries(TUNE.map(([k]) => [k, S.P[k]]));
