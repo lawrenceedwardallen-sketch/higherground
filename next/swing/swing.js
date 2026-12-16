@@ -843,9 +843,11 @@ function stepSwim(g, dt) {
       return;
     }
   }
-  // Higher walls stop her.
+  // Higher walls stop her (in a data level, only blocks: she swims past
+  // buildings, and can grab one with ▲ to climb out).
   for (const b of g.boxes) {
     if (b.broken || b.ghost || b.y0 >= W - P.climbOut && b.y0 <= W + 2) continue;
+    if (g.c.water && b.plat) continue;
     if (b.y0 > h.y + P.halfH || b.y1 < h.y - P.halfH) continue;
     if (h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1) {
       h.x = h.vx > 0 ? b.x0 - P.halfW : b.x1 + P.halfW; h.vx = 0;
@@ -902,6 +904,19 @@ function grabbable(g, h) {
 export function canGrab(g) { const h = g.hero; return ['air', 'ground', 'swim', 'swing'].includes(h.state) && !!grabbable(g, h); }
 function tryGrab(g, h) {
   if (!(g.vdir < 0)) return false;
+  // Swimming in front of a building (data levels): ▲ takes her to its
+  // nearest wall to climb out.
+  if (h.state === 'swim' && g.c.water) {
+    const b = g.boxes.find((q) => q.plat && !q.plat.float && !q.broken && q.surf !== 'nohook' && h.x > q.x0 && h.x < q.x1 && q.y0 < h.y);
+    if (b) {
+      const c = climbables(g).find((q) => q.ledge === b.plat);
+      if (c) {
+        const left = h.x - b.x0 < b.x1 - h.x;
+        startClimb(g, { x: left ? b.x0 : b.x1, side: left ? 1 : -1, top: c.top, bottom: c.bottom, ledge: c.ledge });
+        return true;
+      }
+    }
+  }
   const w = grabbable(g, h);
   if (!w) return false;
   startClimb(g, w);

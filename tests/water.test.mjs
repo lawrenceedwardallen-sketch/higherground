@@ -334,3 +334,21 @@ console.log('walls in flight: passed');
   assert.ok(p.hero.state !== 'ground' && p.hero.y > -125, `let go inside: she drops through, no pop-up (${p.hero.state}, y ${Math.round(p.hero.y)})`);
 }
 console.log('rope through buildings: passed');
+// Swimming: she swims past buildings; ▲ in front of one takes her to its
+// nearest wall to climb. Slick blocks still stop her.
+{
+  const lv = (extra = {}) => level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 500, w: 200, top: -300, kind: 'brick' }], ...extra });
+  const g = S.createGame(lv());
+  put(g, { x: 400, y: 12, state: 'swim' });
+  S.setPad(g, 1, 0); run(g, 2.5);
+  assert.ok(g.hero.x > 720 && g.hero.state === 'swim', `swam past the building (x ${Math.round(g.hero.x)})`);
+  const c = S.createGame(lv());
+  put(c, { x: 560, y: 12, state: 'swim' });
+  S.setPad(c, 0, -1); run(c, 0.1);
+  assert.ok(c.hero.state === 'climb' && Math.abs(c.hero.x - (500 - S.P.halfW)) < 1, `▲ grabbed the near wall (${c.hero.state}, x ${Math.round(c.hero.x)})`);
+  const k = S.createGame(level({ blocks: [{ x: 500, y: -300, w: 200, h: 900, surf: 'nohook' }] }));
+  put(k, { x: 400, y: 12, state: 'swim' });
+  S.setPad(k, 1, 0); run(k, 2.5);
+  assert.ok(k.hero.x <= 500 - S.P.halfW + 0.5, 'a slick wall still stops her');
+}
+console.log('swimming past buildings: passed');

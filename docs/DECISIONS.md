@@ -4,6 +4,7 @@ Newest first. Decisions about the archived sand game (before 2026-12-16) are in 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-16 | She swims past buildings (data levels); ▲ while swimming in front of one takes her to its nearest wall to climb out (climbing optional). Slick blocks still stop her in the water, for when a level needs a barrier. | Law: "Im down to keep optional climbing." (The d1 glass pool was broken anyway.) |
 | 2026-12-16 | No pop-up: let go inside a building and she just drops through it. | Law: "dont pop me up on top if i fall while going thru a building tho. Just drop me down." |
 | 2026-12-16 | On the rope she swings straight through buildings (data levels); off the rope their roofs catch her (and, flying, she passes in front of their walls). Let go or spring off inside a building within about two of her half-heights of its top: she's set on its roof; deeper inside, she drops through to the water. The roof-skim fix (d22) is removed. | Law: "I dont like the feet clipping fix. I think the fix is that when im swinging, i just go thru buildings all together." |
 | 2026-12-16 | Passing in front of building walls while flying or swinging (d21) stays for now; open question. | Law: "Idk, thats good question. Keep it for now." |

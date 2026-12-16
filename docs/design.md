@@ -86,7 +86,7 @@ Stairstep (Law: "If the waters rising, then we need the level to stairstep"): ev
 
 Telegraphing: a red pennant on a pole means sling up here, then open the parasol; plain poles mean swing. When the next roof is off screen, an arrow at the edge points to it. Moving fast or gliding, the camera pulls back (up to a quarter) and looks further ahead.
 
-Buildings don't stop a swing: on the rope she goes straight through them; off it, only their roofs catch her (flying, she passes in front of their walls). Letting go inside a building, she drops through it.
+Buildings don't stop a swing: on the rope she goes straight through them; off it, only their roofs catch her (flying, she passes in front of their walls). Letting go inside a building, she drops through it. Swimming, she passes buildings too; ▲ in front of one grabs its nearest wall to climb out. Slick blocks are the only walls that stop her, in the air or the water.
 
 Hook rules: poles and other thin things are swung from; buildings pull her in (onto the roof if she hooks the top, onto the wall if she hooks the side).
 
