@@ -299,3 +299,21 @@ console.log('parasol steering: passed');
   assert.ok(p.hero.rope && !p.hero.zip, 'a pole is still a swing');
 }
 console.log('buildings pull her in: passed');
+// Swinging into a building's wall (a data level): she passes in front of
+// it; landing on its roof still works; walking into it still stops her.
+{
+  const lv = () => level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 500, w: 200, top: -300, kind: 'brick' }] });
+  const g = S.createGame(lv());
+  put(g, { x: 450, y: -200, state: 'air', vx: 500, vy: 0 });
+  run(g, 0.2);
+  assert.ok(g.hero.x > 520, `passed in front of the wall (x ${Math.round(g.hero.x)})`);
+  const l = S.createGame(lv());
+  put(l, { x: 600, y: -380, state: 'air', vx: 0, vy: 200 });
+  run(l, 0.4);
+  assert.equal(l.hero.state, 'ground', 'still lands on the roof');
+  const w = S.createGame(level({ platforms: [{ x: -100, w: 600, top: -100, kind: 'block' }, { x: 300, w: 200, top: -300, kind: 'brick' }] }));
+  put(w, { x: 250, y: -122, state: 'ground' });
+  S.setPad(w, 1, 0); run(w, 1);
+  assert.ok(w.hero.x <= 300 - S.P.halfW + 0.5, 'walking into the wall stops her');
+}
+console.log('walls in flight: passed');

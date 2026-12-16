@@ -992,6 +992,7 @@ export function respawn(g) {
 // stop at sides.
 export function collide(g, ox, oy, nx, ny) {
   const out = { x: nx, y: ny, landed: false, hitX: false, ceiling: false, platform: null, box: null };
+  const airborne = ['air', 'swing'].includes(g.hero.state) && !g.hero.zip;
   for (const b of g.boxes) {
     if (b.broken || b.ghost) continue;
     const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
@@ -1005,7 +1006,11 @@ export function collide(g, ox, oy, nx, ny) {
     // Head: crossing the underside from below.
     const headOld = oy - P.halfH, headNew = out.y - P.halfH;
     if (inX && headOld >= bt - 1 && headNew < bt) { out.y = bt + P.halfH; out.ceiling = true; continue; }
-    // Sides: body overlaps a wall between its top and bottom.
+    // Sides: body overlaps a wall between its top and bottom. In a data
+    // level, flying or swinging she passes in front of buildings' walls
+    // (only their roofs catch her), so chaining swings over them isn't
+    // punished by the building behind.
+    if (g.c.water && b.plat && airborne) continue;
     const overlapY = out.y + P.halfH > t + 2 && out.y - P.halfH < bt - 2;
     if (overlapY && out.x + P.halfW > l && out.x - P.halfW < r) {
       if (ox + P.halfW <= l + 1) { out.x = l - P.halfW; out.hitX = true; }
