@@ -105,3 +105,17 @@ Cause of the flood and how much is said · the ending's one clear action · whet
 ## First prototype
 
 Just her, a hook and a few rooftops over water, until the swing feels right in the first 30 seconds. Then one drone, then the tower link.
+
+## Drone difficulty (d39)
+
+Each drone in a level can be turned up on its own. Defaults are the gentle first-act drone.
+
+| setting | default | harder | what it does |
+|---|---|---|---|
+| `every` | 0.85 s | 0.5 s | time between shots |
+| `damage` | 0.25 | 0.34–0.5 | share of the heat bar per hit (4 hits → 3 → 2) |
+| `aim2` | 0 | 0.5–1 | leads her: 0 shoots where she is (moving dodges it), 1 where she'll be |
+| `spread` | 0.05 rad | 0.01 | wobble in its aim |
+| `shotSpeed` | 520 | 700 | bolt speed |
+
+Ramp one at a time across the game: first damage, then rate, then lead (lead is the big one: it stops "just keep moving" from working, so it belongs late, where cover is the answer).

@@ -98,6 +98,8 @@ export const DRONE = {
   fireEvery: 0.85,     // seconds between shots
   shotSpeed: 520,      // px/s: fast, but she can dodge if she keeps moving
   hitDamage: 0.25,     // of her bar, per hit
+  spread: 0.05,        // radians of wobble in its aim
+  // A level can set any drone's every, damage, aim2 (0–1: how far it leads her) and spread to make it harder.
   edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 
@@ -1146,10 +1148,15 @@ function stepShots(g, dt) {
     if (d.lock > 0 && h.spotted >= 1 && !(d.stun > 0) && !(d.down > 0)) {
       d.cool = (d.cool ?? DRONE.fireDelay) - dt;
       if (d.cool <= 0) {
-        d.cool = DRONE.fireEvery;
-        const ox = d.x, oy = d.y + 20, tx = h.x, ty = h.y + (h.crouch ? P.crouchDrop / 2 : 0);
-        const L = Math.hypot(tx - ox, ty - oy) || 1;
-        g.shots.push({ x: ox, y: oy, vx: (tx - ox) / L * DRONE.shotSpeed, vy: (ty - oy) / L * DRONE.shotSpeed, t: 0 });
+        // Per drone (for difficulty): every, damage, aim (0 shoots where she is,
+        // 1 leads her fully), spread (radians of wobble).
+        d.cool = d.every ?? DRONE.fireEvery;
+        const ox = d.x, oy = d.y + 20, sp = d.shotSpeed ?? DRONE.shotSpeed;
+        let tx = h.x, ty = h.y + (h.crouch ? P.crouchDrop / 2 : 0);
+        const lead = (d.aim2 ?? 0) * Math.hypot(tx - ox, ty - oy) / sp;
+        tx += h.vx * lead; ty += h.vy * lead;
+        const a = Math.atan2(tx - ox, ty - oy) + ((g.rng ? g.rng() : Math.random()) - 0.5) * 2 * (d.spread ?? DRONE.spread);
+        g.shots.push({ x: ox, y: oy, vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, t: 0, dmg: d.damage ?? DRONE.hitDamage });
         g.events.push('shot');
       }
     } else d.cool = DRONE.fireDelay;
@@ -1162,7 +1169,7 @@ function stepShots(g, dt) {
     if (g.boxes.some((b) => !b.ghost && !b.broken && q.x > b.x0 && q.x < b.x1 && q.y > b.y0 && q.y < b.y1)) return false;
     if (Math.abs(q.x - h.x) < P.halfW + 3 && q.y > top && q.y < bot && h.state !== 'caught') {
       if (!(h.hurtT > 0)) {
-        h.heat -= DRONE.hitDamage; h.hurtT = 0.5; h.warmWait = 2; g.events.push('hit');
+        h.heat -= q.dmg ?? DRONE.hitDamage; h.hurtT = 0.5; h.warmWait = 2; g.events.push('hit');
         if (h.state === 'ground' || h.state === 'air') h.vx += Math.sign(q.vx) * 140;
         if (h.heat <= 0) { g.events.push('down'); respawn(g); }
       }
