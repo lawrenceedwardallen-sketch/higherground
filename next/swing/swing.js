@@ -1120,6 +1120,18 @@ function stepFriend(g, dt) {
     if (Math.abs(h.x - f.x) < 45 && Math.abs(h.y + P.halfH - f.y) < 40) { f.state = 'following'; g.events.push('friend'); }
     return;
   }
+  if (f.state === 'lowering') {
+    // Not a hero: he sits on the edge, lowers himself to hang by his hands, then lets go the last bit.
+    const L = f.lower; f.lowT += dt; const k = Math.min(1, f.lowT / L.dur), cl = (v) => Math.max(0, Math.min(1, v)), ease = (v) => v * v * (3 - 2 * v);
+    const a = ease(cl(k / 0.3)), b = ease(cl((k - 0.3) / 0.45)), c2 = cl((k - 0.75) / 0.25);
+    const hangY = Math.min(L.ty, L.fy + 50);
+    const off = Math.sign(L.tx - L.ex) * 8;   // hanging just off the wall
+    f.x = L.fx + (L.ex - L.fx) * a + off * b + (L.tx - L.ex - off) * c2;
+    f.y = k < 0.75 ? L.fy + 12 * a * (1 - b) + (hangY - L.fy) * b : hangY + (L.ty - hangY) * c2 * c2;
+    f.pose = k < 0.3 ? 'sit' : k < 0.75 ? 'hang' : 'drop'; f.poseK = k; f.edgeY = L.fy;
+    if (k >= 1) { f.state = 'following'; f.x = L.tx; f.y = L.ty; f.pose = null; }
+    return;
+  }
   if (g.hold && f.state !== 'climbing') { f.face = Math.sign(h.x - f.x) || 1; return; }   // talking: he stands and faces her
   if (f.state === 'boosting') { f.boostT += dt; if (f.boostT > P.boostTime * 0.7) f.state = 'following'; return; }
   if (f.state === 'climbing') {
@@ -1132,7 +1144,13 @@ function stepFriend(g, dt) {
   const want = h.x - (h.face || 1) * 55, dx = want - f.x;
   if (Math.abs(dx) > 8) {
     const nx = f.x + Math.sign(dx) * Math.min(Math.abs(dx), 150 * dt), gnd = groundAt(g, nx, f.y);
-    if (gnd !== null && gnd - f.y <= 250) { f.x = nx; f.y = gnd; f.face = Math.sign(dx); }
+    if (gnd !== null && gnd - f.y > 30 && gnd - f.y <= 250) {
+      // A drop: climb down it (see 'lowering'), from the edge he's at.
+      const dir = Math.sign(dx), edge = g.boxes.find((b) => b.plat && !b.broken && !b.plat.float && Math.abs(b.y0 - f.y) < 2 && f.x >= b.x0 - 3 && f.x <= b.x1 + 3);
+      const ex = edge ? (dir > 0 ? edge.x1 : edge.x0) : f.x;
+      f.state = 'lowering'; f.lowT = 0; f.face = -dir;   // (turns to face the wall as he goes over)
+      f.lower = { fx: f.x, fy: f.y, ex, tx: ex + dir * 14, ty: groundAt(g, ex + dir * 14, gnd - 1) ?? gnd, dur: 0.8 + (gnd - f.y) / 200 };
+    } else if (gnd !== null && gnd - f.y <= 250) { f.x = nx; f.y = gnd; f.face = Math.sign(dx); }
   }
   // The boost.
   const bs = c.boost;

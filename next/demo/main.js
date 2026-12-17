@@ -516,6 +516,23 @@ function drawFinds(now) {
 // The friend: a plain figure (placeholder) in a warm coat, waving until found, then walking behind her.
 function drawFriend(now) {
   const f = g.friend; if (!f) return;
+  if (f.state === 'lowering') {
+    // Sitting on the edge, hanging by his hands, dropping the last bit.
+    const X = sx(f.x), Y = sy(f.y), k = s, E = sy(f.edgeY), fc = f.face || 1;
+    if (f.pose === 'sit') {
+      ctx.fillStyle = '#b5873f'; ctx.fillRect(X - 7 * k, Y - 40 * k + 12 * k, 14 * k, 24 * k);
+      ctx.fillStyle = '#e1c4a2'; ctx.beginPath(); ctx.arc(X, Y - 34 * k, 6 * k, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3a4048'; ctx.fillRect(X - fc * 2 * k - 2 * k, Y - 4 * k, 4 * k, 16 * k); ctx.fillRect(X - fc * 2 * k + 3 * k, Y - 4 * k, 4 * k, 16 * k);   // legs over the edge
+      return;
+    }
+    // Hanging (or dropping): body under his hands, arms up to the edge.
+    const handY = f.pose === 'hang' ? E : Math.min(Y - 52 * k, E);
+    ctx.fillStyle = '#b5873f'; ctx.fillRect(X - 7 * k, Y - 40 * k, 14 * k, 26 * k);
+    ctx.fillStyle = '#e1c4a2'; ctx.beginPath(); ctx.arc(X + fc * 2 * k, Y - 46 * k, 6 * k, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X - 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k - 3 * k, handY); ctx.moveTo(X + 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k + 3 * k, handY); ctx.stroke();
+    ctx.fillStyle = '#3a4048'; ctx.fillRect(X - 5 * k, Y - 14 * k, 4 * k, 14 * k); ctx.fillRect(X + 1 * k, Y - 14 * k, 4 * k, 14 * k);
+    return;
+  }
   const X = sx(f.x), Y = sy(f.y), k = s, walk = f.state === 'following' ? Math.sin(now * 9) * 3 : 0;
   ctx.fillStyle = '#b5873f'; ctx.fillRect(X - 7 * k, Y - 40 * k, 14 * k, 26 * k);
   ctx.fillStyle = '#e1c4a2'; ctx.beginPath(); ctx.arc(X, Y - 46 * k, 6 * k, 0, 7); ctx.fill();
