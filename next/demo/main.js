@@ -80,6 +80,15 @@ function moveCamera(dt, snap) {
   const h = g.hero, z = zoneAt(h);
   const k = (r) => (snap ? 1 : Math.min(1, dt * r));
   const supported = ['ground', 'climb', 'perch', 'swim', 'mantle'].includes(h.state);
+  if (talk && talk.def.zoom && g.friend) {
+    // A conversation: right in close on the two of them, both in frame.
+    zoneOutT = 3;
+    const f = g.friend, want = sBase * talk.def.zoom;
+    s += (want - s) * k(1.4);
+    cam.x += ((h.x + f.x) / 2 - cam.x) * k(2.4);
+    cam.y += (Math.min(h.y, f.y - 30) - 40 - cam.y) * k(2.4);
+    return;
+  }
   if (z && z.zoom) {
     // A close-in zone: the camera follows as usual but pushes in, slowly (and eases back out slowly after).
     zoneOutT = 2.5;
@@ -507,6 +516,12 @@ function drawFriend(now) {
   ctx.fillStyle = '#b5873f'; ctx.fillRect(X - 7 * k, Y - 40 * k, 14 * k, 26 * k);
   ctx.fillStyle = '#e1c4a2'; ctx.beginPath(); ctx.arc(X, Y - 46 * k, 6 * k, 0, 7); ctx.fill();
   ctx.fillStyle = '#3a4048'; ctx.fillRect(X - 5 * k + walk * k, Y - 14 * k, 4 * k, 14 * k); ctx.fillRect(X + 1 * k - walk * k, Y - 14 * k, 4 * k, 14 * k);
+  if (f.state === 'boosting') {
+    // Hands cupped low, then heaving up.
+    const u = Math.min(1, f.boostT / (S.P.boostTime * 0.5)), lift = u < 0.35 ? 0 : (u - 0.35) / 0.65, fc = f.face || 1;
+    ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3.5 * k; ctx.beginPath();
+    ctx.moveTo(X + fc * 4 * k, Y - 36 * k); ctx.lineTo(X + fc * 12 * k, Y - (22 + 46 * lift) * k); ctx.stroke();
+  }
   if (f.state === 'waiting') { ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X + 5 * k, Y - 36 * k); ctx.lineTo(X + 13 * k, Y - 50 * k + Math.sin(now * 6) * 3 * k); ctx.stroke(); }
   const r = g.c.ropeDown;
   if (r && (f.state === 'climbing' || (f.y <= r.top + 1 && g.events))) { ctx.strokeStyle = '#c4a576'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(sx(r.x), sy(r.top)); ctx.lineTo(sx(r.x), sy(r.bottom)); ctx.stroke(); }   // the rope she dropped
@@ -664,6 +679,7 @@ function draw(now, dt) {
   drawItems(now);
   drawLevers();
   drawStreet(now);
+  drawTalk(now);
   drawRope();
   drawHero(dt);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -698,14 +714,15 @@ function draw(now, dt) {
 function handleEvents(now) {
   const h = g.hero;
   for (const ev of g.events) {
+    happened.add(ev);
     if (ev === 'clink' && g.clinkAt) marks.push({ type: 'x', x: g.clinkAt.x, y: g.clinkAt.y, t: now, life: 0.7 });
     if (ev === 'snap') marks.push({ type: 'snap', x: h.x, y: h.y - 60, t: now, life: 0.9 });
     if (ev === 'splash' || ev === 'leap') Snd.splash(0.6);
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'slide') Snd.splash(0.25);
-    if (ev === 'friend') { buzz([20, 40, 20]); marks.push({ type: 'found', text: 'he follows you', x: h.x, y: h.y - 70, t: now, life: 1.8 }); }
-    if (ev === 'boost') buzz(30);
+    if (ev === 'friend') { buzz([20, 40, 20]); const t = (g.c.talks || []).find((q) => q.on === 'friend'); if (t) startTalk(t); else marks.push({ type: 'found', text: 'he follows you', x: h.x, y: h.y - 70, t: now, life: 1.8 }); }
+    if (ev === 'boost') { buzz(30); talkHint = null; if (talk && talk.def.hintUntil === 'boost') talk.def = { ...talk.def, hint: null }; }
     if (ev === 'rope') marks.push({ type: 'found', text: 'you drop a rope', x: h.x, y: h.y - 70, t: now, life: 1.6 });
     if (ev === 'mini') runMini();
     if (ev === 'alarm') { buzz([60, 60, 60]); marks.push({ type: 'found', text: 'car alarm!', x: h.x, y: h.y - 70, t: now, life: 1.6 }); }
@@ -729,6 +746,68 @@ function handleEvents(now) {
 }
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* none */ } };
 
+// ---------- talk ----------
+// Spoken lines, projected onto the walls behind the speakers (Law writes every line; an empty slot shows
+// a placeholder). A locking talk holds her still and closes the camera in; a tap shows the rest of a
+// line, or the next one. A talk's control hint stays up until the move it teaches is done.
+let talk = null, talkHint = null;
+const talked = new Set(), happened = new Set();   // (events seen: a hint for a move already done never shows)
+function startTalk(t) {
+  if (!t || talked.has(t.id)) return;
+  talked.add(t.id); talk = { def: t, i: 0, lineT: 0 };
+  if (t.lock) { padX = 0; padY = 0; keyX = 0; keyY = 0; S.setPad(g, 0, 0); }
+}
+const lineText = (t, i) => t.lines[i].text ?? `( ${t.id}: ${t.lines[i].who === 'hero' ? 'her' : 'his'} line ${i + 1} )`;
+const lineShown = (txt) => txt.length / 28;
+function nextLine() {
+  if (!talk) return;
+  const txt = lineText(talk.def, talk.i);
+  if (talk.lineT < lineShown(txt)) { talk.lineT = lineShown(txt); return; }
+  talk.i += 1; talk.lineT = 0;
+  if (talk.i >= talk.def.lines.length) { if (talk.def.hint && !happened.has(talk.def.hintUntil)) talkHint = talk.def.hint; talk = null; }
+}
+function stepTalk(dt) {
+  if (!talk) {
+    const f = g.friend;
+    for (const t of g.c.talks || []) if (t.near != null && !talked.has(t.id) && f && f.state === 'following' && Math.abs(g.hero.x - t.near) < 260 && Math.abs(f.x - t.near) < 300) startTalk(t);
+    return;
+  }
+  talk.lineT += dt;
+  const txt = lineText(talk.def, talk.i);
+  if (talk.lineT > lineShown(txt) + 1.8 + txt.length * 0.03) nextLine();
+  if (talk && talk.def.lock) S.setPad(g, 0, 0);
+}
+const talkLocked = () => !!(talk && talk.def.lock);
+function drawTalk(now) {
+  const words = [];
+  if (talk) {
+    const t = talk.def, l = t.lines[talk.i], txt = lineText(t, talk.i);
+    const who = l.who === 'hero' ? g.hero : g.friend;
+    const n = Math.min(txt.length, Math.floor(talk.lineT * 28));
+    const fade = Math.min(1, talk.lineT * 4);
+    words.push({ txt: txt.slice(0, n), x: who.x, y: (l.who === 'hero' ? who.y - S.P.halfH : who.y - 52) - 46, col: l.who === 'hero' ? '246,231,201' : '205,228,234', a: fade, size: 13 });
+  }
+  if (talkHint) words.push({ txt: talkHint, x: g.hero.x, y: g.hero.y - 80, col: '255,248,236', a: 0.75, size: 9 });
+  for (const w of words) {
+    const px = Math.max(16, w.size * s);
+    ctx.save();
+    ctx.font = `italic 500 ${px}px Georgia, 'Times New Roman', serif`;
+    // Wrap to a short column, as if thrown on the wall by a projector: slightly slanted, a soft glow, a faint flicker.
+    const maxW = 240 * s, lines = [];
+    let cur = '';
+    for (const word of w.txt.split(' ')) { const tryL = cur ? cur + ' ' + word : word; if (ctx.measureText(tryL).width > maxW && cur) { lines.push(cur); cur = word; } else cur = tryL; }
+    if (cur) lines.push(cur);
+    const X = sx(w.x), Y = sy(w.y) - (lines.length - 1) * px * 1.25;
+    ctx.translate(X, Y); ctx.transform(1, 0, -0.1, 1, 0, 0);
+    ctx.textAlign = 'center';
+    const flick = 0.9 + 0.06 * Math.sin(now * 31) + 0.04 * Math.sin(now * 7.3);
+    ctx.shadowColor = `rgba(${w.col},.55)`; ctx.shadowBlur = px * 0.6;
+    ctx.fillStyle = `rgba(${w.col},${(0.85 * w.a * flick).toFixed(3)})`;
+    lines.forEach((ln, i) => ctx.fillText(ln, 0, i * px * 1.25));
+    ctx.restore();
+  }
+}
+
 // ---------- input ----------
 let padX = 0, padY = 0, keyX = 0, keyY = 0;
 const pushPad = () => S.setPad(g, padX || keyX, padY || keyY);
@@ -741,6 +820,7 @@ function holdButton(el, down, up, move) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
 }
 function padFrom(e) {
+  if (talkLocked()) { if (e.type === 'pointerdown') nextLine(); return; }
   const r = $('pad').getBoundingClientRect();
   const c = toGame({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), p = toGame(e);
   const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
@@ -752,6 +832,7 @@ function padFrom(e) {
 holdButton($('pad'), padFrom, () => { padX = 0; padY = 0; pushPad(); for (const id of ['padL', 'padR', 'padU', 'padD']) $(id).classList.remove('on'); }, padFrom);
 let hookPointer = null;
 canvas.addEventListener('pointerdown', (e) => {
+  if (talkLocked()) { nextLine(); return; }
   const p = toGame(e);
   const wx = (p.x - W / 2) / s + cam.x, wy = (p.y - H / 2) / s + cam.y;
   hookPointer = e.pointerId; canvas.setPointerCapture(e.pointerId);
@@ -761,11 +842,12 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 const liftHook = (e) => { if (e.pointerId !== hookPointer) return; hookPointer = null; S.hookUp(g); };
 canvas.addEventListener('pointerup', liftHook); canvas.addEventListener('pointercancel', liftHook);
-holdButton($('jump'), () => S.jump(g), () => S.jumpUp(g));
+holdButton($('jump'), () => (talkLocked() ? nextLine() : S.jump(g)), () => S.jumpUp(g));
 const keys = { left: false, right: false, up: false, down: false };
 const keyMap = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (talkLocked()) { nextLine(); e.preventDefault(); return; }
   const k = e.key;
   if (keyMap[k]) keys[keyMap[k]] = true;
   else if (k === 'z' || k === 'Shift') S.hookDown(g);
@@ -821,7 +903,7 @@ function jumpTo(q) {
 function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '&debug' : ''}`); restart(); roomBar(); $('hint').style.opacity = '1'; hideHint(); }
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { parasolK = 0; const lvl = makeLevel(); baseP = baseP || { ...S.P }; Object.assign(S.P, baseP, lvl.tune || {}); g = S.createGame(lvl); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
+function restart() { talk = null; talkHint = null; talked.clear(); happened.clear(); parasolK = 0; const lvl = makeLevel(); baseP = baseP || { ...S.P }; Object.assign(S.P, baseP, lvl.tune || {}); g = S.createGame(lvl); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
 // (No ▲ glow here: in front of a building she can almost always grab, so it said nothing.)
 
 // ---------- loop ----------
@@ -841,6 +923,7 @@ function frame(t) {
   if (paused || userPaused || g.mini) acc = 0;   // (the engine mini-game holds the world still)
   physics();
   handleEvents(t / 1000);
+  stepTalk(paused || userPaused || g.mini ? 0 : dt);
   moveCamera(dt);
   draw(t / 1000, dt);
   if (!rec) requestAnimationFrame(frame);

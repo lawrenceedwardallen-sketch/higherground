@@ -87,7 +87,8 @@ export const P = {
   hookBuildings: true, // a level can stop the hook pulling her up buildings (the first hook: she climbs)
   deadlyFall: 380,     // data levels: falling further than this onto something solid sends her back (water is safe)
   ledgeCatch: true,
-  boostUp: 720,        // the friend's boost: her speed up off his hands
+  boostUp: 720,        // (old: the friend's boost as a launch speed)
+  boostTime: 1.35,     // the friend's boost: into his hands, heaved up the wall, pull up over the edge (seconds)
   climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
@@ -1119,6 +1120,7 @@ function stepFriend(g, dt) {
     if (Math.abs(h.x - f.x) < 45 && Math.abs(h.y + P.halfH - f.y) < 40) { f.state = 'following'; g.events.push('friend'); }
     return;
   }
+  if (f.state === 'boosting') { f.boostT += dt; if (f.boostT > P.boostTime * 0.7) f.state = 'following'; return; }
   if (f.state === 'climbing') {
     f.climbT += dt; const k = Math.min(1, f.climbT / 2.2), r = c.ropeDown;
     f.x = r.x - 12; f.y = r.bottom + (r.top - r.bottom) * k;
@@ -1133,8 +1135,17 @@ function stepFriend(g, dt) {
   }
   // The boost.
   const bs = c.boost;
-  if (bs && h.state === 'ground' && g.vdir < 0 && Math.abs(f.x - bs.x) < 90 && Math.abs(h.x - f.x) < 95 && Math.abs(h.y + P.halfH - f.y) < 10) {
-    h.vy = -P.boostUp; h.vx = (bs.dir || 1) * 90; h.state = 'air'; g.events.push('boost');
+  if (bs && h.state === 'ground' && g.vdir < 0 && Math.abs(f.x - bs.x) < 140 && Math.abs(h.x - f.x) < 110 && Math.abs(h.y + P.halfH - f.y) < 10) {
+    // A staged move, not a launch: she steps into his cupped hands, he heaves her up the wall, she grabs the edge and pulls up.
+    const wall = g.boxes.find((b) => b.plat && !b.broken && b.x0 > f.x - 20 && b.x0 < f.x + 200 && b.y0 < f.y - 60)
+      || g.boxes.find((b) => b.plat && !b.broken && b.x1 < f.x + 20 && b.x1 > f.x - 200 && b.y0 < f.y - 60);
+    if (wall) {
+      const side = wall.x0 > f.x - 20 ? 1 : -1, edge = side > 0 ? wall.x0 : wall.x1;
+      h.vx = 0; h.vy = 0; h.state = 'mantle'; h.face = side; h.crouch = false;
+      h.mantle = { t: 0, dur: P.boostTime, boost: true, side, fx: h.x, fy: h.y, hx: f.x, tx: edge + side * 60, ty: wall.y0 - P.halfH, cx: edge, perch: false };
+      f.state = 'boosting'; f.boostT = 0; f.face = side;
+      g.events.push('boost');
+    }
   }
   // The rope down for him.
   const r = c.ropeDown;
@@ -1193,6 +1204,23 @@ function stepMantle(g, dt) {
   const k = Math.min(1, m.t / m.dur);
   const u = Math.min(1, k / 0.55), up = u * u * (3 - 2 * u);   // hangs a beat, hauls up, settles
   const o = Math.min(1, Math.max(0, (k - 0.2) / 0.6)), over = o * o * (3 - 2 * o);   // and over the edge
+  if (m.boost) {
+    // Into his hands (a step up), heaved up the wall to hang from the edge, then the pull-up.
+    const ease = (v) => v * v * (3 - 2 * v), cl = (v) => Math.max(0, Math.min(1, v));
+    const p1 = ease(cl(k / 0.22)), p2 = cl((k - 0.22) / 0.38), p3 = cl((k - 0.62) / 0.38);
+    const thrust = 1 - (1 - p2) * (1 - p2);                 // fast off his hands, slowing at the top
+    const hangY = m.ty + P.halfH + 30, hangX = m.cx - m.side * (P.halfW + 2);
+    if (p3 <= 0) {
+      h.x = m.fx + (m.hx - m.fx) * p1 + (hangX - m.hx) * thrust;
+      h.y = m.fy - 28 * p1 + (hangY - (m.fy - 28)) * thrust;
+      h.mantleK = 0; h.boostK = p2;
+    } else {
+      const u = Math.min(1, p3 / 0.55), up = u * u * (3 - 2 * u), o = cl((p3 - 0.2) / 0.6), over = o * o * (3 - 2 * o);
+      h.y = hangY + (m.ty - hangY) * up; h.x = hangX + (m.tx - hangX) * over; h.mantleK = p3; h.boostK = 1;
+    }
+    if (k >= 1) { h.x = m.tx; h.y = m.ty; h.state = 'ground'; h.mantle = null; h.boostK = 0; h.vx = 0; h.vy = 0; h.landT = 0.1; g.events.push('climbup'); }
+    return;
+  }
   if (m.down) {
     // Lowering herself over: a little forward, then down onto the front.
     h.x = m.fx + (m.tx - m.fx) * Math.min(1, k * 2);

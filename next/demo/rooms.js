@@ -262,6 +262,13 @@ function level4() {
     trees: [{ x: 27200, top: -560, limb: [26990, -425] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
     sprinklers, wires,
     clock: { x: 35640, top: -760 },
+    // Spoken lines, projected onto the walls behind them (Law writes every line: these are empty slots for his words).
+    //   meet: when she finds him; the camera closes right in and she can't move until the last line.
+    //   boost: the first time they're at the boathouse wall together (a new move, so he says it; then a control hint).
+    talks: [
+      { id: 'meet', on: 'friend', lock: true, zoom: 2.6, lines: [{ who: 'friend', text: null }, { who: 'hero', text: null }, { who: 'friend', text: null }, { who: 'hero', text: null }] },
+      { id: 'boost', near: 36000, lines: [{ who: 'friend', text: null }], hint: '▲ beside him for a boost', hintUntil: 'boost' },
+    ],
     friend: { x: 35580, y: -90 }, boost: { x: 36000, dir: 1 }, ropeDown: { x: 36065, top: -230, bottom: -90 }, boat: { x: 36840 },
     survivor: { x: 999999, y: 0 } });   // (the level ends when the boat's engine catches)
 }
