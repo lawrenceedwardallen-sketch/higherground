@@ -81,8 +81,12 @@ export const P = {
   climbOut: 46,
   reelIn: 140, reelOut: 180,   // up and down on the rope        // a platform this close above the water can be climbed onto
   breath: 5,           // seconds she can stay under a flooded ceiling
-  coldTime: 6,         // data levels: seconds of swimming that use up all her heat (then she's numb: back to the last roof)
+  coldTime: 5.45,      // data levels (Law: 10% faster than 6): seconds of swimming that use up all her heat (then she's numb: back to the last roof)
   warmTime: 3,
+  parasolOn: true,     // a level can take the parasol away (she hasn't got it yet)
+  hookBuildings: true, // a level can stop the hook pulling her up buildings (the first hook: she climbs)
+  deadlyFall: 380,     // data levels: falling further than this onto something solid sends her back (water is safe)
+  ledgeCatch: true,    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
   wadeCold: 4,         // wading drains heat this many times slower than swimming         // seconds on a roof (or climbing) to warm back up from nothing
@@ -468,6 +472,7 @@ export function jump(g) {
   if (h.state === 'mantle') return;
   if (h.crouch) { if (!roomToStand(g)) return; h.crouch = false; }
   if (h.state === 'air' && !h.rope && !h.zip) {
+    if (!P.parasolOn) return;   // she hasn't got it yet
     // In the air: open the parasol (held: see jumpUp).
     h.parasol = true;
     g.events.push('parasol');
@@ -574,6 +579,11 @@ function attach(g) {
   // comes from below). Its side: she's pulled in and grabs the wall.
   // Poles, beams and other thin things are swung from as usual.
   const bld = !!g.c.water && isBuilding(k.solid);   // data levels (the painted course keeps its roof swings)
+  if (bld && !P.hookBuildings && k.y < h.y - 20) {
+    // The first hook won't haul her up a building: it slips off. She climbs.
+    g.clinkAt = { x: k.x, y: k.y }; g.events.push('clink');
+    return;
+  }
   if (bld || (k.y > h.y + 10 && k.ledge && k.ledge.x1 - k.ledge.x0 >= 40)) {
     if (h.state !== 'climb' || bld) {
       const top = bld && (k.ledge || Math.abs(k.y - k.solid.y0) < P.pick);
@@ -669,6 +679,8 @@ export function step(g, dt) {
   }
 
   if (h.spent && TOUCH.includes(h.state)) h.spent = false;
+  // Fall height: from the highest point since she last held, stood or glided.
+  if (h.state !== 'air' || h.rope || h.parasol || h.zip) h.peakY = h.y; else h.peakY = Math.min(h.peakY ?? h.y, h.y);
   const downTwice = g.downTwice; g.downTwice = false;
   const downPress = g.downPress; g.downPress = false;
   if (h.state !== 'ground') { h.slide = null; h.roll = null; }
@@ -835,6 +847,7 @@ function step2(g, dt, onRope, dir) {
         h.vx = dir * Math.max(Math.abs(h.vx), P.walk); h.face = dir;
         g.events.push('roll');
       } else { g.events.push('land'); if (h.impact > P.loudLand) noise(g, 340); }
+      if (g.c.water && h.y - (h.peakY ?? h.y) > P.deadlyFall) { g.events.push('fall'); respawn(g); return; }
     }
     h.state = 'ground';
     if (h.rope && h.held) { /* stays hooked while reeling on the roof */ } else if (h.rope) h.rope = null;
@@ -851,6 +864,23 @@ function step2(g, dt, onRope, dir) {
   if (dir) h.face = dir;
   else if (Math.abs(h.vx) > 30 && h.state !== 'swing' && h.state !== 'ground') h.face = Math.sign(h.vx);
 
+  // Ledge catch (data levels): a jump that comes up short, her hands reach a
+  // roof's near edge and she pulls up onto it.
+  if (g.c.water && P.ledgeCatch && h.state === 'air' && !h.rope && !h.zip && !h.parasol && Math.abs(h.vx) < 450) {
+    const dir = Math.sign(h.vx) || h.face || 1;
+    for (const b of g.boxes) {
+      if (!b.plat || b.plat.float || b.broken || b.surf === 'nohook' || b.x1 - b.x0 < 40) continue;
+      const edge = dir > 0 ? b.x0 : b.x1;
+      const into = (h.x - edge) * dir;
+      if (into < -P.halfW - 6 || into > 24) continue;                       // at the near edge, moving in
+      if (h.y - P.handUp > b.y0 + 6 || h.y + P.halfH < b.y0 + 4) continue;   // hands up to the roof line, feet below it
+      if (h.y - P.halfH < b.y0 - 30) continue;                              // (well above it: she'll land, not catch)
+      h.state = 'mantle'; h.vx = 0; h.vy = 0; h.peakY = h.y;
+      h.mantle = { t: 0, dur: P.mantleTime * 0.6, side: dir, fx: h.x, fy: h.y, tx: edge + dir * (P.halfW + 6), ty: b.y0 - P.halfH, cx: edge, perch: false };
+      g.events.push('grab');
+      return;
+    }
+  }
   // Up on the pad at a wall or pole grabs it (from the air, a roof or the
   // rope). Nothing grabs on its own.
   if (h.kickT > 0) h.kickT -= dt;
@@ -1139,7 +1169,7 @@ export function respawn(g) {
   const h = g.hero, cw = h.checkpoint.water;
   if (cw) { g.waterY = cw.y; g.surge.k = cw.k; g.surge.active = cw.active && { ...cw.active }; floatAll(g); }
   for (const q of g.solids) q.broken = false;
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, hurtT: 0, warmWait: 0 });
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, hurtT: 0, warmWait: 0, peakY: h.checkpoint.y, spent: false, crouch: false, slide: null, roll: null });
   if (g.shots) g.shots.length = 0;
   // The drones calm down: back to patrolling their lanes.
   for (const d of g.drones) {

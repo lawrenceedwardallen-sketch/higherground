@@ -136,11 +136,11 @@ function level4() {
   // C: the road again, low route (cars) and high route (shop roofs), then a bus shelter to stop on.
   road(6560, 9800);
   car(6900); car(7300, true); car(8150); car(8800, true);
-  bld(7600, 300, -150, 'plaster'); bld(8000, 300, -170, 'brick'); lamp(7450, -330); lamp(8500, -330);
+  bld(7600, 300, -150, 'plaster'); bld(7970, 330, -160, 'brick'); lamp(7450, -330); lamp(8500, -330);
   P_.push({ x: 9250, w: 170, top: -95, bottom: ROAD, kind: 'shelter' });
-  zones.push({ x0: 9230, x1: 9440, y0: -900, y1: 200 });   // watching from the shelter
+  zones.push({ x0: 9230, x1: 9900, y0: -900, y1: 200 });   // watching from the shelter: framed on the street ahead, where it happens
   // D: the drone and someone in the street (the scene fires as she reaches the shelter).
-  const scenes = [{ at: 9300, drone: 0, npc: { x: 10500, y: ROAD } }];
+  const scenes = [{ at: 9300, drone: 0, npc: { x: 9880, y: ROAD } }];   // close enough to the shelter to watch it happen
   drones.push({ x0: 10200, x1: 11400, y: -330 });
   // E: sneaking along the street under the drones: awnings to hide under, cars to warm up on.
   road(9800, 13750);
@@ -149,6 +149,8 @@ function level4() {
   drones.push({ x0: 11600, x1: 12900, y: -330 });
   // F: the truck across the road: crawl under it through the cold water (or go over, in the light).
   { const t = { x: 13050, y: ROAD - 26 - 110, w: 280, h: 110 }; B.push({ ...t, kind: 'truck' }); cover.push(t); }
+  // Over the truck, a collapsed overpass: slick, solid and far too tall to get over. Under is the only way.
+  B.push({ x: 13000, y: -1400, w: 380, h: 1400 + ROAD - 26 - 110, kind: 'overpass', surf: 'nohook', opaque: true });
   P_.push({ x: 13450, w: 150, top: -40, bottom: ROAD, kind: 'concrete' });   // a dry step to warm up on
   // H: the street is blocked: up a building front, across the roofs, swing down.
   bld(13800, 600, -360, 'brick'); bld(14500, 400, -300, 'plaster'); lamp(15150, -520);
@@ -168,7 +170,7 @@ function level4() {
   [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9335, -117], [13525, -62], [14100, -382], [14700, -322], [19780, -38], [22500, -112]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
     // The first hook: short reach, gentle swing, little fling, one swing at a time (Law's full settings come back with the second hook).
-    tune: { maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true },
+    tune: { maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     length: 22700, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections,
     survivor: { x: 22560, y: -90 } });
 }

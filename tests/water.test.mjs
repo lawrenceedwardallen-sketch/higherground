@@ -429,8 +429,8 @@ console.log('climb down: passed');
   const g = S.createGame(level());
   put(g, { x: 400, y: 12, state: 'swim' });
   run(g, 3);
-  assert.ok(g.hero.state === 'swim' && Math.abs(g.hero.heat - 0.5) < 0.05, `half her heat after 3 s (${g.hero.heat.toFixed(2)})`);
-  run(g, 3.2);
+  assert.ok(g.hero.state === 'swim' && Math.abs(g.hero.heat - (1 - 3 / S.P.coldTime)) < 0.05, `heat drains in the water (${g.hero.heat.toFixed(2)})`);
+  run(g, S.P.coldTime - 2.8);
   assert.ok(g.events.includes('numb') && g.hero.state === 'ground' && g.hero.heat === 1, 'numb: back on the roof, warm');
   put(g, { heat: 0.2 }); run(g, 1.5);
   assert.ok(g.hero.heat > 0.65, `warming up on the roof (${g.hero.heat.toFixed(2)})`);
@@ -552,3 +552,21 @@ console.log('slide and roll: passed');
   } finally { S.P.oneHook = was; }
 }
 console.log('one hook: passed');
+// Ledge catch: a jump that comes up short catches the roof edge and pulls up.
+// Falling too far onto something solid sends her back; into water is safe.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 300, w: 300, top: -120, kind: 'block' }] }));
+  put(g, { x: 290, y: -125, state: 'air', vx: 120, vy: 80 });
+  run(g, 0.8);
+  assert.ok(g.hero.state === 'ground' && Math.abs(g.hero.y - (-120 - S.P.halfH)) < 1, `caught the edge and pulled up (${g.hero.state}, y ${Math.round(g.hero.y)})`);
+  const f = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 300, w: 300, top: -100, kind: 'block' }] }));
+  f.hero.checkpoint = { x: 40, y: -122 };
+  put(f, { x: 450, y: -600, state: 'air', vx: 0, vy: 0 }); f.hero.peakY = -600;
+  run(f, 1.5);
+  assert.ok(f.events.includes('fall') && Math.abs(f.hero.x - 40) < 1, 'a deadly fall: back to the last roof');
+  const w = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }] }));
+  put(w, { x: 600, y: -600, state: 'air', vx: 0, vy: 0 }); w.hero.peakY = -600;
+  run(w, 1.5);
+  assert.ok(!w.events.includes('fall') && w.hero.state === 'swim', 'into the water from high up: safe');
+}
+console.log('ledge catch, deadly falls: passed');
