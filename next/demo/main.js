@@ -80,6 +80,16 @@ function moveCamera(dt, snap) {
   const h = g.hero, z = zoneAt(h);
   const k = (r) => (snap ? 1 : Math.min(1, dt * r));
   const supported = ['ground', 'climb', 'perch', 'swim', 'mantle'].includes(h.state);
+  const fr = g.friend, rd = g.c.ropeDown;
+  if (fr && rd && fr.state === 'climbing' && rd.ladder) {
+    // She's lowering the ladder: look down over the ledge at it and him coming up.
+    zoneOutT = 2.5;
+    const span = rd.bottom - rd.top + 320, want = Math.min(sBase, H / span);   // her at the ledge to him at the bottom, with room under the buttons
+    s += (want - s) * k(1.6);
+    cam.x += (rd.x - 20 - cam.x) * k(2.2);
+    cam.y += ((rd.top - 140 + rd.bottom + 40) / 2 - cam.y) * k(2.2);
+    return;
+  }
   if (talk && talk.def.zoom && g.friend) {
     // A conversation: right in close on the two of them, both in frame.
     zoneOutT = 3;

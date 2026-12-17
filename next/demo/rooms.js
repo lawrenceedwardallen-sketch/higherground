@@ -245,9 +245,9 @@ function level4() {
   levers.push({ id: 'labdoor', x: 35740, y: -112, kind: 'door', press: true, requires: 'labkey', lockedText: 'locked' });
   // The clock tower, on the lab hall's roof by the boathouse. No ladder: from the boathouse roof, hook the flagpole on
   // top and swing up onto it. The top: the whole city.
-  P_.push({ x: 35800, w: 110, top: -700, bottom: -420, kind: 'clocktower' });
-  B.push({ ...post(35855, -800, 8), kind: 'flagpole', h: 100 });                 // the flagpole: hook it
-  zones.push({ x0: 35780, x1: 35930, y0: -1150, y1: 150, onY: -715, scale: 0.42 });   // up top: a long look over everything
+  P_.push({ x: 35800, w: 110, top: -780, bottom: -420, kind: 'clocktower' });   // as tall as the rope reaches from the boathouse, with a little room
+  B.push({ ...post(35855, -880, 8), kind: 'flagpole', h: 100 });                 // the flagpole: hook it
+  zones.push({ x0: 35780, x1: 35930, y0: -1230, y1: 70, onY: -795, scale: 0.42 });   // up top: a long look over everything
   // M (35940): the rescue. He's at the lab's door; found, he follows. The boathouse is tall: ▲ beside him and he
   // lifts her to the ladder hanging off its wall; she climbs it, and at the top lowers it for him.
   // Down the sheds on the far side to the dock and the boat: get the engine going (wipe the plug, prime the bulb, pull the cord).

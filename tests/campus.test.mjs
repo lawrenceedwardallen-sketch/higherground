@@ -59,8 +59,8 @@ for (const rel of [0.5, 1, 2, 3]) {
 }
 // The clock tower: no ladder; from the boathouse roof, hook the flagpole, hold on, and she's swung onto the top.
 { let ok = 0;
-  for (const x of [36060, 36100, 36160]) { const g = fresh(), h = g.hero; Object.assign(h, { x, y: -542, state: 'ground' }); S.shootAt(g, 35855, -760);
-    run(g, 3); if (h.state === 'ground' && Math.abs(h.y + S.P.halfH + 700) < 3) ok++; }
+  for (const x of [36050, 36075, 36100]) { const g = fresh(), h = g.hero; Object.assign(h, { x, y: -542, state: 'ground' }); S.shootAt(g, 35859, -830);
+    run(g, 3); if (h.state === 'ground' && Math.abs(h.y + S.P.halfH + 780) < 3) ok++; }
   assert.equal(ok, 3, 'onto the clock tower from the boathouse');
   assert.ok(!ROOMS.level4().blocks.some((b) => b.kind === 'ladder' && b.x > 35480 && b.x < 35920), 'no ladders on the hall or the tower'); }
 // Nobody waits on the live grass.

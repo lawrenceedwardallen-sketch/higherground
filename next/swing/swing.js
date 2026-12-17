@@ -88,7 +88,8 @@ export const P = {
   deadlyFall: 380,     // data levels: falling further than this onto something solid sends her back (water is safe)
   ledgeCatch: true,
   boostUp: 720,        // (old: the friend's boost as a launch speed)
-  boostTime: 1.35,     // the friend's boost: into his hands, heaved up the wall, pull up over the edge (seconds)
+  boostTime: 1.35,
+  ladderLower: 1.2,    // she lowers the ladder: this long before he starts up it     // the friend's boost: into his hands, heaved up the wall, pull up over the edge (seconds)
   climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
@@ -1135,7 +1136,12 @@ function stepFriend(g, dt) {
   if (g.hold && f.state !== 'climbing') { f.face = Math.sign(h.x - f.x) || 1; return; }   // talking: he stands and faces her
   if (f.state === 'boosting') { f.boostT += dt; if (f.boostX != null) f.x += Math.sign(f.boostX - f.x) * Math.min(Math.abs(f.boostX - f.x), 260 * dt); if (f.boostT > 0.3 && !(h.state === 'mantle' && h.mantle && h.mantle.boost && h.boostLift != null)) f.state = 'following'; return; }
   if (f.state === 'climbing') {
-    const r = c.ropeDown; f.climbT += dt; const k = Math.min(1, f.climbT / Math.max(2.2, (r.bottom - r.top) / 120));
+    const r = c.ropeDown; f.climbT += dt;
+    if (f.lad) {   // the ladder slides down first (about 0.8 s), then he climbs
+      const u = Math.max(0, Math.min(1, (f.climbT + P.ladderLower) / 0.8)), e = 1 - (1 - u) * (1 - u), b = f.lad.box;
+      b.y1 = f.lad.from + (r.bottom - f.lad.from) * e; b.block.h = b.y1 - b.block.y;
+    }
+    const k = Math.max(0, Math.min(1, f.climbT / Math.max(2.2, (r.bottom - r.top) / 120)));
     f.x = r.ladder ? r.x - 30 : r.x - 12; f.y = r.bottom + (r.top - r.bottom) * k;
     if (k >= 1) { f.state = 'following'; f.x = r.x + 20; f.y = r.top; }
     return;
@@ -1182,7 +1188,8 @@ function stepFriend(g, dt) {
   if (r && f.y > r.top + 20 && h.state === 'ground' && Math.abs(h.y + P.halfH - r.top) < 4 && Math.abs(h.x - r.x) < 70 && Math.abs(f.x - r.x) < 160) {
     f.state = 'climbing'; f.climbT = 0; g.events.push(r.ladder ? 'ladderdown' : 'rope');
     const lad = r.ladder && g.boxes.find((b) => b.block && b.block.id === r.ladder);
-    if (lad) { lad.y1 = r.bottom; lad.block.h = r.bottom - lad.block.y; }   // she lowers the ladder to the ground
+    f.lad = lad ? { box: lad, from: lad.y1 } : null;   // she lowers the ladder to the ground (see 'climbing')
+    if (lad) f.climbT = -P.ladderLower;
   }
   // The boat.
   const bt = c.boat;
