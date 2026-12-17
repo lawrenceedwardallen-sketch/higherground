@@ -69,6 +69,7 @@ Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one 
 
 ## Demo rooms now (d32)
 
+d66: campus spread: sprinklers 30100–32180 (520 apart), wire 32800–34200 (`WIRE_*`), rubble wall 34600–35210, hall 35500, friend 35580, boathouse 36040, LEN 37240.
 d64: sprinklers ×5 at 70/30, live wire 31900–33300 with posts 32340/32880 and branches 32080/32580/33120 (`WIRE_*` at the top of level4), hall 33360, rescue from 33800, LEN 35100.
 d63: level 4 campus rebuilt: calm walk 27780–29850 (zone `zoom: 1.45`), the grounds 29900– (sprinklers 30030/30400/30770, awnings, drone, live wire 31030–31390 with a branch at 31210,-380), hall 31660, rescue from 32100, LEN 33400. `tests/campus.test.mjs`.
 
