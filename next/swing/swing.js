@@ -1002,6 +1002,7 @@ function stepSwim(g, dt) {
   for (const b of g.boxes) {
     if (b.broken || b.ghost || b.y0 >= W - P.climbOut && b.y0 <= W + 2) continue;
     if (g.c.water && b.plat) continue;
+    if (g.c.water && b.y1 <= W + 2) continue;   // ends at the waterline: she ducks under it (and holds her breath under there)
     if (b.y0 > h.y + P.halfH || b.y1 < h.y - P.halfH) continue;
     if (h.x + P.halfW > b.x0 && h.x - P.halfW < b.x1) {
       h.x = h.vx > 0 ? b.x0 - P.halfW : b.x1 + P.halfW; h.vx = 0;

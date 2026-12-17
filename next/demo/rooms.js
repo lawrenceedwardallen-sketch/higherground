@@ -126,7 +126,7 @@ function level4() {
   // Swing, land, swing: a landing spot 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
   const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); P_.push({ x: x + 120, w: 240, top: [-18, -30, -40][i % 3], bottom: 60, kind: 'car' }); });
   const med = { damage: 0.34, every: 0.65, aim2: 0.4, spread: 0.03, spot: 0.9, cone: 380, width: 0.36, hear: 1.25, searchTime: 5.5, sweepRate: 1.15, speed: 75 };
-  const LEN = 29400;
+  const LEN = 29800;
   // Street buildings behind (not solid): the street's walls, for scale.
   let bx = -200, k = 7;
   while (bx < LEN) { k = (k * 9301 + 49297) % 233280; const w = 220 + (k % 5) * 70, h = 280 + (k % 7) * 70; backs.push({ x: bx, y: ROAD - h, w, h, street: true }); bx += w + 30 + (k % 3) * 40; }
@@ -202,20 +202,36 @@ function level4() {
   hop([23500, 24080, 24660, 25240, 25820]);
   // The second (for the collectors): at the end of the long swim under the square's rooftops.
   collectibles.push({ x: 22280, y: -20 - 22, id: 'l4-swim' });
-  // K (26180): the university: steps, a flooded quad with cover, one last drone, the lab building.
-  road(26180, 26680); bld(26680, 300, -40, 'concrete'); bld(26980, 300, -90, 'concrete'); bld(27280, 1500, -90, 'concrete');
-  [27450, 27900, 28350].forEach((x) => awning(x, 160, -90));
-  drones.push({ x0: 27380, x1: 28680, y: -420, ...med });
-  bld(28780, 400, -420, 'plaster');   // the lab building
-  zones.push({ x0: 28600, x1: 28780, y0: -1100, y1: 200 });
+  // K (26180): the campus wall. Brick, an iron fence on top, a locked gate: the city ends here.
+  // The way in: the drain grate at the waterline, a culvert under the lawn with the ceiling at the
+  // water (hold your breath, heat draining), up into a pool inside. The hidden way: a shuttle bus
+  // crashed against the wall, nose up; from its roof hook the tree branch over the wall and swing
+  // across (wood: no clank), onto the wall top and the third collectible.
+  road(26180, 27080);
+  P_.push({ x: 26600, w: 160, top: -100, bottom: ROAD, kind: 'bus' }); P_.push({ x: 26760, w: 140, top: -200, bottom: ROAD, kind: 'bus' });   // the shuttle, nose up
+  B.push({ x: 27100, y: -200, w: 60, h: 198, kind: 'campuswall', surf: 'nohook', opaque: true });   // down to the drain (her head clears the water under it, just)
+  B.push({ x: 26960, y: -430, w: 60, h: 10, kind: 'branch' });   // the branch over the wall (hookable, quiet)
+  collectibles.push({ x: 27130, y: -200 - 22, id: 'l4-wall' });
+  // L (27100): the campus. The lawn over the culvert (its underside at the water), the pool, the quad.
+  P_.push({ x: 27160, w: 460, top: -90, bottom: -2, kind: 'lawn' });             // the culvert's ceiling
+  P_.push({ x: 27620, w: 140, top: -30, bottom: 40, kind: 'lawn' });              // the pool's edge: climb out here, right up against the lawn
+  P_.push({ x: 27760, w: 1400, top: -90, kind: 'lawn' });                         // the quad
+  P_.push({ x: 28240, w: 70, top: -150, bottom: -90, kind: 'plinth' });           // a statue on a plinth
+  [27900, 28420, 28800].forEach((x) => B.push({ x: x - 40, y: -330, w: 80, h: 10, kind: 'branch' }));   // trees: branches to swing from, quietly
+  [28050, 28600].forEach((x) => awning(x, 180, -90));                             // the covered walkway
+  drones.push({ x0: 27900, x1: 28900, y: -400, ...med });
+  P_.push({ x: 29160, w: 420, top: -420, kind: 'hall' });                         // the lab hall
+  zones.push({ x0: 28950, x1: 29160, y0: -1300, y1: 200 });
 
-  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [20000, 'I2 open ground'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K university']];
-  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [27500, -112], [28700, -112]].forEach((r) => route.push(r));
+  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [20000, 'I2 open ground'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K campus wall'], [27100, 'L campus']];
+  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29080, -112]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
     hookFrom: 3700,   // no hook until the first lamp
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
-    survivor: { x: 28720, y: -90 } });
+    trees: [{ x: 27200, top: -560, limb: [26990, -425] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }],
+    clock: { x: 29300, top: -760 },
+    survivor: { x: 29080, y: -90 } });
 }
 
 // Tutorial: every skill three times, in order, the first time with a

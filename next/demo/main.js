@@ -143,6 +143,16 @@ function drawSky(now) {
   }
 }
 function drawBacks() {
+  // The campus clock tower, behind the lab hall.
+  const ck = g.c.clock;
+  if (ck) { rect(ck.x - 50, ck.top, 100, 420 + ck.top * -1 - 420, '#7d6152'); ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.arc(sx(ck.x), sy(ck.top + 70), 26 * s, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x), sy(ck.top + 52)); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x + 12), sy(ck.top + 74)); ctx.stroke(); }
+  // Trees: a trunk and a dark canopy (their branches are separate, hookable pieces).
+  for (const t of g.c.trees || []) {
+    rect(t.x - 9, t.top + 80, 18, -t.top - 80 - 90, '#4b3a2c');
+    if (t.limb) { ctx.strokeStyle = '#5a4532'; ctx.lineWidth = Math.max(4, 9 * s); ctx.beginPath(); ctx.moveTo(sx(t.x), sy(t.top + 140)); ctx.quadraticCurveTo(sx((t.x + t.limb[0]) / 2), sy(t.limb[1] - 40), sx(t.limb[0]), sy(t.limb[1])); ctx.stroke(); }   // the limb out over the wall
+    ctx.fillStyle = 'rgba(52,70,52,.72)';
+    for (const [dx, dy, r] of [[0, 60, 90], [-70, 110, 70], [70, 110, 70], [0, 140, 80]]) { ctx.beginPath(); ctx.arc(sx(t.x + dx), sy(t.top + dy), r * s, 0, 7); ctx.fill(); }
+  }
   // The stairwell's inside wall, so the rooms read as rooms.
   for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, b.street ? 'rgba(58,68,80,.28)' : COL.back);   // street buildings: a haze behind
 }
@@ -158,6 +168,20 @@ function drawPennant(b, now) {
 }
 function drawBox(b) {
   if (b.broken) return;
+  if (b.kind === 'campuswall') {
+    // The campus wall: brick, an iron fence on top, the locked gate, and the drain grate at the water.
+    const x = b.x0, w = b.x1 - b.x0;
+    rect(x, b.y0 + 40, w, b.y1 - b.y0 - 40, '#7a5f50');
+    ctx.strokeStyle = '#2d3035'; ctx.lineWidth = Math.max(1.5, 2.5 * s);
+    ctx.beginPath(); for (let bx = x + 5; bx < x + w; bx += 11) { ctx.moveTo(sx(bx), sy(b.y0 + 40)); ctx.lineTo(sx(bx), sy(b.y0)); } ctx.moveTo(sx(x), sy(b.y0 + 4)); ctx.lineTo(sx(x + w), sy(b.y0 + 4)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(30,32,36,.8)'; ctx.beginPath(); for (let bx = x + 6; bx < x + w; bx += 9) { ctx.moveTo(sx(bx), sy(b.y1 - 26)); ctx.lineTo(sx(bx), sy(b.y1 + 2)); } ctx.stroke();   // the grate
+    return;
+  }
+  if (b.kind === 'branch') {
+    ctx.strokeStyle = '#8a6a4c'; ctx.lineWidth = Math.max(3, 6 * s); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx(b.x0), sy(b.y0 + 5)); ctx.lineTo(sx(b.x1), sy(b.y0 + 3)); ctx.stroke(); ctx.lineCap = 'butt';
+    return;
+  }
   if (b.kind === 'ladder') {
     // A ladder: two rails and rungs, so it reads as something to climb (not hook).
     const x0 = sx(b.x0 - 4), x1 = sx(b.x1 + 4), y0 = sy(b.y0), y1 = sy(Math.min(b.y1, g.waterY + 40));
@@ -170,7 +194,7 @@ function drawBox(b) {
   const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
-  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40' };   // street things, told apart from buildings
+  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40', lawn: '#6e7a5c', plinth: '#a29d93', hall: '#8d6b58' };   // street things, told apart from buildings
   const body = KC[b.kind] || (surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block);
   const top = surf === 'nohook' ? COL.nohookTop : surf === 'rotten' ? COL.rottenTop : COL.blockTop;
   rect(x, y, w, h, body);
@@ -184,6 +208,12 @@ function drawBox(b) {
   } else if (surf === 'rotten') {
     ctx.strokeStyle = 'rgba(40,24,12,.7)'; ctx.lineWidth = Math.max(1, 1.4 * s);
     for (let k = 14; k < w; k += 26) { ctx.beginPath(); ctx.moveTo(sx(x + k), sy(y)); ctx.lineTo(sx(x + k + 6), sy(y + h)); ctx.stroke(); }
+  } else if (b.kind === 'hall' && w > 40) {
+    // An old campus hall: tall arched windows.
+    ctx.fillStyle = 'rgba(50,40,36,.45)';
+    for (let wy = y + 40; wy < y + h - 60; wy += 90) for (let wx = x + 30; wx < x + w - 40; wx += 70) {
+      ctx.beginPath(); ctx.moveTo(sx(wx), sy(wy + 50)); ctx.lineTo(sx(wx), sy(wy + 12)); ctx.arc(sx(wx + 11), sy(wy + 12), 11 * s, Math.PI, 0); ctx.lineTo(sx(wx + 22), sy(wy + 50)); ctx.closePath(); ctx.fill();
+    }
   } else if (w > 40 && h > 40 && !KC[b.kind]) {
     // Edges and a few windows so big grey shapes read as buildings.
     ctx.strokeStyle = COL.blockEdge; ctx.lineWidth = 1; ctx.strokeRect(sx(x) + 0.5, sy(y) + 0.5, w * s - 1, h * s - 1);
