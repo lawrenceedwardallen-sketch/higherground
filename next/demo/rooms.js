@@ -141,17 +141,19 @@ function level4() {
   road(6560, 10500);
   car(6900); car(7300, true); car(8150); car(8800, true);
   bld(7600, 300, -150, 'plaster'); bld(7970, 330, -160, 'brick'); lamp(7450, -330); lamp(8500, -330);
-  // C2 (9060): a dead end. The road runs on under a raised building and ends in rubble. A lever there
-  // raises the ladder on a fire truck parked at the building's near end: back to it, up the ladder (▲ or
-  // hook its top), across the roof, down the steps on the far side.
+  // C2 (9060): a dead end. A fire truck at the raised building's near end has its ladder down, and its
+  // control needs the key. The road runs on under the building and ends in rubble; the key is in the last
+  // car there (with the first collectible). Back to the truck, raise the ladder, up (▲ or hook its top),
+  // across the roof, down the steps on the far side.
   bld(9180, 1300, -320, 'brick', -70);                                           // raised on columns: the road runs under it
   B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
   P_.push({ x: 8860, w: 250, top: -60, bottom: ROAD, kind: 'firetruck' });
   B.push({ ...post(9125, -110, 12), kind: 'ladder', hideIf: 'firetruck' });       // the ladder lying down on the truck
   B.push({ ...post(9125, -340, 12), kind: 'ladder', showIf: 'firetruck' });       // raised: up to the roof
-  const levers = [{ x: 10370, y: ROAD - 22, id: 'firetruck' }];                    // at the rubble
+  const levers = [{ x: 8880, y: -60 - 22, id: 'firetruck', requires: 'truckkey', lockedText: 'needs the key' }];   // the ladder control, at the back of the truck
+  const items = [{ x: 10350, y: -24 - 22, id: 'truckkey' }];                       // the truck's key, in the last car at the rubble
   car(9700); P_.push({ x: 10260, w: 120, top: -24, bottom: ROAD, kind: 'car' });   // dry spots under there: the dead end costs heat, it doesn't kill
-  const collectibles = [{ x: 10310, y: -24 - 22, id: 'l4-deadend' }];   // the first: at the dead end, on the last car before the rubble (teaches the idea)
+  const collectibles = [{ x: 10290, y: -24 - 22, id: 'l4-deadend' }];   // the first: at the dead end, on the last car before the rubble (teaches the idea)
   bld(10480, 160, -200, 'concrete'); bld(10640, 160, -80, 'concrete');           // steps down the far side
   // D (10900): a bus shelter to stop on; from it she sees the drone kill someone in the street.
   road(10500, 16900);
@@ -205,7 +207,7 @@ function level4() {
   [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [27500, -112], [28700, -112]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
     tune: { maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
-    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers,
+    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items,
     survivor: { x: 28720, y: -90 } });
 }
 

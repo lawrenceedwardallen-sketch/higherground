@@ -265,7 +265,8 @@ export function createGame(c = course()) {
     },
     drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
     finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
-    levers: (c.levers || []).map((q) => ({ ...q, on: false })),
+    levers: (c.levers || []).map((q) => ({ ...q, on: false, lockT: 0 })),
+    items: (c.items || []).map((q) => ({ ...q, got: false, gotT: 0 })), has: {},
     noises: [], shots: [], scenes: (c.scenes || []).map((q) => ({ ...q, fired: false, done: false, down: false, downT: 0 })),
     rescued: false,
     dir: 0,
@@ -648,7 +649,14 @@ export function step(g, dt) {
     else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
     if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
     // Levers: touch one and it's pulled; it shows or hides pieces of the level (a fire truck's ladder goes up).
-    for (const q of g.levers) if (!q.on && Math.abs(h.x - q.x) < 22 && Math.abs(h.y - q.y) < 34) { q.on = true; applyLevers(g); g.events.push('lever'); }
+    // Some need something first (the truck's key): touched without it, they say so (once a moment).
+    for (const q of g.items) { if (q.got) { q.gotT += dt; continue; } if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.has[q.id] = true; g.events.push('item'); } }
+    for (const q of g.levers) {
+      if (q.lockT > 0) q.lockT -= dt;
+      if (q.on || Math.abs(h.x - q.x) > 22 || Math.abs(h.y - q.y) > 34) continue;
+      if (q.requires && !g.has[q.requires]) { if (!(q.lockT > 0)) { g.events.push('locked'); g.lockedMsg = q.lockedText; } q.lockT = 3; continue; }
+      q.on = true; applyLevers(g); g.events.push('lever');
+    }
     // Collectibles: touch one and it's hers (found stays found, even after being sent back).
     for (const q of g.finds) {
       if (q.got) { q.gotT += dt; continue; }

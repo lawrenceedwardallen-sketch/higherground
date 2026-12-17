@@ -438,6 +438,18 @@ function drawFinds(now) {
     ctx.restore();
   }
 }
+// Things she needs (the truck's key): a small cool-coloured glint; taken, it rises and fades.
+function drawItems(now) {
+  for (const q of g.items || []) {
+    if (q.got && q.gotT > 0.8) continue;
+    const X = sx(q.x), Y = sy(q.y - (q.got ? q.gotT * 60 : Math.sin(now * 2 + q.x) * 2)), k = Math.max(0.8, s);
+    ctx.save(); ctx.globalAlpha = q.got ? 1 - q.gotT / 0.8 : 1;
+    const gl = ctx.createRadialGradient(X, Y, 0, X, Y, 18 * k); gl.addColorStop(0, 'rgba(170,220,255,.5)'); gl.addColorStop(1, 'rgba(170,220,255,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(X, Y, 18 * k, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#d8dde3'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.arc(X - 4 * k, Y, 3.5 * k, 0, 7); ctx.moveTo(X - 0.5 * k, Y); ctx.lineTo(X + 8 * k, Y); ctx.moveTo(X + 6 * k, Y); ctx.lineTo(X + 6 * k, Y + 3 * k); ctx.stroke();   // a key
+    ctx.restore();
+  }
+}
 // Levers: a post with a handle; pulled, the handle flips down and its light goes green.
 function drawLevers() {
   for (const q of g.levers || []) {
@@ -492,6 +504,7 @@ function draw(now, dt) {
   drawSurvivor(now);
   drawScenes(now);
   drawFinds(now);
+  drawItems(now);
   drawLevers();
   drawRope();
   drawHero(dt);
@@ -533,6 +546,8 @@ function handleEvents(now) {
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'slide') Snd.splash(0.25);
+    if (ev === 'item') { buzz([15, 30]); marks.push({ type: 'found', text: 'the truck key', x: h.x, y: h.y - 60, t: now, life: 1.6 }); }
+    if (ev === 'locked') marks.push({ type: 'found', text: g.lockedMsg || 'locked', x: h.x, y: h.y - 60, t: now, life: 1.6 });
     if (ev === 'lever') { buzz([30, 40, 30]); marks.push({ type: 'found', text: 'the ladder went up', x: h.x, y: h.y - 60, t: now, life: 2 }); }
     if (ev === 'found') { buzz([15, 40, 25]); marks.push({ type: 'found', x: h.x, y: h.y - 60, t: now, life: 1.2 }); }
     if (ev === 'spent') marks.push({ type: 'x', x: h.x, y: h.y - 50, t: now, life: 0.5 });   // one hook: not ready until she touches something
