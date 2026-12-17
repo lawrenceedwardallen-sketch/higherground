@@ -293,7 +293,7 @@ function drawDrones(now) {
       ctx.restore();
       continue;
     }
-    const a = S.beamAngle(d), hw = S.DRONE.coneHalf, len = d.cone ?? S.DRONE.coneLen;
+    const a = S.beamAngle(d), hw = d.width ?? S.DRONE.coneHalf, len = d.cone ?? S.DRONE.coneLen;
     ctx.fillStyle = d.mood === 'alert' ? 'rgba(255,110,90,.26)' : d.mood === 'suspect' ? 'rgba(255,214,90,.22)' : 'rgba(255,244,214,.16)';
     // The light stops at cover (what the drone can't see through): a fan
     // of rays, each cut short at the first thing in its way.

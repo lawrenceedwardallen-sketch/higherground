@@ -492,3 +492,11 @@ console.log('hidden: passed');
   assert.ok(!c.events.includes('hit'), 'under cover the shots stop on the awning');
 }
 console.log('drones shoot: passed');
+// Detection is per drone too: a sharper drone (spot 0.6 s) locks on twice as fast.
+{
+  const mk = (extra) => { const g = S.createGame(level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }], drones: [{ x0: 300, x1: 301, y: -380, ...extra }] })); put(g, { x: 300, y: -122, state: 'ground' }); return g; };
+  const a = mk({}), b = mk({ spot: 0.6 });
+  run(a, 0.4); run(b, 0.4);
+  assert.ok(b.hero.spotted > a.hero.spotted * 1.7, `sharper drone fills faster (${a.hero.spotted.toFixed(2)} vs ${b.hero.spotted.toFixed(2)})`);
+}
+console.log('detection per drone: passed');

@@ -99,7 +99,9 @@ export const DRONE = {
   shotSpeed: 520,      // px/s: fast, but she can dodge if she keeps moving
   hitDamage: 0.25,     // of her bar, per hit
   spread: 0.05,        // radians of wobble in its aim
-  // A level can set any drone's every, damage, aim2 (0–1: how far it leads her) and spread to make it harder.
+  // A level can set any drone's every, damage, aim2 (0–1: how far it leads her) and spread to make it harder,
+  // and how well it finds her: cone (length), width (half-angle), spot (seconds to lock on), edge, hear (× noise range),
+  // searchTime, sweepRate, speed. Table in docs/design.md.
   edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 
@@ -1186,7 +1188,7 @@ function noise(g, r) {
   if (g.noises.length > 8) g.noises.shift();
   for (const d of g.drones) {
     if (d.down > 0 || d.stun > 0 || d.lock > 0) continue;
-    if (Math.hypot(d.x - h.x, d.y - h.y) < r + 60) { d.search = DRONE.search; d.tx = h.x; d.ty = h.y; g.events.push('heard'); }
+    if (Math.hypot(d.x - h.x, d.y - h.y) < r * (d.hear ?? 1) + 60) { d.search = d.searchTime ?? DRONE.search; d.tx = h.x; d.ty = h.y; g.events.push('heard'); }
   }
 }
 function stepDrones(g, dt) {
@@ -1223,9 +1225,10 @@ function stepDrones(g, dt) {
 function stepDronesData(g, dt) {
   const h = g.hero;
   for (const d of g.drones) {
+    const spd = d.speed ?? DRONE.speed, srch = d.searchTime ?? DRONE.search;
     if (d.stun > 0) {
       d.stun -= dt;
-      if (d.stun <= 0) { d.search = DRONE.search; d.phase = 0; }
+      if (d.stun <= 0) { d.search = srch; d.phase = 0; }
       d.mood = 'stun';
       continue;
     }
@@ -1233,17 +1236,17 @@ function stepDronesData(g, dt) {
     if (d.lock > 0) {
       const want = Math.max(-0.9, Math.min(0.9, Math.atan2(h.x - d.x, Math.max(1, h.y - d.y - 20))));
       d.aim += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - d.aim));
-      d.x += Math.max(-DRONE.speed * 1.4 * dt, Math.min(DRONE.speed * 1.4 * dt, h.x - d.x));
+      d.x += Math.max(-spd * 1.4 * dt, Math.min(spd * 1.4 * dt, h.x - d.x));
       d.x = Math.max(lo, Math.min(hi, d.x));
       d.lock -= dt;
-      if (d.lock <= 0) { d.search = DRONE.search; d.tx = h.x; d.ty = h.y; }
+      if (d.lock <= 0) { d.search = srch; d.tx = h.x; d.ty = h.y; }
       d.mood = 'alert';
       continue;
     }
     if (d.search > 0) {
       // Fly over the spot and sweep around it.
       d.search -= dt;
-      d.x += Math.max(-DRONE.speed * 1.3 * dt, Math.min(DRONE.speed * 1.3 * dt, d.tx - d.x));
+      d.x += Math.max(-spd * 1.3 * dt, Math.min(spd * 1.3 * dt, d.tx - d.x));
       d.x = Math.max(lo, Math.min(hi, d.x));
       const want = Math.max(-0.9, Math.min(0.9, Math.atan2(d.tx - d.x, Math.max(1, d.ty - d.y - 20)) + Math.sin(g.t * 2.6) * 0.3));
       d.aim += Math.max(-1.4 * dt, Math.min(1.4 * dt, want - d.aim));
@@ -1252,14 +1255,14 @@ function stepDronesData(g, dt) {
       continue;
     }
     // Patrol: back into its lane, then to and fro, sweeping.
-    if (d.x < d.x0 - 1) { d.x += DRONE.speed * dt; d.dir = 1; }
-    else if (d.x > d.x1 + 1) { d.x -= DRONE.speed * dt; d.dir = -1; }
+    if (d.x < d.x0 - 1) { d.x += spd * dt; d.dir = 1; }
+    else if (d.x > d.x1 + 1) { d.x -= spd * dt; d.dir = -1; }
     else {
-      d.x += d.dir * DRONE.speed * dt;
+      d.x += d.dir * spd * dt;
       if (d.x > d.x1) { d.x = d.x1; d.dir = -1; }
       if (d.x < d.x0) { d.x = d.x0; d.dir = 1; }
     }
-    d.phase += DRONE.sweepRate * dt;
+    d.phase += (d.sweepRate ?? DRONE.sweepRate) * dt;
     const want = Math.sin(d.phase) * DRONE.sweep;
     d.aim += Math.max(-1.4 * dt, Math.min(1.4 * dt, want - d.aim));
     d.mood = 'patrol';
@@ -1273,8 +1276,9 @@ export function inBeam(g, d, x, y) {
   const dist = Math.hypot(dx, dy);
   if (dist > len || dy <= 0) return false;
   const ang = Math.atan2(dx, dy) - beamAngle(d);   // angle from straight down
-  if (Math.abs(ang) > DRONE.coneHalf) return false;
-  d.edgeHit = Math.abs(ang) > DRONE.coneHalf * DRONE.edge || dist > len * 0.85;
+  const half = d.width ?? DRONE.coneHalf;
+  if (Math.abs(ang) > half) return false;
+  d.edgeHit = Math.abs(ang) > half * (d.edge ?? DRONE.edge) || dist > len * 0.85;
   // Cover blocks the light.
   for (const c of g.c.cover) {
     if (segRect(ox, oy, x, y, c)) return false;
@@ -1302,8 +1306,8 @@ function checkDetection(g, dt) {
     if (g.c.water && d.edgeHit && !(d.lock > 0)) {
       // The edge of the light only glimpses her: the drone gets suspicious
       // and comes to look; the catch meter fills slowly.
-      rate = Math.max(rate, 0.35); d.search = DRONE.search; d.tx = h.x; d.ty = h.y;
-    } else { rate = 1; d.lock = 0.6; }
+      rate = Math.max(rate, 0.35 * DRONE.spot / (d.spot ?? DRONE.spot)); d.search = d.searchTime ?? DRONE.search; d.tx = h.x; d.ty = h.y;
+    } else { rate = Math.max(rate, DRONE.spot / (d.spot ?? DRONE.spot)); d.lock = 0.6; }
   }
   h.spotted = lit ? h.spotted + rate * dt / DRONE.spot : Math.max(0, h.spotted - dt / DRONE.forget);
   if (g.c.water) {

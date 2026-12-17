@@ -106,7 +106,7 @@ Cause of the flood and how much is said · the ending's one clear action · whet
 
 Just her, a hook and a few rooftops over water, until the swing feels right in the first 30 seconds. Then one drone, then the tower link.
 
-## Drone difficulty (d39)
+## Drone difficulty (d39, d40)
 
 Each drone in a level can be turned up on its own. Defaults are the gentle first-act drone.
 
@@ -117,5 +117,18 @@ Each drone in a level can be turned up on its own. Defaults are the gentle first
 | `aim2` | 0 | 0.5–1 | leads her: 0 shoots where she is (moving dodges it), 1 where she'll be |
 | `spread` | 0.05 rad | 0.01 | wobble in its aim |
 | `shotSpeed` | 520 | 700 | bolt speed |
+
+Detection, per drone too:
+
+| setting | default | harder | what it does |
+|---|---|---|---|
+| `spot` | 1.2 s | 0.6 s | time in its full light before it locks on and fires |
+| `cone` | 330 | 450 | how far its light reaches |
+| `width` | 0.3 rad | 0.42 | half-angle of its light |
+| `edge` | 0.7 | 0.9 | inner share of the light that sees her fully (outside it: a glimpse, it gets suspicious) |
+| `hear` | 1 | 1.5 | × how far her noise carries for it |
+| `searchTime` | 4 s | 7 s | how long it searches a spot |
+| `sweepRate` | 0.9 | 1.4 | how fast its light swings |
+| `speed` | 60 | 90 | how fast it flies |
 
 Ramp one at a time across the game: first damage, then rate, then lead (lead is the big one: it stops "just keep moving" from working, so it belongs late, where cover is the answer).
