@@ -238,12 +238,22 @@ export function animate(an, h, world, dt) {
   an.face = face;
   const vxl = h.vx * face, vy = h.vy;
   const feetY = world.halfH;
-  let target, rate = 14, plant = false, ik = null, gaitNow = null, prone = false;
+  let target, rate = 14, plant = false, ik = null, gaitNow = null, prone = false, ball = false;
 
   if (h.state === 'ground' || h.state === 'caught' || h.state === 'perch') {
     plant = true;
     const speed = Math.abs(h.vx);
     if (h.state === 'caught') target = { ...crouch(0.7), shN: 2.3, elN: 1.7, shF: 2.1, elF: 1.8, neck: 0.3 };
+    else if (h.roll) {
+      // Rolling (the renderer spins her): a tight ball.
+      target = tuck(0); rate = 30; ball = true;
+    }
+    else if (h.slide) {
+      // Feet-first slide (placeholder): leaning back, lead leg out, a hand trailing.
+      target = { rot: -1.25, spine: -0.1, neck: 0.75, handN: 'Open', handF: 'Open', wrN: 0, wrF: 0,
+        shN: -0.2, elN: 0.3, shF: 0.9, elF: 0.6, hipN: 0.45, knN: -0.08, anN: 0.3, hipF: 0.05, knF: -1.5, anF: 0.4 };
+      rate = 18; prone = true;
+    }
     else if (h.crouch) {
       // Prone (placeholder): flat on her belly, head up; crawling, the
       // elbows and knees take turns (an army crawl).
@@ -298,6 +308,13 @@ export function animate(an, h, world, dt) {
   }
   if (ik !== 'climb') an.holds = null;
   if (gaitNow) placeGait(p, gaitNow, feetY, k);
+  else if (ball) {
+    // Centred on the middle of her low body box, so she spins about it.
+    p.x = 0; p.y = 0; const s0 = solve(p);
+    const pts = soles(s0).concat([s0.shoulder, s0.neck, s0.torso.J, ...['N', 'F'].flatMap((d) => [s0['hand' + d].J, s0['shin' + d].J])]);
+    const ys = pts.map((q) => q[1]), xs = pts.map((q) => q[0]);
+    p.y = (feetY - 7) - (Math.min(...ys) + Math.max(...ys)) / 2; p.x = -(Math.min(...xs) + Math.max(...xs)) / 2;
+  }
   else if (prone) {
     // Lying down: the lowest part of her (joints and soles) on the ground line.
     p.y = 0; const s0 = solve(p);

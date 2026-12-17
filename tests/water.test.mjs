@@ -515,3 +515,25 @@ console.log('detection per drone: passed');
   assert.ok(g.drones.every((d) => d.mood === 'patrol' && !(d.lock > 0) && !(d.search > 0)), 'calm after she is sent back');
 }
 console.log('shot climbing, calm on respawn: passed');
+// Running + ▼: a slide (fast, low, loud) that carries her under a low slab
+// and ends prone. ▼ as she lands: a roll (silent, keeps her speed).
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 1200, top: -100, kind: 'block' }], blocks: [{ x: 230, y: -170, w: 80, h: 44 }] }));
+  put(g, { x: 0, y: -122, state: 'ground' });
+  S.setPad(g, 1, 0); run(g, 0.8);
+  S.setPad(g, 1, 1); run(g, 0.02);
+  assert.ok(g.hero.slide && g.hero.crouch && Math.abs(g.hero.vx) >= S.P.slideSpeed - 20 && g.noises.length, 'sliding, loud');
+  S.setPad(g, 0, 1); run(g, 1.2);
+  assert.ok(g.hero.x > 280 && !g.hero.slide && g.hero.crouch, `slid under the slab and ended down low (x ${Math.round(g.hero.x)})`);
+  const r = S.createGame(level({ platforms: [{ x: -100, w: 1200, top: -100, kind: 'block' }] }));
+  put(r, { x: 100, y: -300, state: 'air', vx: 250, vy: 800 });
+  S.setPad(r, 0, 1); run(r, 0.4);
+  assert.ok(r.events.includes('roll') && !r.events.includes('land') && r.noises.length === 0, 'rolled out of the landing, silently');
+  assert.ok(Math.abs(r.hero.vx) > 200, `kept her speed (${Math.round(r.hero.vx)})`);
+  const c = S.createGame(level({ platforms: [{ x: -100, w: 1200, top: -300, kind: 'block' }] }));
+  put(c, { x: 0, y: -322, state: 'ground' });
+  S.setPad(c, 1, 0); run(c, 0.8);
+  S.setPad(c, 1, 1); run(c, 0.03); S.setPad(c, 1, 0); run(c, 0.03); S.setPad(c, 1, 1); run(c, 0.3);
+  assert.ok(c.hero.state !== 'climb' && c.hero.state !== 'mantle', `running double ▼ doesn't climb down (${c.hero.state})`);
+}
+console.log('slide and roll: passed');

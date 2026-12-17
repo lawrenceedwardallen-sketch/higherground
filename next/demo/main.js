@@ -219,6 +219,7 @@ function drawHero(dt) {
   tgt.setTransform(DPR, 0, 0, DPR, 0, 0);
   tgt.translate(sx(h.x) - ox, sy(h.y + S.P.halfH) - oy);
   tgt.scale(s * anim.face, s);
+  if (h.roll) { const c = -7; tgt.translate(0, c); tgt.rotate(Math.min(1, h.roll.t / S.P.rollTime) * Math.PI * 2); tgt.translate(0, -c); }   // the roll: once round her middle
   tgt.translate(0, -S.P.halfH);
   R.draw(tgt, sol, rigImages);
   tgt.restore();
@@ -479,6 +480,7 @@ function handleEvents(now) {
     if (ev === 'splash' || ev === 'leap') Snd.splash(0.6);
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
+    if (ev === 'slide') Snd.splash(0.25);
     if (ev === 'stun') { Snd.splash(0.4); buzz([15, 20, 15]); }
     if (ev === 'numb' || ev === 'down') buzz(80);
     if (ev === 'hit') { buzz(40); $('flash').style.opacity = '.45'; setTimeout(() => { $('flash').style.opacity = '0'; }, 140); }

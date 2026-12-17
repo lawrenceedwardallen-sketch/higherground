@@ -67,6 +67,10 @@ export const P = {
   shimmySpeed: 70,     // sideways along a building's front
   crawlSpeed: 60,      // crawling (down low on a roof)
   crouchDrop: 30,      // prone, her top is this much lower (standing she's 44 tall; prone 14)
+  slideSpeed: 340,     // running + ▼: she slides at least this fast, then slows into a crawl
+  slideFriction: 1.8,  // per second while sliding
+  rollWindow: 0.3,     // ▼ this soon before landing (or held): she rolls out of it, silent, keeping her speed
+  rollTime: 0.42,
   downTapGap: 0.3,     // seconds between two ▼ taps that count as a double tap (climb down)
   climbSpeed: 55,      // up a wall or pole, holding toward it
   mantleTime: 0.7,     // the pull-up over a roof edge
@@ -342,6 +346,7 @@ export function setPad(g, dx, dy) {
     // A fresh ▼ press. Two within downTapGap: a double tap (climb down).
     if (g.t - (g.downAt ?? -9) < P.downTapGap) { g.downTwice = true; g.downAt = -9; }
     else g.downAt = g.t;
+    g.downPress = true;
   }
   g.dir = dx; g.vdir = dy;
   if (dx && h.state !== 'climb') h.face = dx;
@@ -656,13 +661,26 @@ export function step(g, dt) {
   }
 
   const downTwice = g.downTwice; g.downTwice = false;
+  const downPress = g.downPress; g.downPress = false;
+  if (h.state !== 'ground') { h.slide = null; h.roll = null; }
   if (h.state === 'ground' && !h.rope && g.c.water) {
-    // Double ▼ on a building's roof: lower herself onto its front, right where she is.
-    if (downTwice && climbDown(g)) return;
+    // Running + ▼: slide (fast, low, and loud: the scrape carries).
+    if (downPress && !h.slide && !h.roll && Math.abs(h.vx) > P.walk * 0.7) {
+      const dir = Math.sign(h.vx);
+      h.vx = dir * Math.max(Math.abs(h.vx), P.slideSpeed); h.slide = { t: 0 }; h.crouch = true; h.face = dir;
+      g.events.push('slide'); noise(g, 220);
+    }
+    // Double ▼ on a building's roof (standing or walking slowly): lower herself onto its front, right where she is.
+    if (downTwice && !h.slide && !h.roll && Math.abs(h.vx) < P.walk * 0.5 && climbDown(g)) return;
+    if (h.slide) {
+      h.slide.t += dt; h.crouch = true;
+      if (Math.abs(h.vx) <= P.crawlSpeed) h.slide = null;   // slowed to a crawl: down low, as if crawling
+    }
+    if (h.roll) { h.roll.t += dt; h.crouch = true; if (h.roll.t >= P.rollTime) { h.roll = null; if (!(g.vdir > 0) && roomToStand(g)) h.crouch = false; } }
     // Down low: ▼ gets her down; she stays down while the pad is held
     // (▼, or ◀ ▶ to crawl), and stands when it's let go or on ▲, if there's room.
     if (g.vdir > 0) h.crouch = true;
-    else if (h.crouch && (g.vdir < 0 || !g.dir) && roomToStand(g)) h.crouch = false;
+    else if (h.crouch && !h.slide && !h.roll && (g.vdir < 0 || !g.dir) && roomToStand(g)) h.crouch = false;
   } else h.crouch = false;
 
   // Integrate.
@@ -709,7 +727,9 @@ export function step(g, dt) {
     if (!onRope && h.state === 'air' && Math.abs(h.vx) > P.walk) h.vx *= Math.max(0, 1 - P.airBrake * fdt);
     if (!onRope && h.state === 'air' && h.parasol && !dir) h.vx *= Math.max(0, 1 - P.glideDrag * fdt);   // let go of ◀ ▶: she drifts to a stop (precise landings)
   } else {
-    if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * (h.crouch ? P.crawlSpeed : P.walk) - h.vx));
+    if (h.slide) h.vx *= Math.max(0, 1 - P.slideFriction * dt);   // sliding: no steering, slowing down
+    else if (h.roll) { /* rolling: keeps her speed */ }
+    else if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * (h.crouch ? P.crawlSpeed : P.walk) - h.vx));
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
@@ -785,7 +805,7 @@ function step2(g, dt, onRope, dir) {
   }
 
   // Crawling, she stops at a roof's edge instead of tumbling off.
-  if (h.crouch && h.state === 'ground') {
+  if (h.crouch && !h.slide && !h.roll && h.state === 'ground') {
     const b = supportBox(g);
     if (b) { const cx = Math.max(b.x0, Math.min(b.x1, nx)); if (cx !== nx) { nx = cx; h.vx = 0; } }
   }
@@ -797,7 +817,16 @@ function step2(g, dt, onRope, dir) {
   if (res.ceiling) h.vy = Math.max(0, h.vy);
   if (res.landed && !(onRope && h.vy < -10)) {
     h.vy = 0;
-    if (was !== 'ground') { h.landT = 0.25; h.impact = h.vyBefore || 0; g.events.push('land'); if (h.impact > P.loudLand) noise(g, 340); }
+    if (was !== 'ground') {
+      h.landT = 0.25; h.impact = h.vyBefore || 0;
+      if (g.c.water && !onRope && (g.vdir > 0 || g.t - (g.downAt ?? -9) < P.rollWindow)) {
+        // ▼ as she lands: a roll. Silent, and she keeps her speed (at least a run).
+        h.roll = { t: 0 }; h.crouch = true; h.landT = 0; g.downPress = false;
+        const dir = Math.sign(h.vx) || h.face || 1;
+        h.vx = dir * Math.max(Math.abs(h.vx), P.walk); h.face = dir;
+        g.events.push('roll');
+      } else { g.events.push('land'); if (h.impact > P.loudLand) noise(g, 340); }
+    }
     h.state = 'ground';
     if (h.rope && h.held) { /* stays hooked while reeling on the roof */ } else if (h.rope) h.rope = null;
     // A fresh landing on a roof (not a boat or wreck) is a checkpoint, unless a drone is on her.
