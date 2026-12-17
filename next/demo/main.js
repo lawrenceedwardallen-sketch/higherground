@@ -206,7 +206,7 @@ function drawBox(b) {
   const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
-  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40', lawn: '#6e7a5c', plinth: '#a29d93', hall: '#8d6b58' };   // street things, told apart from buildings
+  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40', lawn: '#6e7a5c', plinth: '#a29d93', hall: '#8d6b58', post: '#9a968c' };   // street things, told apart from buildings
   const body = KC[b.kind] || (surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block);
   const top = surf === 'nohook' ? COL.nohookTop : surf === 'rotten' ? COL.rottenTop : COL.blockTop;
   rect(x, y, w, h, body);
@@ -592,9 +592,10 @@ function drawStreet(now) {
     ctx.strokeStyle = '#151a1f'; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.moveTo(sx(w.x0 + 20), sy(w.y - 30));
     for (let x = w.x0 + 40; x <= w.x1; x += 30) ctx.lineTo(sx(x), sy(w.y - 2 - 3 * Math.sin(x * 0.05)));
     ctx.stroke();
-    for (let i = 0; i < 4; i++) {
+    const nSp = Math.max(4, Math.round((w.x1 - w.x0) / 160));
+    for (let i = 0; i < nSp; i++) {
       if (Math.sin(now * 17 + i * 7.1) < -0.3) continue;
-      const x = w.x0 + 50 + ((Math.sin(now * 2.1 + i * 2.7) + 1) / 2) * (w.x1 - w.x0 - 60);
+      const seg = (w.x1 - w.x0 - 60) / nSp, x = w.x0 + 50 + seg * i + ((Math.sin(now * 2.1 + i * 2.7) + 1) / 2) * seg;
       const glow = ctx.createRadialGradient(sx(x), sy(w.y - 4), 0, sx(x), sy(w.y - 4), 22 * s);
       glow.addColorStop(0, 'rgba(200,235,255,.55)'); glow.addColorStop(1, 'rgba(200,235,255,0)');
       ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sx(x), sy(w.y - 4), 22 * s, 0, 7); ctx.fill();
@@ -647,7 +648,7 @@ function drawHeat(now) {
   ctx.fillRect(x, y, w * k, hh);
   ctx.fillStyle = 'rgba(255,248,236,.85)'; ctx.font = '600 10px system-ui, sans-serif';
   ctx.fillText(h.state === 'swim' ? 'heat · cold water' : h.soaked ? 'heat · soaked' : 'heat', x, y + hh + 12);
-  if ((g.finds || []).length) { ctx.fillStyle = 'rgba(255,236,190,.95)'; ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x + w - 46, y + hh + 12); }
+  if ((g.finds || []).length) { ctx.fillStyle = 'rgba(255,236,190,.95)'; ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x + w + 10, y + hh - 1); }
 }
 function draw(now, dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);

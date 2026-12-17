@@ -91,7 +91,7 @@ export const P = {
   climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
-  sprayCold: 1.2,      // under a running sprinkler: heat drains this many times slower than swimming
+  sprayCold: 1.0,      // under a running sprinkler: heat drains as fast as swimming (Law: 20% colder than 1.2)
   wadeCold: 4,         // wading drains heat this many times slower than swimming         // seconds on a roof (or climbing) to warm back up from nothing
   loudLand: 750,       // landing faster than this (px/s down) makes a noise drones hear
   rotHold: 1.4,        // seconds a rotten anchor holds before it snaps

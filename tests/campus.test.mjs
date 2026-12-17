@@ -18,11 +18,23 @@ for (const jx of [W.x0 - 120, W.x0 - 40, W.x0 - 15]) {
   for (let t = 0; t < 4 && !shocked; t += DT) { if (!jumped && h.x >= jx) { S.jump(g); jumped = true; } S.step(g, DT); shocked = g.events.includes('shock'); g.events.length = 0; }
   assert.ok(shocked, `jumped the wire from ${jx}`); assert.equal(h.x, W.back.x);
 }
-// Swinging from the tree over it gets her across.
-{ const g = fresh(), h = g.hero; Object.assign(h, { x: W.x0 - 100, y: -112, state: 'ground' }); S.setPad(g, 1, 0);
-  S.shootAt(g, W.x0 + 180, -378); let shocked = false;
-  for (let t = 0; t < 4; t += DT) { if (Math.abs(t - 1) < DT / 2) S.hookUp(g); S.step(g, DT); shocked ||= g.events.includes('shock'); g.events.length = 0; if (h.state === 'ground' && h.x > W.x1 + 9) break; }
-  assert.ok(!shocked && h.x > W.x1, `swing over: ${h.x}`);
+// The swing course across it: tree, post, tree, post, tree, ground. Each hop has a window of release times.
+{ const c = ROOMS.level4();
+  const br = c.blocks.filter((b) => b.kind === 'branch' && b.x > W.x0 - 300 && b.x < W.x1).map((b) => [b.x + 40, b.y + 3]);
+  const posts = c.platforms.filter((p) => p.kind === 'post');
+  const starts = [[W.x0 - 60, -90], ...posts.map((p) => [p.x + p.w / 2, p.top])];
+  assert.equal(br.length, 3);
+  for (let i = 0; i < br.length; i++) {
+    let good = 0;
+    for (let rel = 0.6; rel <= 1.61; rel += 0.1) {
+      const g = fresh(), h = g.hero; Object.assign(h, { x: starts[i][0], y: starts[i][1] - 22, state: 'ground' }); S.shootAt(g, br[i][0], br[i][1]);
+      let shocked = false;
+      for (let t = 0; t < 4; t += DT) { if (Math.abs(t - rel) < DT / 2) S.hookUp(g); S.step(g, DT); shocked ||= g.events.includes('shock'); g.events.length = 0; if (shocked || (h.state === 'ground' && t > rel + 0.05)) break; }
+      const next = posts[i];
+      if (!shocked && (next ? h.x >= next.x && h.x <= next.x + next.w && Math.abs(h.y + 22 - next.top) < 3 : h.x > W.x1)) good++;
+    }
+    assert.ok(good >= 4, `hop ${i + 1}: only ${good} release times work`);
+  }
 }
 // On the rope she never ends up inside the lawn.
 for (const rel of [0.5, 1, 2, 3]) {
