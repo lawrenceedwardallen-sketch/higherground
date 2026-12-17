@@ -147,7 +147,7 @@ function level4() {
   // control needs the key. The road runs on under the building and ends in rubble; the key is in the last
   // car there (with the first collectible). Back to the truck, raise the ladder, up (▲ or hook its top),
   // across the roof, down the steps on the far side.
-  bld(9180, 1300, -320, 'brick', -70);                                           // raised on columns: the road runs under it
+  bld(9180, 1300, -320, 'brick', -70); cover.push({ x: 9180, y: -320, w: 1300, h: 250, shade: true });   // raised on columns: the road runs under it (and the drones can't see under)
   B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
   P_.push({ x: 8920, w: 245, top: -60, bottom: ROAD, kind: 'firetruck' });   // parked nose-in to the building
   B.push({ ...post(9174, -110, 12), kind: 'ladder', noHook: true, hideIf: 'firetruck' });       // the ladder lying down on the truck
@@ -221,10 +221,11 @@ function level4() {
   [28050, 28600].forEach((x) => awning(x, 180, -90));                             // the covered walkway
   drones.push({ x0: 27900, x1: 28900, y: -400, ...med });
   P_.push({ x: 29160, w: 420, top: -420, bottom: -150, kind: 'hall' });           // the lab hall, raised over an archway
+  cover.push({ x: 29160, y: -420, w: 420, h: 270, shade: true });                              // under the arch the drones can't see or shoot her
   // M (29600): the rescue. He's at the lab's door; found, he follows. The boathouse roof is too high
   // for her: ▲ beside him and he boosts her up; on the roof she drops a rope and he climbs after her.
   // Down to the dock and the boat: get the engine going (wipe the plug, prime the bulb, pull the cord).
-  P_.push({ x: 29700, w: 400, top: -230, kind: 'boathouse' });
+  P_.push({ x: 29700, w: 400, top: -230, kind: 'boathouse', wall: true });   // a real wall: no jumping in front of it (boost up)
   P_.push({ x: 30100, w: 300, top: -20, bottom: 40, kind: 'dock' });
   P_.push({ x: 30420, w: 170, top: -8, bottom: 40, kind: 'boat' });
 

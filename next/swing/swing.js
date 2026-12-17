@@ -199,7 +199,7 @@ export function solidsOf(c) {
     const w = p.h * spec.aspect, left = p.x - w / 2, topY = spec.sink - p.h;
     for (const [a, b, cc, d] of spec.boxes) out.push({ x0: left + a * w, y0: topY + b * p.h, x1: left + cc * w, y1: Math.min(0, topY + d * p.h) });
   }
-  for (const r of c.cover) out.push({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h });
+  for (const r of c.cover) if (!r.shade) out.push({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h });   // (shade: only keeps the drones' light off)
   return out;
 }
 // Free boxes from the level's blocks. Each is both something to collide
@@ -1282,14 +1282,16 @@ export function respawn(g) {
 export function collide(g, ox, oy, nx, ny) {
   const out = { x: nx, y: ny, landed: false, hitX: false, ceiling: false, platform: null, box: null };
   const airborne = ['air', 'swing'].includes(g.hero.state) && (!g.hero.zip || g.hero.zip.front);   // (pulled to a building's front: in front of walls too)
-  // In a data level, swinging on the rope she goes straight through
-  // buildings (platforms): only off the rope do their roofs catch her.
+  // In a data level, swinging on the rope she passes in front of
+  // buildings (platforms), but a roof she comes down onto from above
+  // still catches her (she lands and lets go): never swung into the ground.
   const roped = !!(g.c.water && g.hero.rope);
   for (const b of g.boxes) {
     if (b.broken || b.ghost) continue;
-    if (roped && b.plat) continue;
     const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
     const inX = nx + P.halfW > l && nx - P.halfW < r;
+    const wall = b.plat && (b.plat.wall || b.kind === 'lawn');   // ground and real walls: never passed in front of
+    if (roped && b.plat && !wall) { if (inX && oy + P.halfH <= t + 1 && out.y + P.halfH >= t) { out.y = t - P.halfH; out.landed = true; out.box = b; out.platform = b.plat; } continue; }
     // Landing: feet cross the top from above.
     const feetOld = oy + P.halfH, feetNew = out.y + P.halfH;
     if (inX && feetOld <= t + 1 && feetNew >= t) {
@@ -1304,7 +1306,7 @@ export function collide(g, ox, oy, nx, ny) {
     // level, flying or swinging she passes in front of buildings' walls
     // (only their roofs catch her), so chaining swings over them isn't
     // punished by the building behind.
-    if (g.c.water && b.plat && airborne) continue;
+    if (g.c.water && b.plat && airborne && !wall) continue;   // (wall: a real wall she can't pass in front of, like the boathouse)
     const overlapY = out.y + P.halfH > t + 2 && out.y - P.halfH + (g.hero.crouch ? P.crouchDrop : 0) < bt - 2;
     if (overlapY && out.x + P.halfW > l && out.x - P.halfW < r) {
       if (ox + P.halfW <= l + 1) { out.x = l - P.halfW; out.hitX = true; }

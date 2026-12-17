@@ -69,11 +69,13 @@ Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one 
 
 ## Demo rooms now (d32)
 
+d62: roped, a roof she comes down onto catches her (collide); plats with `wall: true` and lawns block her sides even flying/swinging; level `cover` entries with `shade: true` only stop drone light/shots and hide her (not hookable): the lab hall arch, the raised building at C2. d61: pull-up out of water (mantle), no climb-down on ladders-only levels. Law likes the ledge-catch pull-up on the shuttle-bus/campus-wall blocks and wants more places for it.
+
 d47: first hook in level 4 (`c.tune` per level in main.js restart(); `P.oneHook`, `h.spent`). d46: Level 4 blockout (`level4()`, first on the bar): wading, scenes, sections + clock. d45: tutorial ×3. d44: Tutorial room (`tutorial()` in rooms.js, first on the bar). d43: slide (`h.slide`, `slideSpeed`, `slideFriction`, running + fresh ▼ via `g.downPress`) and landing roll (`h.roll`, `rollWindow`, `rollTime`, renderer spins her). d42: shots fly in front of buildings; drones calm on respawn. d41: drone rooms easy/medium/hard (`DRONE_LEVELS`, rooms 4–6; crawl 7, full run 8). d38: drones shoot in data levels (`stepShots`, `g.shots`, `DRONE.fireDelay/fireEvery/shotSpeed/hitDamage`, `h.hurtT`, `h.warmWait`; no 'caught' state there), camera frames nearby drones, off-screen drone marker. d37: heat (`h.heat`, `coldTime`, `warmTime`, numb → respawn), drone moods (`stepDronesData`, `d.mood` patrol/suspect/alert/stun, `d.search`, glimpse via `d.edgeHit`), noise (`noise(g, r)`, `g.noises`, rings drawn), hook stuns drones in data levels, per-drone `cone`, `h.hidden` (dark tint via offscreen buffer). d36: room 6 "Full run" (`run()` in rooms.js, `crawl` beat in `stairs()`). d35: crawl is prone (army crawl, 14 tall). d34: crawl (▼ to get low, ◀ ▶ crawls, `h.crouch`, `crawlSpeed`, `crouchDrop`; `roomToStand`, `supportBox`) and climb down (double-tap ▼ on a roof, `climbDown` → a reversed mantle `m.down` → facade climb). Room 5 "Crawl & climb down". Drone light drawn as a fan of rays cut at cover. Shimmy speed 70. Rooms show a small readout at the bottom left (state, wall kind, d-pad, position) so Law's recordings show what the game thinks. d32 fixed the shimmy: she moved but the climb pose was drawn from the grab point (`wall.x`), so she looked stuck. `stepClimb` now moves `wall.x` with her. Check pictures, not only numbers, when verifying anything visual.
 
 ## Questions for Law
 
-- Keep passing in front of building walls while flying/swinging (d21), or should walls stop her again? Kept for now.
+- Keep passing in front of building walls while flying/swinging (d21), or should walls stop her again? Kept for now; per-piece `wall: true` (d62) makes a real wall.
 
 - Demo: is outside water harmless the right call (no swim timer)? Is the stairwell's 5 s of air under a flooded floor too harsh or too soft?
 
