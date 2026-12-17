@@ -759,9 +759,9 @@ restart();   // (applies the level's own settings over the saved ones)
 function roomBar() {
   const bar = $('rooms');
   if (!room) { bar.style.display = 'none'; return; }
-  const secs = (g.c.sections || []).filter((q) => q[2] !== undefined);
+  const secs = (g.c.sections || []).filter((q) => q[4]);
   const roomsMenu = `<select class="pick">${ROOM_ORDER.map((k) => `<option value="${k}" ${k === room ? 'selected' : ''}>${ROOMS[k]().name}</option>`).join('')}</select>`;
-  bar.innerHTML = roomsMenu + secs.map((q, i) => `<button data-s="${i}" title="${q[1]}">${q[1].split(' ')[0]}</button>`).join('');
+  bar.innerHTML = roomsMenu + secs.map((q, i) => `<button data-s="${i}" title="${q[1]}">${q[4]}</button>`).join('');
   bar.querySelectorAll('button[data-k]').forEach((b) => { b.onclick = () => go(b.dataset.k); });
   bar.querySelectorAll('button[data-s]').forEach((b) => { b.onclick = () => jumpTo(secs[+b.dataset.s]); });
   bar.querySelector('.pick').onchange = (e) => go(e.target.value);
