@@ -70,7 +70,8 @@ function resize() {
 window.addEventListener('resize', resize);
 const sx = (x) => (x - cam.x) * s + W / 2;
 const sy = (y) => (y - cam.y) * s + H / 2;
-const zoneAt = (h) => (g.c.zones || []).find((z) => h.x >= z.x0 && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1);
+const zoneAt = (h) => (g.c.zones || []).find((z) => h.x >= z.x0 - (z.lead || 0) && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1);   // (lead: starts pulling back that far before)
+let zoneOutT = 0;   // after a zone's big view: ease back in slowly
 // Out in the open the camera follows her, leading the way she's going, with
 // the water low on screen. In a climb or a stairwell it pulls back to fit
 // the space and only moves up or down when she's standing, climbing,
@@ -81,16 +82,18 @@ function moveCamera(dt, snap) {
   const supported = ['ground', 'climb', 'perch', 'swim', 'mantle'].includes(h.state);
   if (z) {
     const zs = Math.max(sBase * 0.55, Math.min(sBase, H / (z.y1 - z.y0)));
-    s += (zs - s) * k(2.2);
+    s += (zs - s) * k(1.2);
     const viewH = H / s;
     if (supported || snapY === null) snapY = h.y - viewH * 0.12;
     const lo = z.y0 + viewH / 2, hi = z.y1 - viewH / 2;
     const ty = lo > hi ? (z.y0 + z.y1) / 2 : Math.max(lo, Math.min(hi, snapY));
     cam.x += ((z.x0 + z.x1) / 2 - cam.x) * k(2.5);
     cam.y += (ty - cam.y) * k(2.2);
+    zoneOutT = 3.5;
     return;
   }
   snapY = null;
+  if (zoneOutT > 0) zoneOutT -= dt;
   // Fast or gliding: pull back to see further ahead (up to a third more).
   const speed = Math.hypot(h.vx, h.vy), airborne = ['air', 'swing'].includes(h.state);
   const pull = airborne ? Math.max(h.parasol ? 0.8 : 0, Math.min(1, (speed - 250) / 550)) : 0;
@@ -100,7 +103,7 @@ function moveCamera(dt, snap) {
     .sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
   let sWant = sBase * (1 - 0.25 * pull);
   if (dr) sWant = Math.min(sWant, Math.max(sBase * 0.7, (H - 150) / ((h.y + 40) - (dr.y - 40))));
-  s += (sWant - s) * k(1.6);
+  s += (sWant - s) * k(zoneOutT > 0 ? 0.45 : 1.6);   // slow after a big view
   const want = Math.max(-320, Math.min(320, h.vx * 0.6)) + h.face * 90;
   camLead += (want - camLead) * k(1.6);
   const tx = Math.max(-260 + (W / 2) / s, Math.min(g.c.length - (W / 2) / s + 160, h.x + camLead));
@@ -155,6 +158,15 @@ function drawPennant(b, now) {
 }
 function drawBox(b) {
   if (b.broken) return;
+  if (b.kind === 'ladder') {
+    // A ladder: two rails and rungs, so it reads as something to climb (not hook).
+    const x0 = sx(b.x0 - 4), x1 = sx(b.x1 + 4), y0 = sy(b.y0), y1 = sy(Math.min(b.y1, g.waterY + 40));
+    ctx.strokeStyle = '#c9c2b0'; ctx.lineWidth = Math.max(1.5, 2.5 * s);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.moveTo(x1, y0); ctx.lineTo(x1, y1);
+    for (let y = y0 + 6 * s; y < y1; y += 14 * s) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+    ctx.stroke();
+    return;
+  }
   const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
@@ -451,6 +463,19 @@ function drawItems(now) {
   }
 }
 // Levers: a post with a handle; pulled, the handle flips down and its light goes green.
+// Alarm cars blink a small red light; set off, they flash. Broken glass glints on the road.
+function drawStreet(now) {
+  for (const b of g.boxes) {
+    const p = b.plat;
+    if (!p || !p.alarm) continue;
+    const on = p.alarmT > 0, blink = on ? Math.sin(now * 14) > 0 : Math.sin(now * 3) > 0.85;
+    if (p.alarmT === -1) continue;   // dead
+    ctx.fillStyle = blink ? (on ? '#ff5a3c' : '#ff7a5c') : 'rgba(120,40,30,.6)';
+    ctx.beginPath(); ctx.arc(sx(b.x0 + 18), sy(b.y0 + 6), Math.max(2.5, 3.5 * s), 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(220,235,245,.75)';
+  for (const q of g.c.glass || []) for (let x = q.x0 + 6; x < q.x1; x += 17) { const tw = Math.sin(now * 2 + x) > 0.6; ctx.fillRect(sx(x), sy(6 + (x % 3)), (tw ? 4 : 2) * s, (tw ? 2 : 1.5) * s); }
+}
 function drawLevers() {
   for (const q of g.levers || []) {
     const X = sx(q.x), Y = sy(q.y + 22), k = Math.max(0.8, s);
@@ -506,6 +531,7 @@ function draw(now, dt) {
   drawFinds(now);
   drawItems(now);
   drawLevers();
+  drawStreet(now);
   drawRope();
   drawHero(dt);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -546,6 +572,7 @@ function handleEvents(now) {
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'slide') Snd.splash(0.25);
+    if (ev === 'alarm') { buzz([60, 60, 60]); marks.push({ type: 'found', text: 'car alarm!', x: h.x, y: h.y - 70, t: now, life: 1.6 }); }
     if (ev === 'item') { buzz([15, 30]); marks.push({ type: 'found', text: 'the truck key', x: h.x, y: h.y - 60, t: now, life: 1.6 }); }
     if (ev === 'locked') marks.push({ type: 'found', text: g.lockedMsg || 'locked', x: h.x, y: h.y - 60, t: now, life: 1.6 });
     if (ev === 'lever') { buzz([30, 40, 30]); marks.push({ type: 'found', text: 'the ladder went up', x: h.x, y: h.y - 60, t: now, life: 2 }); }
@@ -557,7 +584,7 @@ function handleEvents(now) {
     if (ev === 'caught' || ev === 'drown' || ev === 'numb' || ev === 'down') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => {
       const f = g.finds || [];
-      $('card').querySelector('span').textContent = (g.c.endText || 'Room done.') + (f.length ? ` Found ${f.filter((q) => q.got).length} of ${f.length}.` : '');
+      $('card').querySelector('span').textContent = (g.c.endText || 'Room done.') + (f.length ? ` Found ${f.filter((q) => q.got).length} of ${f.length}.` : '') + (g.drones.length && !g.seen ? ' ★ Undetected: no drone ever had you.' : '');
       $('card').style.display = 'flex';
     }, 700);
   }

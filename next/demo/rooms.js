@@ -117,8 +117,10 @@ function level4() {
   const P_ = [], B = [], cover = [], drones = [], backs = [], zones = [], route = [];
   const ROAD = 14;   // the road, just under the surface: she wades
   const road = (x0, x1) => P_.push({ x: x0, w: x1 - x0, top: ROAD, bottom: 40, kind: 'road' });
-  const car = (x, van) => P_.push({ x, w: van ? 150 : 120, top: van ? -36 : -24, bottom: ROAD, kind: 'car' });
+  const car = (x, van, alarm) => P_.push({ x, w: van ? 150 : 120, top: van ? -36 : -24, bottom: ROAD, kind: 'car', ...(alarm ? { alarm: true } : {}) });   // alarm: blinks; stand on it and it wails
   const lamp = (x, top = -280) => B.push(post(x, top, 10));
+  const ladder = (x, top) => B.push({ ...post(x, top, 12), kind: 'ladder', noHook: true });   // climbed (▲), never hooked
+  const glass = [];   // broken glass on the road: walking crunches, crawling is quiet
   const awning = (x, w = 160, base = ROAD) => { const a = { x, y: base - 26 - 44, w, h: 44 }; B.push({ ...a, kind: 'awning' }); cover.push(a); };
   const bld = (x, w, top, kind = 'brick', bottom) => P_.push({ x, w, top, kind, ...(bottom !== undefined ? { bottom } : {}) });
   // Swing, land, swing: a landing spot 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
@@ -134,13 +136,13 @@ function level4() {
   P_.push({ x: -300, w: 440, top: -40, kind: 'concrete' });
   road(140, 3700);
   [420, [800, 1], 1150, [1600, 1], 1950, 2350, [2800, 1], 3200, 3530].forEach((c) => (Array.isArray(c) ? car(c[0], true) : car(c)));
-  zones.push({ x0: 1800, x1: 2250, y0: -1200, y1: 200 });   // a long look down the street
+  zones.push({ x0: 1500, x1: 2250, y0: -1200, y1: 200, lead: 300 });   // a long look down the street (starts pulling back 300 before)
   // B (3700): the road dips under: lamp, landing spot, lamp.
   hop([3870, 4450, 5030, 5610, 6190]);
   // C (6560): the road again, low route (cars) or high route (shop roofs).
   road(6560, 10500);
   car(6900); car(7300, true); car(8150); car(8800, true);
-  bld(7600, 300, -150, 'plaster'); bld(7970, 330, -160, 'brick'); lamp(7450, -330); lamp(8500, -330);
+  bld(7600, 300, -150, 'plaster'); ladder(7612, -160); bld(7970, 330, -160, 'brick'); lamp(7450, -330); lamp(8500, -330);
   // C2 (9060): a dead end. A fire truck at the raised building's near end has its ladder down, and its
   // control needs the key. The road runs on under the building and ends in rubble; the key is in the last
   // car there (with the first collectible). Back to the truck, raise the ladder, up (▲ or hook its top),
@@ -148,8 +150,8 @@ function level4() {
   bld(9180, 1300, -320, 'brick', -70);                                           // raised on columns: the road runs under it
   B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
   P_.push({ x: 8860, w: 250, top: -60, bottom: ROAD, kind: 'firetruck' });
-  B.push({ ...post(9125, -110, 12), kind: 'ladder', hideIf: 'firetruck' });       // the ladder lying down on the truck
-  B.push({ ...post(9125, -340, 12), kind: 'ladder', showIf: 'firetruck' });       // raised: up to the roof
+  B.push({ ...post(9125, -110, 12), kind: 'ladder', noHook: true, hideIf: 'firetruck' });       // the ladder lying down on the truck
+  B.push({ ...post(9125, -340, 12), kind: 'ladder', noHook: true, showIf: 'firetruck' });       // raised: up to the roof
   const levers = [{ x: 8880, y: -60 - 22, id: 'firetruck', requires: 'truckkey', lockedText: 'needs the key' }];   // the ladder control, at the back of the truck
   const items = [{ x: 10350, y: -24 - 22, id: 'truckkey' }];                       // the truck's key, in the last car at the rubble
   car(9700); P_.push({ x: 10260, w: 120, top: -24, bottom: ROAD, kind: 'car' });   // dry spots under there: the dead end costs heat, it doesn't kill
@@ -160,38 +162,39 @@ function level4() {
   P_.push({ x: 10900, w: 170, top: -95, bottom: ROAD, kind: 'shelter' });
   zones.push({ x0: 10880, x1: 11550, y0: -900, y1: 200 });   // watching from the shelter: framed on the street ahead
   const scenes = [{ at: 10950, drone: 0, npc: { x: 11530, y: ROAD } }];
-  drones.push({ x0: 11850, x1: 13050, y: -330 });
+  drones.push({ x0: 11850, x1: 13050, y: -330, startX: 11470 });   // already hovering over the person when she arrives
   // E (11450): sneaking along the street under two drones: awnings to hide under, cars to warm up on.
   [11950, 12450, 12950, 13450, 13950].forEach((x) => awning(x));
-  [12250, 12750, 13250, 13750, 14250].forEach((x) => car(x));
+  [12250, 12750, 13250, 13750, 14250].forEach((x) => car(x, false, x === 12750));
   drones.push({ x0: 13250, x1: 14550, y: -330 });
   // E2 (14650): a stalled bus across the intersection under a slow, wide-sweeping drone.
   // Over the bus in the dark (time the sweep), or swing over it from the lamp.
-  awning(14800); lamp(14950, -330);
+  awning(14800); lamp(14950, -330); glass.push({ x0: 14650, x1: 14790 });
   P_.push({ x: 15150, w: 380, top: -70, bottom: ROAD, kind: 'bus' });
-  awning(15700); car(15900);
+  awning(15700); car(15900, false, true);
   drones.push({ x0: 14750, x1: 16050, y: -340, width: 0.4, sweepRate: 0.7, speed: 45 });
   // F (16150): the truck under a collapsed overpass: crawl under through the cold water. The only way.
   { const t = { x: 16200, y: ROAD - 26 - 110, w: 280, h: 110 }; B.push({ ...t, kind: 'truck' }); cover.push(t); }
   B.push({ x: 16150, y: -1400, w: 380, h: 1400 + ROAD - 26 - 110, kind: 'overpass', surf: 'nohook', opaque: true });
   P_.push({ x: 16600, w: 150, top: -40, bottom: ROAD, kind: 'concrete' });   // a dry step to warm up on
   // H (16950): the street is blocked: up a building front, across the roofs, swing down.
-  bld(16950, 600, -360, 'brick'); bld(17650, 400, -300, 'plaster'); lamp(18300, -520);
+  bld(16950, 600, -360, 'brick'); ladder(16965, -370); bld(17650, 400, -300, 'plaster'); lamp(18300, -520);
   // I (18450): two drones searching: noise matters, stay low.
   road(18450, 21550);
   [18850, 19450, 20050, 20650].forEach((x) => awning(x));
-  [19150, 19750, 20350, 21050].forEach((x) => car(x));
+  [19150, 19750, 20350, 21050].forEach((x) => car(x, false, x === 19750)); glass.push({ x0: 19900, x1: 20040 });
   drones.push({ x0: 18750, x1: 19950, y: -330, ...med }, { x0: 20050, x1: 21250, y: -330, ...med });
   // Q (21550): a cold square, two ways across. Above, a safe route over the rooftops (climb the first
   // building's front; the middle ones are glass: no climbing). Below, one long swim (just enough heat)
   // to the second collectible on a safe spot, then climb the brick building behind it back up.
   P_.push({ x: 21400, w: 150, top: -40, bottom: ROAD, kind: 'concrete' });   // a dry step: start the swim warm
-  bld(21600, 330, -250, 'brick');                                           // one level roofline: the safe way
+  bld(21600, 330, -250, 'brick'); ladder(21615, -260);                      // one level roofline: the safe way (up the ladder)
   P_.push({ x: 21930, w: 300, top: -250, kind: 'glass', surf: 'nohook' });
   bld(22230, 330, -250, 'brick');
   P_.push({ x: 22560, w: 340, top: -250, kind: 'glass', surf: 'nohook' });
   bld(22900, 180, -130, 'concrete'); bld(23080, 200, -40, 'concrete');       // steps down to the intersection
   P_.push({ x: 22230, w: 100, top: -20, bottom: 40, kind: 'bench' });       // the safe spot at the end of the swim
+  ladder(22318, -260);                                                        // and a ladder from it back up
   // J (23280): a wide flooded intersection: lamp, landing spot, lamp.
   hop([23500, 24080, 24660, 25240, 25820]);
   // The second (for the collectors): at the end of the long swim under the square's rooftops.
@@ -206,8 +209,9 @@ function level4() {
   const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K university']];
   [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [27500, -112], [28700, -112]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
-    tune: { maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
-    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items,
+    hookFrom: 3700,   // no hook until the first lamp
+    tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
+    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
     survivor: { x: 28720, y: -90 } });
 }
 

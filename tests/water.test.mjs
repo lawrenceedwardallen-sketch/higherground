@@ -589,3 +589,25 @@ console.log('no climbing down through the ground: passed');
   S.respawn(g); assert.ok(g.finds[0].got, 'still found after being sent back');
 }
 console.log('collectibles: passed');
+// Sound rules: wading at speed splashes (crawling doesn't); an alarm car wails when stood on.
+// The hook won't fire before a level's hookFrom; ladders can't be hooked; fronts can be turned off.
+{
+  const lv = (extra) => level({ platforms: [{ x: -100, w: 1500, top: 14, bottom: 40, kind: 'road' }, { x: 600, w: 120, top: -24, bottom: 14, kind: 'car', alarm: true }], ...extra });
+  const g = S.createGame(lv());
+  put(g, { x: 0, y: 14 - S.P.halfH, state: 'ground' }); S.setPad(g, 1, 0); run(g, 1.5);
+  assert.ok(g.noises.length >= 1, 'wading splashes');
+  const q = S.createGame(lv()); put(q, { x: 0, y: 14 - S.P.halfH, state: 'ground', crouch: true }); S.setPad(q, 1, 1); run(q, 1.5);
+  assert.equal(q.noises.length, 0, 'crawling through it is quiet');
+  const a = S.createGame(lv()); put(a, { x: 660, y: -24 - S.P.halfH, state: 'ground' }); run(a, 0.2);
+  assert.ok(a.events.includes('alarm') && a.noises.some((n) => n.r > 500), 'the car alarm wails');
+  const h = S.createGame(lv({ hookFrom: 500, blocks: [{ x: 200, y: -300, w: 10, h: 400, post: true }, { x: 800, y: -300, w: 12, h: 400, post: true, noHook: true }] }));
+  put(h, { x: 100, y: -8, state: 'ground' });
+  assert.ok(!S.shootAt(h, 205, -300), 'no hook before hookFrom');
+  put(h, { x: 700, y: -8, state: 'ground' });
+  assert.ok(!S.shootAt(h, 806, -300), 'a ladder is climbed, not hooked');
+  const f = S.createGame(level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 400, w: 300, top: -300, kind: 'brick' }] }));
+  const was = S.P.climbFronts; S.P.climbFronts = false;
+  try { put(f, { x: 520, y: -150, state: 'air' }); S.setPad(f, 0, -1); run(f, 0.05); assert.notEqual(f.hero.state, 'climb', 'fronts off: no climbing the building'); }
+  finally { S.P.climbFronts = was; }
+}
+console.log('sound rules, hook limits, ladders only: passed');

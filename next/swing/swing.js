@@ -86,7 +86,8 @@ export const P = {
   parasolOn: true,     // a level can take the parasol away (she hasn't got it yet)
   hookBuildings: true, // a level can stop the hook pulling her up buildings (the first hook: she climbs)
   deadlyFall: 380,     // data levels: falling further than this onto something solid sends her back (water is safe)
-  ledgeCatch: true,    // a jump that comes up just short: her hands catch the roof edge and she pulls up
+  ledgeCatch: true,
+  climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
   wadeCold: 4,         // wading drains heat this many times slower than swimming         // seconds on a roof (or climbing) to warm back up from nothing
@@ -253,7 +254,7 @@ export function raycast(g, ox, oy, dx, dy, len) {
 export function createGame(c = course()) {
   const blocks = blocksOf(c);
   const g = {
-    c, anchors: anchorsOf(c).concat(blocks.filter((b) => b.surf !== 'nohook').flatMap((b) => [{ x: b.x0, y: b.y0, src: b }, { x: (b.x0 + b.x1) / 2, y: b.y0, src: b }, { x: b.x1, y: b.y0, src: b }])), solids: solidsOf(c).concat(blocks), boxes: boxesOf(c, blocks), mask: null,
+    c, anchors: anchorsOf(c).concat(blocks.filter((b) => b.surf !== 'nohook' && !b.block.noHook).flatMap((b) => [{ x: b.x0, y: b.y0, src: b }, { x: (b.x0 + b.x1) / 2, y: b.y0, src: b }, { x: b.x1, y: b.y0, src: b }])), solids: solidsOf(c).concat(blocks), boxes: boxesOf(c, blocks), mask: null,
     t: 0,
     waterY: c.water?.y ?? 0,
     surge: { k: 0, active: null },
@@ -263,7 +264,7 @@ export function createGame(c = course()) {
       checkpoint: { x: c.start.x, y: c.start.y - P.halfH },
       spotted: 0, caughtT: 0, air: P.breath, heat: 1,
     },
-    drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
+    drones: c.drones.map((d) => ({ ...d, x: d.startX ?? d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
     finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
     levers: (c.levers || []).map((q) => ({ ...q, on: false, lockT: 0 })),
     items: (c.items || []).map((q) => ({ ...q, got: false, gotT: 0 })), has: {},
@@ -366,7 +367,7 @@ export function setDir(g, dir) { setPad(g, dir, g.vdir || 0); }
 export function hookDown(g) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught') return;
-  if (spent(g)) { g.events.push('spent'); return; }
+  if (spent(g) || (g.c.hookFrom != null && h.x < g.c.hookFrom)) { g.events.push('spent'); return; }
   h.held = true;
   if (!h.rope && !h.hook) fireHook(g, g.dir || h.face || 1);
 }
@@ -429,7 +430,7 @@ export function pickAt(g, wx, wy) {
 export function shootAt(g, wx, wy) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught' || h.state === 'mantle') return false;
-  if (spent(g)) { g.events.push('spent'); return false; }
+  if (spent(g) || (g.c.hookFrom != null && h.x < g.c.hookFrom)) { g.events.push('spent'); return false; }
   h.held = true;
   h.rope = null;
   h.parasol = false;   // hooking folds the parasol away
@@ -443,6 +444,7 @@ export function shootAt(g, wx, wy) {
     g.events.push('blocked');
     return false;
   }
+  if (hit && hit.solid && hit.solid.block && hit.solid.block.noHook) hit.nohook = true;   // ladders: climbed, not hooked
   if (hit && hit.nohook) {
     // A slick surface: the hook flies there and clinks off.
     const L = Math.min(P.maxRope, Math.hypot(hit.x - ox, hit.y - oy));
@@ -583,6 +585,7 @@ function attach(g) {
   // comes from below). Its side: she's pulled in and grabs the wall.
   // Poles, beams and other thin things are swung from as usual.
   const bld = !!g.c.water && isBuilding(k.solid);   // data levels (the painted course keeps its roof swings)
+  if (g.c.water && k.solid && k.solid.block && k.solid.block.post) noise(g, 230, k.x, k.y);   // the hook clanks on metal
   if (bld && !P.hookBuildings && k.y < h.y - 20) {
     // The first hook won't haul her up a building: it slips off. She climbs.
     g.clinkAt = { x: k.x, y: k.y }; g.events.push('clink');
@@ -634,7 +637,7 @@ export function step(g, dt) {
   if (h.parasol && (h.state !== 'air' || h.rope)) h.parasol = false;   // landed, climbing, swimming or hooked: it folds
   stepDrones(g, dt);
   if (g.rescued) return;
-  if (g.c.water) stepShots(g, dt);
+  if (g.c.water) { stepShots(g, dt); stepSounds(g, dt); }
   stepWater(g, dt);
   if (h.state === 'caught') {
     h.caughtT -= dt;
@@ -663,7 +666,7 @@ export function step(g, dt) {
       if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.events.push('found'); }
     }
     // Scripted scenes: reaching a spot sets a drone on someone.
-    for (const q of g.scenes) if (!q.fired && h.x >= q.at) { q.fired = true; const d = g.drones[q.drone]; if (d) { d.scene = q; d.cool = 0.8; } g.events.push('scene'); }
+    for (const q of g.scenes) if (!q.fired && h.x >= q.at) { q.fired = true; const d = g.drones[q.drone]; if (d) { d.scene = q; d.cool = 0.35; } g.events.push('scene'); }
   }
 
   // Hook in flight.
@@ -1040,7 +1043,7 @@ function climbables(g) {
 function grabbable(g, h) {
   // A data level: the front of any building she's in front of (below its
   // roof) is a climbing face, wherever she is on it.
-  if (g.c.water) {
+  if (g.c.water && P.climbFronts) {
     const b = g.boxes.find((q) => q.plat && !q.plat.float && !q.broken && q.surf !== 'nohook' && (q.plat.bottom ?? 600) - q.y0 >= 80 && !['road', 'car', 'bus', 'bench', 'shelter'].includes(q.kind)
       && h.x >= q.x0 && h.x <= q.x1 && h.y + P.halfH > q.y0 + 6 && h.y - P.halfH < (q.plat.bottom ?? 0) + 2);
     if (b) return { facade: true, x: h.x, side: h.face || 1, x0: b.x0, x1: b.x1, top: b.y0, bottom: b.plat.bottom ?? 0, ledge: b.plat };
@@ -1296,14 +1299,33 @@ function stepShots(g, dt) {
   });
 }
 // A noise at her position: drones that hear it (within r) come to check.
-function noise(g, r) {
+function noise(g, r, x = g.hero.x, y = g.hero.y) {
   if (!g.c.water) return;
-  const h = g.hero;
-  g.noises.push({ x: h.x, y: h.y, r, t: g.t });
-  if (g.noises.length > 8) g.noises.shift();
+  g.noises.push({ x, y, r, t: g.t });
+  if (g.noises.length > 12) g.noises.shift();
   for (const d of g.drones) {
-    if (d.down > 0 || d.stun > 0 || d.lock > 0) continue;
-    if (Math.hypot(d.x - h.x, d.y - h.y) < r * (d.hear ?? 1) + 60) { d.search = d.searchTime ?? DRONE.search; d.tx = h.x; d.ty = h.y; g.events.push('heard'); }
+    if (d.down > 0 || d.stun > 0 || d.lock > 0 || d.scene) continue;
+    if (Math.hypot(d.x - x, d.y - y) < r * (d.hear ?? 1) + 60) { d.search = d.searchTime ?? DRONE.search; d.tx = x; d.ty = y; g.events.push('heard'); }
+  }
+}
+// Sound rules (data levels), each step: wading at full speed splashes; walking on broken glass crunches
+// (crawling is quiet on both); a car alarm, once set off, wails in pulses that every drone near it hears.
+function stepSounds(g, dt) {
+  const h = g.hero;
+  h.noiseT = (h.noiseT || 0) - dt;
+  if (h.state === 'ground' && !h.crouch && Math.abs(h.vx) > 70 && h.noiseT <= 0) {
+    if (wading(g)) { noise(g, 150); h.noiseT = 0.8; }
+    else if ((g.c.glass || []).some((q) => h.x > q.x0 && h.x < q.x1)) { noise(g, 210); h.noiseT = 0.5; g.events.push('crunch'); }
+  }
+  for (const b of g.boxes) {
+    const p = b.plat;
+    if (!p || !p.alarm) continue;
+    if (!p.alarmT && h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x > b.x0 - P.halfW && h.x < b.x1 + P.halfW) { p.alarmT = 4; p.pulse = 0; g.events.push('alarm'); }
+    if (p.alarmT > 0) {
+      p.alarmT -= dt; p.pulse -= dt;
+      if (p.pulse <= 0) { p.pulse = 1; noise(g, 560, (b.x0 + b.x1) / 2, b.y0); }
+      if (p.alarmT <= 0) p.alarmT = -1;   // (once: then it's dead)
+    }
   }
 }
 function stepDrones(g, dt) {
@@ -1440,7 +1462,7 @@ function checkDetection(g, dt) {
       // The edge of the light only glimpses her: the drone gets suspicious
       // and comes to look; the catch meter fills slowly.
       rate = Math.max(rate, 0.35 * DRONE.spot / (d.spot ?? DRONE.spot)); d.search = d.searchTime ?? DRONE.search; d.tx = h.x; d.ty = h.y;
-    } else { rate = Math.max(rate, DRONE.spot / (d.spot ?? DRONE.spot)); d.lock = 0.6; }
+    } else { rate = Math.max(rate, DRONE.spot / (d.spot ?? DRONE.spot)); d.lock = 0.6; g.seen = true; }   // (seen: no 'undetected' this run)
   }
   h.spotted = lit ? h.spotted + rate * dt / DRONE.spot : Math.max(0, h.spotted - dt / DRONE.forget);
   if (g.c.water) {
