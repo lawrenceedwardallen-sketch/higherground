@@ -581,3 +581,11 @@ console.log('ledge catch, deadly falls: passed');
   assert.ok(g.hero.state === 'ground', `stays on the car (${g.hero.state})`);
 }
 console.log('no climbing down through the ground: passed');
+// Collectibles: touch one and it's found; found stays found after being sent back.
+{
+  const g = S.createGame(level({ collectibles: [{ x: 100, y: -122, id: 'a' }] }));
+  put(g, { x: 40, y: -122, state: 'ground' }); S.setPad(g, 1, 0); run(g, 0.6);
+  assert.ok(g.finds[0].got && g.events.includes('found'), 'found it');
+  S.respawn(g); assert.ok(g.finds[0].got, 'still found after being sent back');
+}
+console.log('collectibles: passed');

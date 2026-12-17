@@ -147,6 +147,7 @@ function level4() {
   B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
   B.push({ ...post(9150, -330, 10), kind: 'ladder' });                              // the way up (▲ to climb)
   car(9700); P_.push({ x: 10260, w: 120, top: -24, bottom: ROAD, kind: 'car' });   // dry spots under there: the dead end costs heat, it doesn't kill
+  const collectibles = [{ x: 10330, y: -24 - 22, id: 'l4-deadend' }];   // the first: at the dead end, on the last car before the rubble (teaches the idea)
   bld(10480, 160, -200, 'concrete'); bld(10640, 160, -80, 'concrete');           // steps down the far side
   // D (10900): a bus shelter to stop on; from it she sees the drone kill someone in the street.
   road(10500, 16900);
@@ -179,6 +180,10 @@ function level4() {
   [21700, 22070, 22450, 22850, 23190].forEach((x) => P_.push({ x, w: 90, top: -20, bottom: 40, kind: 'bench' }));
   // J (23280): a wide flooded intersection: lamp, landing spot, lamp.
   hop([23500, 24080, 24660, 25240, 25820]);
+  // The second (for the collectors): down in the water under the swings, on a sunken kiosk between landing spots.
+  // Skip the swing, drop into the freezing water, grab it, swim on to the next spot.
+  P_.push({ x: 24560, w: 70, top: 6, bottom: 40, kind: 'bench' });
+  collectibles.push({ x: 24595, y: 6 - 22, id: 'l4-kiosk' });
   // K (26180): the university: steps, a flooded quad with cover, one last drone, the lab building.
   road(26180, 26680); bld(26680, 300, -40, 'concrete'); bld(26980, 300, -90, 'concrete'); bld(27280, 1500, -90, 'concrete');
   [27450, 27900, 28350].forEach((x) => awning(x, 160, -90));
@@ -190,7 +195,7 @@ function level4() {
   [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [22895, -42], [24200, -52], [26100, -52], [27500, -112], [28700, -112]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
     tune: { maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
-    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections,
+    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles,
     survivor: { x: 28720, y: -90 } });
 }
 

@@ -264,6 +264,7 @@ export function createGame(c = course()) {
       spotted: 0, caughtT: 0, air: P.breath, heat: 1,
     },
     drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
+    finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
     noises: [], shots: [], scenes: (c.scenes || []).map((q) => ({ ...q, fired: false, done: false, down: false, downT: 0 })),
     rescued: false,
     dir: 0,
@@ -644,6 +645,11 @@ export function step(g, dt) {
     else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
     else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
     if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
+    // Collectibles: touch one and it's hers (found stays found, even after being sent back).
+    for (const q of g.finds) {
+      if (q.got) { q.gotT += dt; continue; }
+      if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.events.push('found'); }
+    }
     // Scripted scenes: reaching a spot sets a drone on someone.
     for (const q of g.scenes) if (!q.fired && h.x >= q.at) { q.fired = true; const d = g.drones[q.drone]; if (d) { d.scene = q; d.cool = 0.8; } g.events.push('scene'); }
   }
@@ -1023,7 +1029,7 @@ function grabbable(g, h) {
   // A data level: the front of any building she's in front of (below its
   // roof) is a climbing face, wherever she is on it.
   if (g.c.water) {
-    const b = g.boxes.find((q) => q.plat && !q.plat.float && !q.broken && q.surf !== 'nohook'
+    const b = g.boxes.find((q) => q.plat && !q.plat.float && !q.broken && q.surf !== 'nohook' && (q.plat.bottom ?? 600) - q.y0 >= 80 && !['road', 'car', 'bus', 'bench', 'shelter'].includes(q.kind)
       && h.x >= q.x0 && h.x <= q.x1 && h.y + P.halfH > q.y0 + 6 && h.y - P.halfH < (q.plat.bottom ?? 0) + 2);
     if (b) return { facade: true, x: h.x, side: h.face || 1, x0: b.x0, x1: b.x1, top: b.y0, bottom: b.plat.bottom ?? 0, ledge: b.plat };
   }

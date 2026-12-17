@@ -366,6 +366,10 @@ function drawMarks(now) {
       ctx.strokeStyle = `rgba(255,120,100,${a})`; const r = 7;
       ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
       ctx.fillStyle = `rgba(255,240,200,${a})`; for (let k = 0; k < 5; k += 1) { const an = k * 1.3 + m.t; ctx.fillRect(x + Math.cos(an) * (1 - a) * 18, y + Math.sin(an) * (1 - a) * 18, 2, 2); }
+    } else if (m.type === 'found') {
+      // Found something: a warm word that rises and fades.
+      ctx.fillStyle = `rgba(255,232,170,${a})`; ctx.font = `600 ${Math.round(14 * Math.max(1, s))}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x, y - (1 - a) * 30); ctx.textAlign = 'left';
     } else if (m.type === 'snap') {
       ctx.fillStyle = `rgba(150,110,70,${a})`;
       for (let k = 0; k < 8; k += 1) { const an = k * 0.8; ctx.fillRect(x + Math.cos(an) * (1 - a) * 30, y + (1 - a) * (1 - a) * 60 + Math.sin(an) * (1 - a) * 12, 4, 2); }
@@ -418,6 +422,22 @@ function drawScenes(now) {
     ctx.restore();
   }
 }
+// Collectibles (placeholder keepsake): a small glinting thing with a soft glow; taken, it rises and fades.
+function drawFinds(now) {
+  for (const q of g.finds || []) {
+    if (q.got && q.gotT > 0.8) continue;
+    const up = q.got ? q.gotT * 60 : Math.sin(now * 2 + q.x) * 2, a = q.got ? 1 - q.gotT / 0.8 : 1;
+    const X = sx(q.x), Y = sy(q.y - up), k = Math.max(0.8, s);
+    ctx.save(); ctx.globalAlpha = a;
+    const gl = ctx.createRadialGradient(X, Y, 0, X, Y, 22 * k);
+    gl.addColorStop(0, 'rgba(255,226,150,.55)'); gl.addColorStop(1, 'rgba(255,226,150,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(X, Y, 22 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e9d6a8'; ctx.strokeStyle = '#6b5a3a'; ctx.lineWidth = 1.5;
+    ctx.fillRect(X - 7 * k, Y - 5 * k, 14 * k, 10 * k); ctx.strokeRect(X - 7 * k, Y - 5 * k, 14 * k, 10 * k);
+    if (Math.sin(now * 3 + q.x) > 0.8) { ctx.fillStyle = '#fff'; ctx.fillRect(X + 3 * k, Y - 9 * k, 2 * k, 6 * k); ctx.fillRect(X + 1 * k, Y - 7 * k, 6 * k, 2 * k); }   // a glint now and then
+    ctx.restore();
+  }
+}
 // Shots: short bright bolts.
 function drawShots() {
   ctx.lineCap = 'round';
@@ -450,6 +470,7 @@ function drawHeat(now) {
   ctx.fillRect(x, y, w * k, hh);
   ctx.fillStyle = 'rgba(255,248,236,.85)'; ctx.font = '600 10px system-ui, sans-serif';
   ctx.fillText(h.state === 'swim' ? 'heat · cold water' : 'heat', x, y + hh + 12);
+  if ((g.finds || []).length) { ctx.fillStyle = 'rgba(255,236,190,.95)'; ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x + w - 46, y + hh + 12); }
 }
 function draw(now, dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -460,6 +481,7 @@ function draw(now, dt) {
   for (const d of g.c.blocks || []) if (d.deco) rect(d.x, d.y, d.w, d.h, COL.blockEdge);   // scenery (tank legs)
   drawSurvivor(now);
   drawScenes(now);
+  drawFinds(now);
   drawRope();
   drawHero(dt);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -500,12 +522,17 @@ function handleEvents(now) {
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'slide') Snd.splash(0.25);
+    if (ev === 'found') { buzz([15, 40, 25]); marks.push({ type: 'found', x: h.x, y: h.y - 60, t: now, life: 1.2 }); }
     if (ev === 'spent') marks.push({ type: 'x', x: h.x, y: h.y - 50, t: now, life: 0.5 });   // one hook: not ready until she touches something
     if (ev === 'stun') { Snd.splash(0.4); buzz([15, 20, 15]); }
     if (ev === 'numb' || ev === 'down') buzz(80);
     if (ev === 'hit') { buzz(40); $('flash').style.opacity = '.45'; setTimeout(() => { $('flash').style.opacity = '0'; }, 140); }
     if (ev === 'caught' || ev === 'drown' || ev === 'numb' || ev === 'down') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
-    if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
+    if (ev === 'rescued') setTimeout(() => {
+      const f = g.finds || [];
+      $('card').querySelector('span').textContent = (g.c.endText || 'Room done.') + (f.length ? ` Found ${f.filter((q) => q.got).length} of ${f.length}.` : '');
+      $('card').style.display = 'flex';
+    }, 700);
   }
   g.events.length = 0;
 }
