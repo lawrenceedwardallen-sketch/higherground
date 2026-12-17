@@ -267,7 +267,7 @@ function snapWater(g) { return { y: g.waterY, k: g.surge.k, active: g.surge.acti
 function setCheckpoint(g, x = g.hero.x, y = g.hero.y) {
   // In a data level, never save where a drone's light can reach (she'd be
   // caught again and again on coming back).
-  if (g.c.water && g.c.drones.some((d) => Math.hypot(x - Math.max(d.x0, Math.min(d.x1, x)), y - d.y) < DRONE.coneLen + 20)) return;
+  if (g.c.water && g.c.drones.some((d) => Math.hypot(x - Math.max(d.x0, Math.min(d.x1, x)), y - d.y) < (d.cone ?? DRONE.coneLen) + 20)) return;
   g.hero.checkpoint = { x, y, water: snapWater(g) };
 }
 function reached(h, w) {
