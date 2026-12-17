@@ -170,6 +170,7 @@ function level4() {
   // E2 (14650): a stalled bus across the intersection under a slow, wide-sweeping drone.
   // Over the bus in the dark (time the sweep), or swing over it from the lamp.
   awning(14800); lamp(14950, -330); glass.push({ x0: 14650, x1: 14790 });
+  drones.push({ x0: 14720, x1: 14721, y: -235, asleep: true });   // parked over the glass, light off: crunch it and it wakes
   P_.push({ x: 15150, w: 380, top: -70, bottom: ROAD, kind: 'bus' });
   awning(15700); car(15900, false, true);
   drones.push({ x0: 14750, x1: 16050, y: -340, width: 0.4, sweepRate: 0.7, speed: 45 });
@@ -181,9 +182,11 @@ function level4() {
   bld(16950, 600, -360, 'brick'); ladder(16965, -370); bld(17650, 400, -300, 'plaster'); lamp(18300, -520);
   // I (18450): two drones searching: noise matters, stay low.
   road(18450, 21550);
-  [18850, 19450, 20050, 20650].forEach((x) => awning(x));
+  [18850, 19450].forEach((x) => awning(x));   // cover in the first half only
   [19150, 19750, 20350, 21050].forEach((x) => car(x, false, x === 19750)); glass.push({ x0: 19900, x1: 20040 });
-  drones.push({ x0: 18750, x1: 19950, y: -330, ...med }, { x0: 20050, x1: 21250, y: -330, ...med });
+  drones.push({ x0: 18750, x1: 19950, y: -330, ...med }, { x0: 19900, x1: 19901, y: -250, asleep: true });   // and one parked by the alarm car
+  // I2 (20000): open ground, no cover: hook the drones to knock their lights out, and run.
+  drones.push({ x0: 20050, x1: 21250, y: -300, ...med }, { x0: 20700, x1: 21450, y: -290, ...med });
   // Q (21550): a cold square, two ways across. Above, a safe route over the rooftops (climb the first
   // building's front; the middle ones are glass: no climbing). Below, one long swim (just enough heat)
   // to the second collectible on a safe spot, then climb the brick building behind it back up.
@@ -191,10 +194,10 @@ function level4() {
   bld(21600, 330, -250, 'brick'); ladder(21615, -260);                      // one level roofline: the safe way (up the ladder)
   P_.push({ x: 21930, w: 300, top: -250, kind: 'glass', surf: 'nohook' });
   bld(22230, 330, -250, 'brick');
-  P_.push({ x: 22560, w: 340, top: -250, kind: 'glass', surf: 'nohook' });
-  bld(22900, 180, -130, 'concrete'); bld(23080, 200, -40, 'concrete');       // steps down to the intersection
+  P_.push({ x: 22560, w: 200, top: -250, kind: 'glass', surf: 'nohook' });
+  bld(22800, 280, -130, 'concrete'); bld(23080, 200, -40, 'concrete');       // steps down to the intersection
+  P_.push({ x: 22620, w: 110, top: -40, bottom: 40, kind: 'car' });         // a sunken car: from the safe spot, swim on, climb onto it, jump to the steps
   P_.push({ x: 22230, w: 100, top: -20, bottom: 40, kind: 'bench' });       // the safe spot at the end of the swim
-  ladder(22318, -260);                                                        // and a ladder from it back up
   // J (23280): a wide flooded intersection: lamp, landing spot, lamp.
   hop([23500, 24080, 24660, 25240, 25820]);
   // The second (for the collectors): at the end of the long swim under the square's rooftops.
@@ -206,7 +209,7 @@ function level4() {
   bld(28780, 400, -420, 'plaster');   // the lab building
   zones.push({ x0: 28600, x1: 28780, y0: -1100, y1: 200 });
 
-  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K university']];
+  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [20000, 'I2 open ground'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K university']];
   [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [27500, -112], [28700, -112]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
     hookFrom: 3700,   // no hook until the first lamp

@@ -299,6 +299,14 @@ function drawDrones(now) {
       continue;
     }
     const ox = sx(d.x), oy = sy(d.y + 20);
+    if (d.asleep) {
+      // Parked, light off: a dim drone and a slow z.
+      ctx.fillStyle = '#23292f'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
+      ctx.fillStyle = '#4a4f55'; ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(220,230,240,${0.35 + 0.3 * Math.sin(now * 1.5)})`; ctx.font = `600 ${Math.round(14 * Math.max(0.8, s))}px system-ui, sans-serif`;
+      ctx.fillText('z', ox + 22 * s, oy - 30 * s - 4 * Math.sin(now * 1.5));
+      continue;
+    }
     if (d.stun > 0) {
       // Hooked: light out, wobbling, a spark now and then.
       const w = Math.sin(now * 18) * 0.25 * Math.min(1, d.stun);

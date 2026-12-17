@@ -264,7 +264,7 @@ export function createGame(c = course()) {
       checkpoint: { x: c.start.x, y: c.start.y - P.halfH },
       spotted: 0, caughtT: 0, air: P.breath, heat: 1,
     },
-    drones: c.drones.map((d) => ({ ...d, x: d.startX ?? d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
+    drones: c.drones.map((d, i) => ({ ...d, waiting: (c.scenes || []).some((q) => q.drone === i), x: d.startX ?? d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
     finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
     levers: (c.levers || []).map((q) => ({ ...q, on: false, lockT: 0 })),
     items: (c.items || []).map((q) => ({ ...q, got: false, gotT: 0 })), has: {},
@@ -500,7 +500,8 @@ export function jump(g) {
   if (h.state === 'perch') {
     // Off the top of a pole: a big leap the way she's facing or aiming.
     const way = g.dir || h.face || 1;
-    h.vx = way * P.perchLeapX; h.vy = -P.perchLeapY; h.face = way; h.state = 'air'; h.perch = null;
+    const k = h.perch && h.perch.ladder ? 0.45 : 1;   // off the top of a ladder: a hop, not the big leap
+    h.vx = way * P.perchLeapX * k; h.vy = -P.perchLeapY * (k < 1 ? 0.7 : 1); h.face = way; h.state = 'air'; h.perch = null;
     g.events.push('hop');
     return;
   }
@@ -666,7 +667,7 @@ export function step(g, dt) {
       if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.events.push('found'); }
     }
     // Scripted scenes: reaching a spot sets a drone on someone.
-    for (const q of g.scenes) if (!q.fired && h.x >= q.at) { q.fired = true; const d = g.drones[q.drone]; if (d) { d.scene = q; d.cool = 0.35; } g.events.push('scene'); }
+    for (const q of g.scenes) if (!q.fired && h.x >= q.at) { q.fired = true; const d = g.drones[q.drone]; if (d) { d.scene = q; d.cool = 0.35; d.waiting = false; } g.events.push('scene'); }
   }
 
   // Hook in flight.
@@ -1054,7 +1055,7 @@ function grabbable(g, h) {
     if (c.post) {
       if (h.x + P.halfW < c.x0 - 4 || h.x - P.halfW > c.x1 + 4) continue;
       const side = h.x < (c.x0 + c.x1) / 2 ? 1 : -1;
-      return { x: side > 0 ? c.x0 : c.x1, side, top: c.top, bottom: c.bottom, ledge: null, post: true, x0: c.x0, x1: c.x1 };
+      return { x: side > 0 ? c.x0 : c.x1, side, top: c.top, bottom: c.bottom, ledge: null, post: true, x0: c.x0, x1: c.x1, ladder: !!(c.box && c.box.block && c.box.block.kind === 'ladder') };
     }
     if (Math.abs(h.x + P.halfW - c.x0) < 5) return { x: c.x0, side: 1, top: c.top, bottom: c.bottom, ledge: c.ledge };
     if (Math.abs(h.x - P.halfW - c.x1) < 5) return { x: c.x1, side: -1, top: c.top, bottom: c.bottom, ledge: c.ledge };
@@ -1144,7 +1145,7 @@ function stepMantle(g, dt) {
   h.x = m.fx + (m.tx - m.fx) * over;
   h.mantleK = k;
   if (k >= 1 && m.perch) {
-    h.state = 'perch'; h.perch = { x: m.tx, top: m.ty + P.halfH }; h.mantle = null; h.vx = 0; h.vy = 0; h.landT = 0.15;
+    h.state = 'perch'; h.perch = { x: m.tx, top: m.ty + P.halfH, ladder: !!m.ladder }; h.mantle = null; h.vx = 0; h.vy = 0; h.landT = 0.15;
     g.events.push('climbup');
     return;
   }
@@ -1191,8 +1192,17 @@ function stepClimb(g, dt) {
     h.y = w.top + 8 - P.halfH;
   } else if (h.y - P.halfH + 6 <= w.top) {
     h.state = 'mantle'; h.wall = null;
+    // The top of a ladder: step off onto the roof beside it (no leap from the top).
+    const roof = w.ladder && g.boxes.find((q) => q.plat && !q.broken && Math.abs(q.y0 - w.top) < 45 && q.x0 < w.x1 + 70 && q.x1 > w.x0 - 70);
+    if (roof) {
+      const side = (roof.x0 + roof.x1) / 2 > (w.x0 + w.x1) / 2 ? 1 : -1, ex = side > 0 ? Math.max(roof.x0, w.x1) : Math.min(roof.x1, w.x0);
+      h.mantle = { t: 0, dur: P.mantleTime, side, fx: h.x, fy: h.y, tx: ex + side * (P.halfW + 10), ty: roof.y0 - P.halfH, cx: ex, perch: false };
+      g.events.push('pullup');
+      checkDetection(g, dt);
+      return;
+    }
     const tx = w.facade ? Math.max(w.x0 + P.halfW, Math.min(w.x1 - P.halfW, h.x)) : w.post ? (w.x0 + w.x1) / 2 : w.x + w.side * (P.halfW + 8);
-    h.mantle = { t: 0, dur: P.mantleTime, side: w.side, fx: h.x, fy: h.y, tx, ty: w.top - P.halfH, cx: w.x, perch: !!w.post };
+    h.mantle = { t: 0, dur: P.mantleTime, side: w.side, fx: h.x, fy: h.y, tx, ty: w.top - P.halfH, cx: w.x, perch: !!w.post, ladder: !!w.ladder };
     g.events.push('pullup');
   }
   checkDetection(g, dt);
@@ -1208,7 +1218,7 @@ export function respawn(g) {
   // The drones calm down: back to patrolling their lanes.
   for (const d of g.drones) {
     d.lock = 0; d.search = 0; d.stun = 0; d.cool = undefined; d.mood = 'patrol';
-    d.x = Math.max(d.x0, Math.min(d.x1, d.x)); d.phase = 0; d.aim = 0;
+    d.x = d.waiting ? (d.startX ?? d.x0) : Math.max(d.x0, Math.min(d.x1, d.x)); d.phase = 0; d.aim = 0;   // (a drone waiting for its scene stays put)
   }
   g.dir = 0;
   g.events.push('respawn');
@@ -1305,7 +1315,14 @@ function noise(g, r, x = g.hero.x, y = g.hero.y) {
   if (g.noises.length > 12) g.noises.shift();
   for (const d of g.drones) {
     if (d.down > 0 || d.stun > 0 || d.lock > 0 || d.scene) continue;
-    if (Math.hypot(d.x - x, d.y - y) < r * (d.hear ?? 1) + 60) { d.search = d.searchTime ?? DRONE.search; d.tx = x; d.ty = y; g.events.push('heard'); }
+    // Heard if the sound reaches the drone, or reaches its light (the middle of its beam). Asleep, it only hears what reaches it.
+    const R = r * (d.hear ?? 1) + 60, len = d.cone ?? DRONE.coneLen, a = d.aim ?? 0;
+    const bx = d.x + Math.sin(a) * len * 0.6, by = d.y + 20 + Math.cos(a) * len * 0.6;
+    if (Math.hypot(d.x - x, d.y - y) < R || (!d.asleep && Math.hypot(bx - x, by - y) < R)) {
+      d.asleep = false; d.waiting = false;
+      d.search = (d.searchTime ?? DRONE.search) * (r >= 400 ? 1.6 : 1); d.tx = x; d.ty = y; d.rush = r >= 400 ? 2.4 : 1.8;
+      g.events.push('heard'); d.heardT = 1;
+    }
   }
 }
 // Sound rules (data levels), each step: wading at full speed splashes; walking on broken glass crunches
@@ -1314,16 +1331,16 @@ function stepSounds(g, dt) {
   const h = g.hero;
   h.noiseT = (h.noiseT || 0) - dt;
   if (h.state === 'ground' && !h.crouch && Math.abs(h.vx) > 70 && h.noiseT <= 0) {
-    if (wading(g)) { noise(g, 150); h.noiseT = 0.8; }
-    else if ((g.c.glass || []).some((q) => h.x > q.x0 && h.x < q.x1)) { noise(g, 210); h.noiseT = 0.5; g.events.push('crunch'); }
+    if ((g.c.glass || []).some((q) => h.x > q.x0 && h.x < q.x1)) { noise(g, 230); h.noiseT = 0.5; g.events.push('crunch'); }   // (glass under the water still crunches)
+    else if (wading(g)) { noise(g, 150); h.noiseT = 0.8; }
   }
   for (const b of g.boxes) {
     const p = b.plat;
     if (!p || !p.alarm) continue;
-    if (!p.alarmT && h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x > b.x0 - P.halfW && h.x < b.x1 + P.halfW) { p.alarmT = 4; p.pulse = 0; g.events.push('alarm'); }
+    if (!p.alarmT && h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x > b.x0 - P.halfW && h.x < b.x1 + P.halfW) { p.alarmT = 6; p.pulse = 0; g.events.push('alarm'); }
     if (p.alarmT > 0) {
       p.alarmT -= dt; p.pulse -= dt;
-      if (p.pulse <= 0) { p.pulse = 1; noise(g, 560, (b.x0 + b.x1) / 2, b.y0); }
+      if (p.pulse <= 0) { p.pulse = 1; noise(g, 950, (b.x0 + b.x1) / 2, b.y0); }   // a car alarm carries a long way
       if (p.alarmT <= 0) p.alarmT = -1;   // (once: then it's dead)
     }
   }
@@ -1370,6 +1387,13 @@ function stepDronesData(g, dt) {
       continue;
     }
     const lo = d.x0 - 220, hi = d.x1 + 220;   // searching, it may leave its lane a little
+    if (d.asleep) { d.mood = 'asleep'; continue; }   // parked, light off: woken by noise (see noise)
+    if (d.waiting && !d.scene) {
+      // Waiting for its scene: it hovers where it is, sweeping.
+      d.phase += (d.sweepRate ?? DRONE.sweepRate) * dt; const want = Math.sin(d.phase) * DRONE.sweep;
+      d.aim += Math.max(-1.4 * dt, Math.min(1.4 * dt, want - d.aim)); d.mood = 'patrol';
+      continue;
+    }
     if (d.scene && !d.scene.done) {
       // A scene: it goes after someone else. Hovers over them, light on them, shooting.
       const q = d.scene;
@@ -1401,7 +1425,9 @@ function stepDronesData(g, dt) {
     if (d.search > 0) {
       // Fly over the spot and sweep around it.
       d.search -= dt;
-      d.x += Math.max(-spd * 1.3 * dt, Math.min(spd * 1.3 * dt, d.tx - d.x));
+      const rush = d.rush || 1.3;   // to a noise it comes fast (a loud one, faster)
+      d.x += Math.max(-spd * rush * dt, Math.min(spd * rush * dt, d.tx - d.x));
+      if (Math.abs(d.tx - d.x) < 20) d.rush = 0;
       d.x = Math.max(lo, Math.min(hi, d.x));
       const want = Math.max(-0.9, Math.min(0.9, Math.atan2(d.tx - d.x, Math.max(1, d.ty - d.y - 20)) + Math.sin(g.t * 2.6) * 0.3));
       d.aim += Math.max(-1.4 * dt, Math.min(1.4 * dt, want - d.aim));
@@ -1425,7 +1451,7 @@ function stepDronesData(g, dt) {
 }
 export function beamAngle(d) { return d.aim ?? Math.sin(d.phase) * DRONE.sweep; }  // 0 = straight down
 export function inBeam(g, d, x, y) {
-  if (d.down > 0 || d.stun > 0) return false;
+  if (d.down > 0 || d.stun > 0 || d.asleep) return false;
   const ox = d.x, oy = d.y + 20, len = d.cone ?? DRONE.coneLen;
   const dx = x - ox, dy = y - oy;
   const dist = Math.hypot(dx, dy);
