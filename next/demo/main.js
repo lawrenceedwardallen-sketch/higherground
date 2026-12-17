@@ -41,6 +41,9 @@ let anim = R.createAnimator();
 // ?room=<name> plays a test room (rooms.js); otherwise the demo level.
 let room = ROOMS[params.get('room')] ? params.get('room') : null;
 const makeLevel = () => (room ? ROOMS[room]() : demoLevel());
+// A level can soften the swing (c.tune: the first hook is short and slow);
+// every other level gets the normal settings (with Law's saved ⚙ values).
+let baseP = null;
 let g = S.createGame(makeLevel());
 
 // ---------- layout and camera ----------
@@ -497,6 +500,7 @@ function handleEvents(now) {
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'slide') Snd.splash(0.25);
+    if (ev === 'spent') marks.push({ type: 'x', x: h.x, y: h.y - 50, t: now, life: 0.5 });   // one hook: not ready until she touches something
     if (ev === 'stun') { Snd.splash(0.4); buzz([15, 20, 15]); }
     if (ev === 'numb' || ev === 'down') buzz(80);
     if (ev === 'hit') { buzz(40); $('flash').style.opacity = '.45'; setTimeout(() => { $('flash').style.opacity = '0'; }, 140); }
@@ -564,7 +568,12 @@ function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $(
 $('back').onclick = () => { location.href = '../'; };
 // ⚙: the same tuning panel as the swing course (shared, saved on the phone).
 let paused = false;
-setupTune($, S, (p) => { paused = p; });
+setupTune($, S, (p) => {
+  paused = p;
+  // Closing ⚙ keeps what was set, except the numbers this level softens (those stay the level's).
+  if (!p && baseP) for (const k of Object.keys(S.P)) if (!(k in (g.c.tune || {}))) baseP[k] = S.P[k];
+});
+restart();   // (applies the level's own settings over the saved ones)
 // Test rooms: a bar to jump between them; the end card goes to the next one.
 function roomBar() {
   const bar = $('rooms');
@@ -578,7 +587,7 @@ function roomBar() {
 function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '&debug' : ''}`); restart(); roomBar(); $('hint').style.opacity = '1'; hideHint(); }
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { parasolK = 0; g = S.createGame(makeLevel()); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
+function restart() { parasolK = 0; const lvl = makeLevel(); baseP = baseP || { ...S.P }; Object.assign(S.P, baseP, lvl.tune || {}); g = S.createGame(lvl); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
 // (No ▲ glow here: in front of a building she can almost always grab, so it said nothing.)
 
 // ---------- loop ----------

@@ -83,6 +83,7 @@ export const P = {
   breath: 5,           // seconds she can stay under a flooded ceiling
   coldTime: 6,         // data levels: seconds of swimming that use up all her heat (then she's numb: back to the last roof)
   warmTime: 3,
+  oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
   wadeCold: 4,         // wading drains heat this many times slower than swimming         // seconds on a roof (or climbing) to warm back up from nothing
   loudLand: 750,       // landing faster than this (px/s down) makes a noise drones hear
@@ -357,6 +358,7 @@ export function setDir(g, dir) { setPad(g, dir, g.vdir || 0); }
 export function hookDown(g) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught') return;
+  if (spent(g)) { g.events.push('spent'); return; }
   h.held = true;
   if (!h.rope && !h.hook) fireHook(g, g.dir || h.face || 1);
 }
@@ -419,6 +421,7 @@ export function pickAt(g, wx, wy) {
 export function shootAt(g, wx, wy) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught' || h.state === 'mantle') return false;
+  if (spent(g)) { g.events.push('spent'); return false; }
   h.held = true;
   h.rope = null;
   h.parasol = false;   // hooking folds the parasol away
@@ -457,6 +460,7 @@ export function hookUp(g) {
   const h = g.hero;
   h.held = false;
   h.hook = null;
+  if (h.rope && !TOUCH.includes(h.state)) h.spent = true;   // (one hook: used up until she touches something)
   if (h.rope) letGo(g);
 }
 export function jump(g) {
@@ -664,6 +668,7 @@ export function step(g, dt) {
     return;
   }
 
+  if (h.spent && TOUCH.includes(h.state)) h.spent = false;
   const downTwice = g.downTwice; g.downTwice = false;
   const downPress = g.downPress; g.downPress = false;
   if (h.state !== 'ground') { h.slide = null; h.roll = null; }
@@ -1022,6 +1027,9 @@ function leapOff(g, way) {
   h.state = 'air'; h.wall = null; h.kickT = 0.3;
   g.events.push('walljump');
 }
+// One hook: let go in the air and it's spent until she touches something.
+const TOUCH = ['ground', 'climb', 'perch', 'swim', 'mantle'];
+function spent(g) { const h = g.hero; return P.oneHook && h.spent && !TOUCH.includes(h.state); }
 // Standing in water over the road: her feet are under the surface.
 function wading(g) { const h = g.hero; return !!g.c.water && h.state === 'ground' && h.y + P.halfH > g.waterY + 1; }
 // The roof she's standing on (a box whose top is under her feet).

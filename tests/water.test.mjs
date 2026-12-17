@@ -537,3 +537,18 @@ console.log('shot climbing, calm on respawn: passed');
   assert.ok(c.hero.state !== 'climb' && c.hero.state !== 'mantle', `running double ▼ doesn't climb down (${c.hero.state})`);
 }
 console.log('slide and roll: passed');
+// One hook (the first): after a swing she can't hook again until she touches something.
+{
+  const lv = level({ platforms: [{ x: -100, w: 300, top: -100, kind: 'block' }, { x: 900, w: 300, top: -100, kind: 'block' }], blocks: [{ x: 400, y: -500, w: 10, h: 600, post: true }, { x: 700, y: -500, w: 10, h: 600, post: true }] });
+  const was = S.P.oneHook; S.P.oneHook = true;
+  try {
+    const g = S.createGame(lv);
+    put(g, { x: 380, y: -300, state: 'air', vx: 300, vy: 0 });
+    assert.ok(S.shootAt(g, 405, -500), 'first hook bites');
+    run(g, 0.3); S.hookUp(g); run(g, 0.05);
+    assert.ok(g.hero.spent && !S.shootAt(g, 705, -500), 'spent: no second hook in the air');
+    put(g, { x: 50, y: -122, state: 'ground' }); run(g, 0.05);
+    assert.ok(!g.hero.spent, 'touching a roof readies it again');
+  } finally { S.P.oneHook = was; }
+}
+console.log('one hook: passed');
