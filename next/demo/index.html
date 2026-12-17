@@ -20,7 +20,8 @@
   #game { --sl: max(env(safe-area-inset-left), 0px); --sr: max(env(safe-area-inset-right), 0px); --sb: max(env(safe-area-inset-bottom), 0px); --st: max(env(safe-area-inset-top), 0px); }
   /* Small, see-through buttons that stay legible on light and dark scenery; the touch area stays 44 px. */
   .btn { position: absolute; top: calc(8px + var(--st)); width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,248,236,.28); background: rgba(24,30,38,.32); color: rgba(255,248,236,.85); font-size: 17px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
-  #back { left: calc(12px + var(--sl)); } #restart { right: calc(12px + var(--sr)); } #full { right: calc(62px + var(--sr)); } #tuneBtn { right: calc(112px + var(--sr)); }
+  #back { left: calc(12px + var(--sl)); } #restart { right: calc(12px + var(--sr)); } #full { right: calc(62px + var(--sr)); } #tuneBtn { right: calc(112px + var(--sr)); } #pause { right: calc(162px + var(--sr)); }
+  #paused { position: absolute; inset: 0; display: none; place-items: center; background: rgba(14,18,24,.45); color: rgba(255,248,236,.92); font: 600 22px system-ui, sans-serif; letter-spacing: .08em; pointer-events: none; }
   #tune { position: absolute; top: 8px; bottom: 8px; right: 8px; width: min(380px, 70%); background: rgba(255,248,236,.96); color: #2b2118; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.4); display: none; flex-direction: column; overflow: hidden; z-index: 5; }
   #tune.open { display: flex; }
   #tune header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-weight: 700; border-bottom: 1px solid #eadfcd; }
@@ -71,14 +72,14 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "../swing/swing.js": "../swing/swing.js?v=d51",
-  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d51",
-  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d51",
-  "../swing/sound.js": "../swing/sound.js?v=d51",
-  "../swing/tune.js": "../swing/tune.js?v=d51",
-  "./level.js": "./level.js?v=d51",
-  "./rooms.js": "./rooms.js?v=d51",
-  "./main.js": "./main.js?v=d51"
+  "../swing/swing.js": "../swing/swing.js?v=d52",
+  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d52",
+  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d52",
+  "../swing/sound.js": "../swing/sound.js?v=d52",
+  "../swing/tune.js": "../swing/tune.js?v=d52",
+  "./level.js": "./level.js?v=d52",
+  "./rooms.js": "./rooms.js?v=d52",
+  "./main.js": "./main.js?v=d52"
 } }
 </script>
 </head>
@@ -89,6 +90,8 @@
   <button class="btn" id="full" title="Full screen">⛶</button>
   <button class="btn" id="restart" title="Restart">⟲</button>
   <button class="btn" id="tuneBtn" title="Tune">⚙</button>
+  <button class="btn" id="pause" title="Pause">❚❚</button>
+  <div id="paused">PAUSED</div>
   <div id="tune"><header><span>Tune</span><button id="tuneClose">Done</button></header><div id="tuneRows"></div><textarea id="tuneOut" readonly></textarea><footer><button id="tuneReset">Reset all</button><button id="tuneCopy">Copy numbers</button></footer></div>
   <div class="ctl" id="pad"><div id="padU">▲</div><div id="padL">◀</div><div id="padR">▶</div><div id="padD">▼</div></div>
   <div class="ctl" id="jump">⤒</div>
@@ -98,8 +101,8 @@
   <div id="air"></div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the demo level.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">build d51</div>
+  <div id="build">build d52</div>
 </div>
-<script type="module" src="./main.js?v=d51"></script>
+<script type="module" src="./main.js?v=d52"></script>
 </body>
 </html>

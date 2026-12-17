@@ -253,7 +253,7 @@ export function raycast(g, ox, oy, dx, dy, len) {
 export function createGame(c = course()) {
   const blocks = blocksOf(c);
   const g = {
-    c, anchors: anchorsOf(c).concat(blocks.filter((b) => b.surf !== 'nohook').flatMap((b) => [{ x: b.x0, y: b.y0 }, { x: (b.x0 + b.x1) / 2, y: b.y0 }, { x: b.x1, y: b.y0 }])), solids: solidsOf(c).concat(blocks), boxes: boxesOf(c, blocks), mask: null,
+    c, anchors: anchorsOf(c).concat(blocks.filter((b) => b.surf !== 'nohook').flatMap((b) => [{ x: b.x0, y: b.y0, src: b }, { x: (b.x0 + b.x1) / 2, y: b.y0, src: b }, { x: b.x1, y: b.y0, src: b }])), solids: solidsOf(c).concat(blocks), boxes: boxesOf(c, blocks), mask: null,
     t: 0,
     waterY: c.water?.y ?? 0,
     surge: { k: 0, active: null },
@@ -265,12 +265,14 @@ export function createGame(c = course()) {
     },
     drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
     finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
+    levers: (c.levers || []).map((q) => ({ ...q, on: false })),
     noises: [], shots: [], scenes: (c.scenes || []).map((q) => ({ ...q, fired: false, done: false, down: false, downT: 0 })),
     rescued: false,
     dir: 0,
     events: [],
   };
   g.hero.checkpoint.water = snapWater(g);
+  applyLevers(g);
   return g;
 }
 
@@ -336,7 +338,7 @@ export function pickTarget(g, dir) {
     const score = dx * dir * 0.7 + dy * 0.6 - Math.abs(d - 220) * 0.3 + (drone ? 40 : 0);
     if (score > bestScore) { bestScore = score; best = { x, y, drone: drone || null }; }
   };
-  for (const a of g.anchors) consider(a.x, a.y, null);
+  for (const a of g.anchors) if (!(a.src && a.src.broken)) consider(a.x, a.y, null);
   for (const d of g.drones) if (d.down <= 0 && !(d.stun > 0)) consider(d.x, d.y + 22, d);
   return best;
 }
@@ -645,6 +647,8 @@ export function step(g, dt) {
     else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
     else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
     if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
+    // Levers: touch one and it's pulled; it shows or hides pieces of the level (a fire truck's ladder goes up).
+    for (const q of g.levers) if (!q.on && Math.abs(h.x - q.x) < 22 && Math.abs(h.y - q.y) < 34) { q.on = true; applyLevers(g); g.events.push('lever'); }
     // Collectibles: touch one and it's hers (found stays found, even after being sent back).
     for (const q of g.finds) {
       if (q.got) { q.gotT += dt; continue; }
@@ -1068,6 +1072,16 @@ const TOUCH = ['ground', 'climb', 'perch', 'swim', 'mantle'];
 function spent(g) { const h = g.hero; return P.oneHook && h.spent && !TOUCH.includes(h.state); }
 // Standing in water over the road: her feet are under the surface.
 function wading(g) { const h = g.hero; return !!g.c.water && h.state === 'ground' && h.y + P.halfH > g.waterY + 1; }
+// Pieces that a lever shows (showIf) or hides (hideIf): hidden ones count as broken (not drawn, not solid, not hookable).
+export function applyLevers(g) {
+  const on = new Set((g.levers || []).filter((q) => q.on).map((q) => q.id));
+  for (const b of g.boxes) {
+    const k = b.block || b.plat;
+    if (!k) continue;
+    if (k.showIf) b.broken = !on.has(k.showIf);
+    if (k.hideIf) b.broken = on.has(k.hideIf);
+  }
+}
 // The roof she's standing on (a box whose top is under her feet).
 function supportBox(g) {
   const h = g.hero;
@@ -1177,6 +1191,7 @@ export function respawn(g) {
   const h = g.hero, cw = h.checkpoint.water;
   if (cw) { g.waterY = cw.y; g.surge.k = cw.k; g.surge.active = cw.active && { ...cw.active }; floatAll(g); }
   for (const q of g.solids) q.broken = false;
+  applyLevers(g);   // (levers stay pulled)
   Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, hurtT: 0, warmWait: 0, peakY: h.checkpoint.y, spent: false, crouch: false, slide: null, roll: null });
   if (g.shots) g.shots.length = 0;
   // The drones calm down: back to patrolling their lanes.
@@ -1331,8 +1346,9 @@ function stepDronesData(g, dt) {
       d.x += Math.max(-spd * 1.4 * dt, Math.min(spd * 1.4 * dt, q.npc.x - 60 - d.x));
       const want = Math.max(-0.9, Math.min(0.9, Math.atan2(q.npc.x - d.x, Math.max(1, q.npc.y - 30 - d.y - 20))));
       d.aim += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - d.aim));
+      const close = Math.abs(d.x - (q.npc.x - 60)) < 140;   // it flies in first; it fires only once it's over them
       d.cool = (d.cool ?? 0.6) - dt;
-      if (d.cool <= 0 && !q.down) {
+      if (d.cool <= 0 && !q.down && close) {
         d.cool = 0.7;
         const ox = d.x, oy = d.y + 20, tx = q.npc.x, ty = q.npc.y - 25, L = Math.hypot(tx - ox, ty - oy) || 1;
         g.shots.push({ x: ox, y: oy, vx: (tx - ox) / L * DRONE.shotSpeed, vy: (ty - oy) / L * DRONE.shotSpeed, t: 0, npc: q });

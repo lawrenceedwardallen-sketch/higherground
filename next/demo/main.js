@@ -158,7 +158,7 @@ function drawBox(b) {
   const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
-  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378' };   // street things, told apart from buildings
+  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40' };   // street things, told apart from buildings
   const body = KC[b.kind] || (surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block);
   const top = surf === 'nohook' ? COL.nohookTop : surf === 'rotten' ? COL.rottenTop : COL.blockTop;
   rect(x, y, w, h, body);
@@ -369,7 +369,7 @@ function drawMarks(now) {
     } else if (m.type === 'found') {
       // Found something: a warm word that rises and fades.
       ctx.fillStyle = `rgba(255,232,170,${a})`; ctx.font = `600 ${Math.round(14 * Math.max(1, s))}px system-ui, sans-serif`; ctx.textAlign = 'center';
-      ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x, y - (1 - a) * 30); ctx.textAlign = 'left';
+      ctx.fillText(m.text || `found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x, y - (1 - a) * 30); ctx.textAlign = 'left';
     } else if (m.type === 'snap') {
       ctx.fillStyle = `rgba(150,110,70,${a})`;
       for (let k = 0; k < 8; k += 1) { const an = k * 0.8; ctx.fillRect(x + Math.cos(an) * (1 - a) * 30, y + (1 - a) * (1 - a) * 60 + Math.sin(an) * (1 - a) * 12, 4, 2); }
@@ -438,6 +438,16 @@ function drawFinds(now) {
     ctx.restore();
   }
 }
+// Levers: a post with a handle; pulled, the handle flips down and its light goes green.
+function drawLevers() {
+  for (const q of g.levers || []) {
+    const X = sx(q.x), Y = sy(q.y + 22), k = Math.max(0.8, s);
+    ctx.fillStyle = '#4a4f57'; ctx.fillRect(X - 3 * k, Y - 30 * k, 6 * k, 30 * k);
+    ctx.save(); ctx.translate(X, Y - 26 * k); ctx.rotate(q.on ? 0.9 : -0.9);
+    ctx.fillStyle = '#c9b48a'; ctx.fillRect(-2 * k, -18 * k, 4 * k, 18 * k); ctx.restore();
+    ctx.fillStyle = q.on ? '#7fd28a' : '#d9785e'; ctx.beginPath(); ctx.arc(X, Y - 32 * k, 3 * k, 0, 7); ctx.fill();
+  }
+}
 // Shots: short bright bolts.
 function drawShots() {
   ctx.lineCap = 'round';
@@ -482,6 +492,7 @@ function draw(now, dt) {
   drawSurvivor(now);
   drawScenes(now);
   drawFinds(now);
+  drawLevers();
   drawRope();
   drawHero(dt);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -522,6 +533,7 @@ function handleEvents(now) {
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'slide') Snd.splash(0.25);
+    if (ev === 'lever') { buzz([30, 40, 30]); marks.push({ type: 'found', text: 'the ladder went up', x: h.x, y: h.y - 60, t: now, life: 2 }); }
     if (ev === 'found') { buzz([15, 40, 25]); marks.push({ type: 'found', x: h.x, y: h.y - 60, t: now, life: 1.2 }); }
     if (ev === 'spent') marks.push({ type: 'x', x: h.x, y: h.y - 50, t: now, life: 0.5 });   // one hook: not ready until she touches something
     if (ev === 'stun') { Snd.splash(0.4); buzz([15, 20, 15]); }
@@ -593,6 +605,9 @@ $('full').onclick = async () => { try { await document.documentElement.requestFu
 let hintTimer = setTimeout(() => {}, 0);
 function hideHint() { clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.opacity = '0'; }, 4000); }
 $('back').onclick = () => { location.href = '../'; };
+// Pause: stops the game until tapped again (the room bar and buttons still work).
+let userPaused = false;
+$('pause').onclick = () => { userPaused = !userPaused; $('pause').textContent = userPaused ? '▶' : '❚❚'; $('paused').style.display = userPaused ? 'grid' : 'none'; };
 // ⚙: the same tuning panel as the swing course (shared, saved on the phone).
 let paused = false;
 setupTune($, S, (p) => {
@@ -631,7 +646,7 @@ function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   acc += dt;
-  if (paused) acc = 0;
+  if (paused || userPaused) acc = 0;
   physics();
   handleEvents(t / 1000);
   moveCamera(dt);
