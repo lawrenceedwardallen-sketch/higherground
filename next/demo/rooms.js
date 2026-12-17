@@ -118,8 +118,8 @@ function tutorial() {
   P_.push(roof(-240, 760, -120)); lab(140, -70, '\u25c0 \u25b6 run');
   P_.push(roof(610, 330, -120, 'plaster')); lab(565, -230, 'jump the gap');
   // 2 swing, twice (rulebook: gap 1.3 R, pole 0.52 R in, 0.45 R above the higher roof, up 0.15 R)
-  P_.push(roof(1655, 220, -203, 'concrete')); B.push(post(1226, -451)); lab(1226, -500, 'hook the pole \u00b7 hold to swing \u00b7 let go to fly');
-  P_.push(roof(2590, 220, -286, 'brick')); B.push(post(2161, -534)); lab(2161, -583, 'chain swings');
+  P_.push(roof(1655, 220, -203, 'concrete')); B.push(post(1226, -451)); lab(1226, -330, 'hook the pole \u00b7 hold to swing \u00b7 let go to fly');
+  P_.push(roof(2590, 220, -286, 'brick')); B.push(post(2161, -534)); lab(2161, -410, 'chain swings');
   // 3 hook a roof: it pulls her up
   P_.push(roof(3110, 320, -470, 'plaster')); lab(2960, -420, 'hook a roof: it pulls you up');
   // 4 climb down into cold water
@@ -133,7 +133,7 @@ function tutorial() {
   lab(3980, -170, 'hold \u25bc \u00b7 \u25c0 \u25b6 crawl'); lab(4280, -170, 'run, then \u25bc: slide');
   // 8 parasol: sling pole (red pennant), 1.9 R of open water
   B.push({ ...post(4510, -523), glide: true });
-  lab(4510, -575, 'swing up \u00b7 hold jump: parasol'); lab(5000, -330, '\u25c0 \u25b6 steer');
+  lab(4560, -400, 'swing up \u00b7 hold jump: parasol'); lab(5000, -330, '\u25c0 \u25b6 steer');
   P_.push(roof(5555, 220, -259, 'concrete'));
   // 9 roll: a long drop (a hard landing is loud)
   lab(5800, -330, 'hold \u25bc as you land: roll (quiet)');
