@@ -214,7 +214,7 @@ function level4() {
   collectibles.push({ x: 27130, y: -200 - 22, id: 'l4-wall' });
   // L (27100): the campus. The lawn over the culvert (its underside at the water), the pool, the quad.
   P_.push({ x: 27160, w: 460, top: -90, bottom: -2, kind: 'lawn' });             // the culvert's ceiling
-  P_.push({ x: 27620, w: 140, top: -30, bottom: 40, kind: 'lawn' });              // the pool's edge: climb out here, right up against the lawn
+  P_.push({ x: 27690, w: 70, top: -30, bottom: 40, kind: 'lawn' });               // the pool's edge (open water first: she surfaces, then climbs out), right up against the lawn
   P_.push({ x: 27760, w: 1940, top: -90, kind: 'lawn' });                         // the quad (on under the lab hall's arch)
   P_.push({ x: 28240, w: 70, top: -150, bottom: -90, kind: 'plinth' });           // a statue on a plinth
   [27900, 28420, 28800].forEach((x) => B.push({ x: x - 40, y: -330, w: 80, h: 10, kind: 'branch' }));   // trees: branches to swing from, quietly

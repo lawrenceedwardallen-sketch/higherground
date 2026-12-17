@@ -993,9 +993,13 @@ function stepSwim(g, dt) {
   // Low things can be climbed onto from the water.
   for (const b of g.boxes) {
     if (b.broken || b.ghost || b.y0 < W - P.climbOut || b.y0 > W + 2 || b.y1 <= h.y - P.halfH) continue;   // not one overhead
+    if (pinned) break;   // (her head under a ceiling: surface first)
     if (h.x + P.halfW > b.x0 - 6 && h.x - P.halfW < b.x1 + 6 && !g.boxes.some((q) => q !== b && !q.broken && q.y1 <= b.y0 && q.y1 > b.y0 - P.halfH * 2 && h.x + P.halfW > q.x0 && h.x - P.halfW < q.x1)) {
-      h.x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
-      h.y = b.y0 - P.halfH; h.vx = 0; h.vy = 0; h.state = 'ground'; h.landT = 0.25;
+      // Pull herself up out of the water (a short climb, not a snap). Onto something afloat (it moves), she steps straight on.
+      const tx = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x)), side = tx >= h.x ? 1 : -1;
+      if (b.plat && b.plat.float) { h.x = tx; h.y = b.y0 - P.halfH; h.vx = 0; h.vy = 0; h.state = 'ground'; h.landT = 0.25; g.events.push('climb'); return; }
+      h.vx = 0; h.vy = 0; h.state = 'mantle'; h.peakY = b.y0 - P.halfH;
+      h.mantle = { t: 0, dur: P.mantleTime * 0.8, side, fx: h.x, fy: h.y, tx: tx + (tx === h.x ? side * 6 : 0), ty: b.y0 - P.halfH, cx: side > 0 ? b.x0 : b.x1, perch: false };
       g.events.push('climb');
       return;
     }
@@ -1157,7 +1161,8 @@ function climbDown(g) {
   const h = g.hero, b = supportBox(g);
   if (!b || !b.plat || b.plat.float || b.surf === 'nohook' || b.x1 - b.x0 < 40) return false;
   // Only off a real building: tall enough to have a front to climb down (not the road, a car or a bench).
-  if (['road', 'car', 'bus', 'bench', 'shelter', 'truck'].includes(b.kind) || g.waterY - b.y0 < 80 || (b.plat.bottom ?? 600) - b.y0 < 80) return false;
+  if (!P.climbFronts) return false;   // ladders and fire escapes only
+  if (['road', 'car', 'bus', 'bench', 'shelter', 'truck', 'lawn'].includes(b.kind) || g.waterY - b.y0 < 80 || (b.plat.bottom ?? 600) - b.y0 < 80) return false;
   const x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
   h.crouch = false; h.vx = 0; h.vy = 0;
   h.state = 'mantle';
