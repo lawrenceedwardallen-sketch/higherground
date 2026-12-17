@@ -570,3 +570,14 @@ console.log('one hook: passed');
   assert.ok(!w.events.includes('fall') && w.hero.state === 'swim', 'into the water from high up: safe');
 }
 console.log('ledge catch, deadly falls: passed');
+// Double ▼ on the road or a car does nothing (no climbing down through the ground).
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 900, top: 14, bottom: 40, kind: 'road' }, { x: 300, w: 120, top: -24, bottom: 14, kind: 'car' }] }));
+  put(g, { x: 100, y: 14 - S.P.halfH, state: 'ground' });
+  S.setPad(g, 0, 1); run(g, 0.05); S.setPad(g, 0, 0); run(g, 0.05); S.setPad(g, 0, 1); run(g, 0.6);
+  assert.ok(g.hero.state === 'ground' && g.hero.y <= 14 - S.P.halfH + 1, `stays on the road (${g.hero.state}, y ${Math.round(g.hero.y)})`);
+  put(g, { x: 360, y: -24 - S.P.halfH, state: 'ground' }); S.setPad(g, 0, 0); run(g, 0.1);
+  S.setPad(g, 0, 1); run(g, 0.05); S.setPad(g, 0, 0); run(g, 0.05); S.setPad(g, 0, 1); run(g, 0.6);
+  assert.ok(g.hero.state === 'ground', `stays on the car (${g.hero.state})`);
+}
+console.log('no climbing down through the ground: passed');

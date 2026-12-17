@@ -1076,6 +1076,8 @@ function roomToStand(g) {
 function climbDown(g) {
   const h = g.hero, b = supportBox(g);
   if (!b || !b.plat || b.plat.float || b.surf === 'nohook' || b.x1 - b.x0 < 40) return false;
+  // Only off a real building: tall enough to have a front to climb down (not the road, a car or a bench).
+  if (['road', 'car', 'bus', 'bench', 'shelter', 'truck'].includes(b.kind) || g.waterY - b.y0 < 80 || (b.plat.bottom ?? 600) - b.y0 < 80) return false;
   const x = Math.max(b.x0 + P.halfW, Math.min(b.x1 - P.halfW, h.x));
   h.crouch = false; h.vx = 0; h.vy = 0;
   h.state = 'mantle';
