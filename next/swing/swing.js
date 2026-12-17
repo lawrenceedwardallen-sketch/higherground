@@ -87,6 +87,7 @@ export const P = {
   hookBuildings: true, // a level can stop the hook pulling her up buildings (the first hook: she climbs)
   deadlyFall: 380,     // data levels: falling further than this onto something solid sends her back (water is safe)
   ledgeCatch: true,
+  boostUp: 720,        // the friend's boost: her speed up off his hands
   climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
@@ -268,6 +269,7 @@ export function createGame(c = course()) {
     finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
     levers: (c.levers || []).map((q) => ({ ...q, on: false, lockT: 0 })),
     items: (c.items || []).map((q) => ({ ...q, got: false, gotT: 0 })), has: {},
+    friend: c.friend ? { x: c.friend.x, y: c.friend.y, state: 'waiting', climbT: 0, face: -1 } : null, mini: null,
     noises: [], shots: [], scenes: (c.scenes || []).map((q) => ({ ...q, fired: false, done: false, down: false, downT: 0 })),
     rescued: false,
     dir: 0,
@@ -661,6 +663,7 @@ export function step(g, dt) {
       if (q.requires && !g.has[q.requires]) { if (!(q.lockT > 0)) { g.events.push('locked'); g.lockedMsg = q.lockedText; } q.lockT = 3; continue; }
       q.on = true; applyLevers(g); g.events.push('lever');
     }
+    if (g.friend) stepFriend(g, dt);
     // Collectibles: touch one and it's hers (found stays found, even after being sent back).
     for (const q of g.finds) {
       if (q.got) { q.gotT += dt; continue; }
@@ -1052,6 +1055,7 @@ function grabbable(g, h) {
   }
   for (const c of climbables(g)) {
     if (c.box && c.box.broken) continue;
+    if (g.c.water && !P.climbFronts && !c.post) continue;   // ladders and fire escapes only: no climbing walls or edges either
     if (h.y + P.halfH < c.top + 6 || h.y - P.halfH > c.bottom + 2) continue;  // her body must overlap its height
     if (c.post) {
       if (h.x + P.halfW < c.x0 - 4 || h.x - P.halfW > c.x1 + 4) continue;
@@ -1085,6 +1089,49 @@ const TOUCH = ['ground', 'climb', 'perch', 'swim', 'mantle'];
 function spent(g) { const h = g.hero; return P.oneHook && h.spent && !TOUCH.includes(h.state); }
 // Standing in water over the road: her feet are under the surface.
 function wading(g) { const h = g.hero; return !!g.c.water && h.state === 'ground' && h.y + P.halfH > g.waterY + 1; }
+// The friend (a rescued survivor): found, he follows her on foot. He walks, wades and drops
+// (up to 250), steps up no more than 50, never swims, swings or climbs. At the boost spot,
+// ▲ beside him and he boosts her up; on the ledge she drops a rope and he climbs after her.
+// At the boat, with him near, the engine mini-game starts (g.mini; the renderer runs it).
+function groundAt(g, x, feet) {
+  let best = null;
+  for (const b of g.boxes) {
+    if (!b.plat || b.broken || b.plat.float || x < b.x0 - 3 || x > b.x1 + 3) continue;
+    if (b.y0 < feet - 50) continue;                                  // too high to step up onto
+    if (best === null || b.y0 < best) best = b.y0;
+  }
+  return best;
+}
+function stepFriend(g, dt) {
+  const f = g.friend, h = g.hero, c = g.c;
+  if (f.state === 'waiting') {
+    if (Math.abs(h.x - f.x) < 45 && Math.abs(h.y + P.halfH - f.y) < 40) { f.state = 'following'; g.events.push('friend'); }
+    return;
+  }
+  if (f.state === 'climbing') {
+    f.climbT += dt; const k = Math.min(1, f.climbT / 2.2), r = c.ropeDown;
+    f.x = r.x - 12; f.y = r.bottom + (r.top - r.bottom) * k;
+    if (k >= 1) { f.state = 'following'; f.x = r.x + 20; f.y = r.top; }
+    return;
+  }
+  // Following: keep a little behind her, on the ground.
+  const want = h.x - (h.face || 1) * 55, dx = want - f.x;
+  if (Math.abs(dx) > 8) {
+    const nx = f.x + Math.sign(dx) * Math.min(Math.abs(dx), 150 * dt), gnd = groundAt(g, nx, f.y);
+    if (gnd !== null && gnd - f.y <= 250) { f.x = nx; f.y = gnd; f.face = Math.sign(dx); }
+  }
+  // The boost.
+  const bs = c.boost;
+  if (bs && h.state === 'ground' && g.vdir < 0 && Math.abs(f.x - bs.x) < 90 && Math.abs(h.x - f.x) < 95 && Math.abs(h.y + P.halfH - f.y) < 10) {
+    h.vy = -P.boostUp; h.vx = (bs.dir || 1) * 90; h.state = 'air'; g.events.push('boost');
+  }
+  // The rope down for him.
+  const r = c.ropeDown;
+  if (r && f.y > r.top + 20 && h.state === 'ground' && Math.abs(h.y + P.halfH - r.top) < 4 && Math.abs(h.x - r.x) < 70 && Math.abs(f.x - r.x) < 160) { f.state = 'climbing'; f.climbT = 0; g.events.push('rope'); }
+  // The boat.
+  const bt = c.boat;
+  if (bt && !g.mini && !g.rescued && h.state === 'ground' && Math.abs(h.x - bt.x) < 90 && Math.abs(f.x - h.x) < 220) { g.mini = { step: 0 }; g.events.push('mini'); }
+}
 // Pieces that a lever shows (showIf) or hides (hideIf): hidden ones count as broken (not drawn, not solid, not hookable).
 export function applyLevers(g) {
   const on = new Set((g.levers || []).filter((q) => q.on).map((q) => q.id));

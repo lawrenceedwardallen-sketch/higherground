@@ -21,6 +21,17 @@
   /* Small, see-through buttons that stay legible on light and dark scenery; the touch area stays 44 px. */
   .btn { position: absolute; top: calc(8px + var(--st)); width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,248,236,.28); background: rgba(24,30,38,.32); color: rgba(255,248,236,.85); font-size: 17px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
   #back { left: calc(12px + var(--sl)); } #restart { right: calc(12px + var(--sr)); } #full { right: calc(62px + var(--sr)); } #tuneBtn { right: calc(112px + var(--sr)); } #pause { right: calc(162px + var(--sr)); }
+  #mini { position: absolute; inset: 0; display: none; place-items: center; background: rgba(10,14,20,.6); touch-action: none; z-index: 20; }
+  #mini .box { width: min(80vw, 520px); padding: 18px 20px; border-radius: 16px; background: rgba(28,34,42,.92); color: rgba(255,248,236,.92); font: 500 15px system-ui, sans-serif; text-align: center; }
+  #mini .say { margin-bottom: 12px; font-weight: 600; letter-spacing: .02em; }
+  #mini .stage { height: 150px; position: relative; display: grid; place-items: center; user-select: none; }
+  #mini .plug { width: 180px; height: 90px; border-radius: 10px; background: #b9b2a2; position: relative; overflow: hidden; }
+  #mini .grime { position: absolute; inset: 0; background: #3b2f24; }
+  #mini .bulb { width: 90px; height: 90px; border-radius: 50%; background: #3a3f44; border: 3px solid #6b7178; transition: transform .08s; }
+  #mini .bulb.sq { transform: scale(.82); }
+  #mini .cord { width: 26px; height: 130px; position: relative; }
+  #mini .handle { position: absolute; left: -20px; top: 0; width: 66px; height: 22px; border-radius: 8px; background: #c9b48a; }
+  #mini .dots { margin-top: 10px; letter-spacing: 6px; opacity: .8; }
   #paused { position: absolute; inset: 0; display: none; place-items: center; background: rgba(14,18,24,.45); color: rgba(255,248,236,.92); font: 600 22px system-ui, sans-serif; letter-spacing: .08em; pointer-events: none; }
   #tune { position: absolute; top: 8px; bottom: 8px; right: 8px; width: min(380px, 70%); background: rgba(255,248,236,.96); color: #2b2118; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,.4); display: none; flex-direction: column; overflow: hidden; z-index: 5; }
   #tune.open { display: flex; }
@@ -72,14 +83,14 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "../swing/swing.js": "../swing/swing.js?v=d57",
-  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d57",
-  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d57",
-  "../swing/sound.js": "../swing/sound.js?v=d57",
-  "../swing/tune.js": "../swing/tune.js?v=d57",
-  "./level.js": "./level.js?v=d57",
-  "./rooms.js": "./rooms.js?v=d57",
-  "./main.js": "./main.js?v=d57"
+  "../swing/swing.js": "../swing/swing.js?v=d58",
+  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d58",
+  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d58",
+  "../swing/sound.js": "../swing/sound.js?v=d58",
+  "../swing/tune.js": "../swing/tune.js?v=d58",
+  "./level.js": "./level.js?v=d58",
+  "./rooms.js": "./rooms.js?v=d58",
+  "./main.js": "./main.js?v=d58"
 } }
 </script>
 </head>
@@ -92,6 +103,7 @@
   <button class="btn" id="tuneBtn" title="Tune">⚙</button>
   <button class="btn" id="pause" title="Pause">❚❚</button>
   <div id="paused">PAUSED</div>
+  <div id="mini"><div class="box"><div class="say"></div><div class="stage"></div><div class="dots"></div></div></div>
   <div id="tune"><header><span>Tune</span><button id="tuneClose">Done</button></header><div id="tuneRows"></div><textarea id="tuneOut" readonly></textarea><footer><button id="tuneReset">Reset all</button><button id="tuneCopy">Copy numbers</button></footer></div>
   <div class="ctl" id="pad"><div id="padU">▲</div><div id="padL">◀</div><div id="padR">▶</div><div id="padD">▼</div></div>
   <div class="ctl" id="jump">⤒</div>
@@ -101,8 +113,8 @@
   <div id="air"></div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the demo level.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">build d57</div>
+  <div id="build">build d58</div>
 </div>
-<script type="module" src="./main.js?v=d57"></script>
+<script type="module" src="./main.js?v=d58"></script>
 </body>
 </html>

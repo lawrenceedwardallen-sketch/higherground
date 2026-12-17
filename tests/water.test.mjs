@@ -611,3 +611,17 @@ console.log('collectibles: passed');
   finally { S.P.climbFronts = was; }
 }
 console.log('sound rules, hook limits, ladders only: passed');
+// The friend: found, he follows on foot; ▲ beside him at the boost spot sends her up.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }, { x: 800, w: 300, top: -240, kind: 'block' }],
+    friend: { x: 200, y: -100 }, boost: { x: 760, dir: 1 }, ropeDown: { x: 820, top: -240, bottom: -100 } }));
+  const was = S.P.climbFronts; S.P.climbFronts = false;   // (as in level 4: ladders only)
+  put(g, { x: 150, y: -122, state: 'ground' }); S.setPad(g, 1, 0); run(g, 0.4);
+  assert.equal(g.friend.state, 'following', 'found, he follows');
+  for (let i = 0; i < 600 && g.hero.x < 770; i++) S.step(g, 1 / 120);
+  S.setPad(g, 0, 0); run(g, 1.5);
+  S.setPad(g, 0, -1); run(g, 0.05); S.setPad(g, 1, 0); run(g, 1.2); S.setPad(g, 0, 0); run(g, 3);
+  S.P.climbFronts = was;
+  assert.ok(g.hero.y < -240 && g.friend.y <= -239, `boosted up, and he climbed the rope after her (her y ${Math.round(g.hero.y)}, his ${Math.round(g.friend.y)})`);
+}
+console.log('friend: passed');

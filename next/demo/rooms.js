@@ -126,7 +126,7 @@ function level4() {
   // Swing, land, swing: a landing spot 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
   const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); P_.push({ x: x + 120, w: 240, top: [-18, -30, -40][i % 3], bottom: 60, kind: 'car' }); });
   const med = { damage: 0.34, every: 0.65, aim2: 0.4, spread: 0.03, spot: 0.9, cone: 380, width: 0.36, hear: 1.25, searchTime: 5.5, sweepRate: 1.15, speed: 75 };
-  const LEN = 29800;
+  const LEN = 30900;
   // Street buildings behind (not solid): the street's walls, for scale.
   let bx = -200, k = 7;
   while (bx < LEN) { k = (k * 9301 + 49297) % 233280; const w = 220 + (k % 5) * 70, h = 280 + (k % 7) * 70; backs.push({ x: bx, y: ROAD - h, w, h, street: true }); bx += w + 30 + (k % 3) * 40; }
@@ -142,7 +142,7 @@ function level4() {
   // C (6560): the road again, low route (cars) or high route (shop roofs).
   road(6560, 10500);
   car(6900); car(7300, true); car(8150); car(8800, true);
-  bld(7600, 300, -150, 'plaster'); ladder(7612, -160); bld(7970, 330, -160, 'brick'); lamp(7450, -330); lamp(8500, -330);
+  bld(7600, 300, -150, 'plaster'); ladder(7590, -160);   // (in front of its wall, reachable from the road) bld(7970, 330, -160, 'brick'); lamp(7450, -330); lamp(8500, -330);
   // C2 (9060): a dead end. A fire truck at the raised building's near end has its ladder down, and its
   // control needs the key. The road runs on under the building and ends in rubble; the key is in the last
   // car there (with the first collectible). Back to the truck, raise the ladder, up (▲ or hook its top),
@@ -215,23 +215,29 @@ function level4() {
   // L (27100): the campus. The lawn over the culvert (its underside at the water), the pool, the quad.
   P_.push({ x: 27160, w: 460, top: -90, bottom: -2, kind: 'lawn' });             // the culvert's ceiling
   P_.push({ x: 27620, w: 140, top: -30, bottom: 40, kind: 'lawn' });              // the pool's edge: climb out here, right up against the lawn
-  P_.push({ x: 27760, w: 1400, top: -90, kind: 'lawn' });                         // the quad
+  P_.push({ x: 27760, w: 1940, top: -90, kind: 'lawn' });                         // the quad (on under the lab hall's arch)
   P_.push({ x: 28240, w: 70, top: -150, bottom: -90, kind: 'plinth' });           // a statue on a plinth
   [27900, 28420, 28800].forEach((x) => B.push({ x: x - 40, y: -330, w: 80, h: 10, kind: 'branch' }));   // trees: branches to swing from, quietly
   [28050, 28600].forEach((x) => awning(x, 180, -90));                             // the covered walkway
   drones.push({ x0: 27900, x1: 28900, y: -400, ...med });
-  P_.push({ x: 29160, w: 420, top: -420, kind: 'hall' });                         // the lab hall
-  zones.push({ x0: 28950, x1: 29160, y0: -1300, y1: 200 });
+  P_.push({ x: 29160, w: 420, top: -420, bottom: -150, kind: 'hall' });           // the lab hall, raised over an archway
+  // M (29600): the rescue. He's at the lab's door; found, he follows. The boathouse roof is too high
+  // for her: ▲ beside him and he boosts her up; on the roof she drops a rope and he climbs after her.
+  // Down to the dock and the boat: get the engine going (wipe the plug, prime the bulb, pull the cord).
+  P_.push({ x: 29700, w: 400, top: -230, kind: 'boathouse' });
+  P_.push({ x: 30100, w: 300, top: -20, bottom: 40, kind: 'dock' });
+  P_.push({ x: 30420, w: 170, top: -8, bottom: 40, kind: 'boat' });
 
-  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [20000, 'I2 open ground'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K campus wall'], [27100, 'L campus']];
-  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29080, -112]].forEach((r) => route.push(r));
-  return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
+  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [20000, 'I2 open ground'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K campus wall'], [27100, 'L campus'], [29580, 'M the rescue']];
+  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29080, -112], [29900, -252], [30250, -42]].forEach((r) => route.push(r));
+  return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Home by boat. Level 4 done. How long did it take, and what dragged?',
     hookFrom: 3700,   // no hook until the first lamp
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
     trees: [{ x: 27200, top: -560, limb: [26990, -425] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }],
     clock: { x: 29300, top: -760 },
-    survivor: { x: 29080, y: -90 } });
+    friend: { x: 29080, y: -90 }, boost: { x: 29660, dir: 1 }, ropeDown: { x: 29725, top: -230, bottom: -90 }, boat: { x: 30500 },
+    survivor: { x: 999999, y: 0 } });   // (the level ends when the boat's engine catches)
 }
 
 // Tutorial: every skill three times, in order, the first time with a
