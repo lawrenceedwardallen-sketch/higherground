@@ -106,6 +106,61 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
 // First room built from the rulebook: swing (introduce), climb (change of
 // pace), glide (twist), swing chain at height (resolve), stairstepping up
 // with the water rising behind her at 24 px/s.
+// Tutorial: everything, one thing at a time, each with a label saying how.
+//   run, jump · swing (×2) · hook a roof · climb down · cold water (heat) ·
+//   climb a front · crawl · slide · parasol · roll · drones (hide, hook) ·
+//   rising water to the survivor. Rulebook spacing (R = 550) for swings,
+//   glide and the final climbs.
+function tutorial() {
+  const P_ = [], B = [], L = [], cover = [], drones = [], surges = [];
+  const lab = (x, y, text) => L.push({ x, y, text });
+  // 1 run and jump
+  P_.push(roof(-240, 760, -120)); lab(140, -70, '\u25c0 \u25b6 run');
+  P_.push(roof(610, 330, -120, 'plaster')); lab(565, -230, 'jump the gap');
+  // 2 swing, twice (rulebook: gap 1.3 R, pole 0.52 R in, 0.45 R above the higher roof, up 0.15 R)
+  P_.push(roof(1655, 220, -203, 'concrete')); B.push(post(1226, -451)); lab(1226, -500, 'hook the pole \u00b7 hold to swing \u00b7 let go to fly');
+  P_.push(roof(2590, 220, -286, 'brick')); B.push(post(2161, -534)); lab(2161, -583, 'chain swings');
+  // 3 hook a roof: it pulls her up
+  P_.push(roof(3110, 320, -470, 'plaster')); lab(2960, -420, 'hook a roof: it pulls you up');
+  // 4 climb down into cold water
+  lab(3270, -420, 'double-tap \u25bc: climb down'); lab(3270, -250, '\u25bc down \u00b7 jump to let go');
+  lab(3565, 34, 'cold water drains your heat');
+  // 5 climb a building's front · 6 crawl · 7 slide
+  P_.push(roof(3700, 700, -220, 'brick'));
+  lab(3790, -120, '\u25b2 grab \u00b7 \u25c0 \u25b6 shimmy \u00b7 \u25b2 climb');
+  const aw1 = { x: 3900, y: -290, w: 160, h: 44 }, aw2 = { x: 4210, y: -290, w: 140, h: 44 };
+  B.push({ ...aw1, kind: 'awning' }, { ...aw2, kind: 'awning' });
+  lab(3980, -170, 'hold \u25bc \u00b7 \u25c0 \u25b6 crawl'); lab(4280, -170, 'run, then \u25bc: slide');
+  // 8 parasol: sling pole (red pennant), 1.9 R of open water
+  B.push({ ...post(4510, -523), glide: true });
+  lab(4510, -575, 'swing up \u00b7 hold jump: parasol'); lab(5000, -330, '\u25c0 \u25b6 steer');
+  P_.push(roof(5555, 220, -259, 'concrete'));
+  // 9 roll: a long drop (a hard landing is loud)
+  lab(5800, -330, 'hold \u25bc as you land: roll (quiet)');
+  P_.push(roof(5835, 1000, -50, 'brick'));
+  // 10 drones: hide under cover; then hook one
+  B.push({ x: 6400, y: -140, w: 90, h: 40, kind: 'tank' }, { x: 6407, y: -100, w: 6, h: 50, kind: 'leg', deco: true }, { x: 6477, y: -100, w: 6, h: 50, kind: 'leg', deco: true });
+  cover.push({ x: 6400, y: -140, w: 90, h: 40 });
+  drones.push({ x0: 6170, x1: 6650, y: -330 });
+  lab(6445, 0, 'white: patrolling \u00b7 yellow ?: looking \u00b7 red !: shooting');
+  lab(6445, -190, 'hide under cover');
+  P_.push(roof(6925, 330, -50, 'plaster'));
+  drones.push({ x0: 6950, x1: 7200, y: -290 });
+  lab(7100, 0, 'hook a drone: its light goes out');
+  // 11 rising water: climb, swing, climb to the survivor (stairstep rulebook)
+  lab(7330, -110, 'the water is rising: go up');
+  surges.push({ when: { x: 7295 }, to: -20, rate: 24 });
+  P_.push(roof(7530, 220, -270, 'concrete'));
+  surges.push({ when: { x: 7790 }, to: -240, rate: 24 });
+  B.push(post(8036, -601)); P_.push(roof(8465, 220, -353, 'brick'));
+  surges.push({ when: { x: 8725 }, to: -323, rate: 24 });
+  P_.push(roof(8960, 300, -573, 'plaster'));
+  const route = [[60, -142], [790, -142], [1765, -225], [2700, -308], [3270, -492], [4050, -242], [5665, -281], [6100, -72], [7105, -72], [7640, -292], [8575, -375], [9110, -595]];
+  return base({ name: 'Tutorial', hint: 'Everything so far, one thing at a time. Follow the labels.', endText: 'Tutorial done. What was unclear?',
+    length: 9500, start: { x: 60, y: -120 }, platforms: P_, blocks: B, labels: L, cover, drones, route,
+    survivor: { x: 9180, y: -573 }, water: { y: 0, surges } });
+}
+
 // Everything so far in one stairstep run: swing, climb a building's front,
 // crawl under a drone, glide.
 function run() {
@@ -257,7 +312,7 @@ function surfaces() {
     survivor: { x: 2060, y: -300 } });
 }
 
-export const ROOMS = { run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
+export const ROOMS = { tutorial, run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
 // What the room bar offers. One thing at a time (Law): just the swing test.
 // The other rooms still open by name (?room=spacing and so on).
-export const ROOM_ORDER = ['swing', 'parasol', 'first', 'drones', 'drones2', 'drones3', 'crawl', 'run'];
+export const ROOM_ORDER = ['tutorial', 'swing', 'parasol', 'first', 'drones', 'drones2', 'drones3', 'crawl', 'run'];
