@@ -1133,7 +1133,7 @@ function stepFriend(g, dt) {
     return;
   }
   if (g.hold && f.state !== 'climbing') { f.face = Math.sign(h.x - f.x) || 1; return; }   // talking: he stands and faces her
-  if (f.state === 'boosting') { f.boostT += dt; if (f.boostT > P.boostTime * 0.7) f.state = 'following'; return; }
+  if (f.state === 'boosting') { f.boostT += dt; if (f.boostX != null) f.x += Math.sign(f.boostX - f.x) * Math.min(Math.abs(f.boostX - f.x), 260 * dt); if (f.boostT > 0.3 && !(h.state === 'mantle' && h.mantle && h.mantle.boost && h.boostLift != null)) f.state = 'following'; return; }
   if (f.state === 'climbing') {
     const r = c.ropeDown; f.climbT += dt; const k = Math.min(1, f.climbT / Math.max(2.2, (r.bottom - r.top) / 120));
     f.x = r.ladder ? r.x - 30 : r.x - 12; f.y = r.bottom + (r.top - r.bottom) * k;
@@ -1161,7 +1161,8 @@ function stepFriend(g, dt) {
       // Lifted to a ladder hanging out of reach: she grabs its bottom rung and climbs from there.
       const side = lad.x0 > f.x ? 1 : -1;
       h.vx = 0; h.vy = 0; h.state = 'mantle'; h.face = side; h.crouch = false;
-      h.mantle = { t: 0, dur: P.boostTime * 0.62, boost: true, side, fx: h.x, fy: h.y, hx: f.x, cx: side > 0 ? lad.x0 : lad.x1, ty: lad.y1 - 30 - P.halfH, tx: 0,
+      const hx = (side > 0 ? lad.x0 : lad.x1) - side * 34; f.boostX = hx;   // he steps up to the wall under the ladder
+      h.mantle = { t: 0, dur: P.boostTime * 1.25, boost: true, side, fx: h.x, fy: h.y, hx, cx: side > 0 ? lad.x0 : lad.x1, ty: lad.y1 - 30 - P.halfH, tx: 0,
         ladder: { x: side > 0 ? lad.x0 : lad.x1, side, top: lad.y0, bottom: lad.y1, ledge: null, post: true, x0: lad.x0, x1: lad.x1, ladder: true, box: lad } };
       f.state = 'boosting'; f.boostT = 0; f.face = side;
       g.events.push('boost'); return;
@@ -1172,7 +1173,7 @@ function stepFriend(g, dt) {
       const side = wall.x0 > f.x - 20 ? 1 : -1, edge = side > 0 ? wall.x0 : wall.x1;
       h.vx = 0; h.vy = 0; h.state = 'mantle'; h.face = side; h.crouch = false;
       h.mantle = { t: 0, dur: P.boostTime, boost: true, side, fx: h.x, fy: h.y, hx: f.x, tx: edge + side * 60, ty: wall.y0 - P.halfH, cx: edge, perch: false };
-      f.state = 'boosting'; f.boostT = 0; f.face = side;
+      f.state = 'boosting'; f.boostT = 0; f.face = side; f.boostX = null;
       g.events.push('boost');
     }
   }
@@ -1242,12 +1243,14 @@ function stepMantle(g, dt) {
     const ease = (v) => v * v * (3 - 2 * v), cl = (v) => Math.max(0, Math.min(1, v));
     if (m.ladder) {
       // Into his hands, then heaved up to the ladder's bottom rungs: she grabs on and climbs.
-      const q1 = ease(cl(k / 0.35)), q2 = cl((k - 0.35) / 0.65), th = 1 - (1 - q2) * (1 - q2);
-      const gx = m.cx - m.side * P.halfW, gy = m.ladder.bottom - 30;
-      h.x = m.fx + (m.hx - m.fx) * q1 + (gx - m.hx) * th;
-      h.y = m.fy - 28 * q1 + (gy - (m.fy - 28)) * th;
-      h.mantleK = 0; h.boostK = q2;
-      if (k >= 1) { h.mantle = null; h.boostK = 0; h.y = gy; startClimb(g, m.ladder); }
+      // She steps up into his hands (0–0.3), then he lifts her steadily, arms straightening, as she reaches for the rungs.
+      // ... up to his full reach (0.25–0.72), then she springs off his hands for the bottom rung (0.72–1).
+      const q1 = ease(cl(k / 0.25)), q2 = ease(cl((k - 0.25) / 0.47)), q3 = cl((k - 0.72) / 0.28), q3e = 1 - (1 - q3) * (1 - q3);
+      const gx = m.cx - m.side * P.halfW, gy = m.ladder.bottom - 30, top = m.fy - 22 - 54;   // his arms straight up: her boots ~76 over his feet
+      h.x = m.fx + (m.hx - m.fx) * q1 + (gx - m.hx) * q3e;
+      h.y = m.fy - 22 * q1 + (top - (m.fy - 22)) * q2 + (gy - top) * q3e;
+      h.mantleK = 0; h.boostK = q2; h.boostLift = Math.min(1, q2 * 0.6 + q3 * 0.4);
+      if (k >= 1) { h.mantle = null; h.boostK = 0; h.boostLift = null; h.y = gy; startClimb(g, m.ladder); }
       return;
     }
     const p1 = ease(cl(k / 0.22)), p2 = cl((k - 0.22) / 0.38), p3 = cl((k - 0.62) / 0.38);
@@ -1256,12 +1259,13 @@ function stepMantle(g, dt) {
     if (p3 <= 0) {
       h.x = m.fx + (m.hx - m.fx) * p1 + (hangX - m.hx) * thrust;
       h.y = m.fy - 28 * p1 + (hangY - (m.fy - 28)) * thrust;
-      h.mantleK = 0; h.boostK = p2;
+      h.mantleK = 0; h.boostK = p2; h.boostLift = p2;
     } else {
+      h.boostLift = null;
       const u = Math.min(1, p3 / 0.55), up = u * u * (3 - 2 * u), o = cl((p3 - 0.2) / 0.6), over = o * o * (3 - 2 * o);
       h.y = hangY + (m.ty - hangY) * up; h.x = hangX + (m.tx - hangX) * over; h.mantleK = p3; h.boostK = 1;
     }
-    if (k >= 1) { h.x = m.tx; h.y = m.ty; h.state = 'ground'; h.mantle = null; h.boostK = 0; h.vx = 0; h.vy = 0; h.landT = 0.1; g.events.push('climbup'); }
+    if (k >= 1) { h.x = m.tx; h.y = m.ty; h.state = 'ground'; h.mantle = null; h.boostK = 0; h.boostLift = null; h.vx = 0; h.vy = 0; h.landT = 0.1; g.events.push('climbup'); }
     return;
   }
   if (m.down) {

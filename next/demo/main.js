@@ -215,7 +215,7 @@ function drawBox(b) {
   const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
-  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40', lawn: '#6e7a5c', plinth: '#a29d93', hall: '#8d6b58', post: '#9a968c', rubble: '#8e877c', clocktower: '#7d6152', shed: '#6f6a5e' };   // street things, told apart from buildings
+  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40', lawn: '#6e7a5c', plinth: '#a29d93', hall: '#8d6b58', post: '#9a968c', rubble: '#8e877c', clocktower: '#7d6152', shed: '#6f6a5e', flagpole: '#8b8f94' };   // street things, told apart from buildings
   const body = KC[b.kind] || (surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block);
   const top = surf === 'nohook' ? COL.nohookTop : surf === 'rotten' ? COL.rottenTop : COL.blockTop;
   rect(x, y, w, h, body);
@@ -539,9 +539,12 @@ function drawFriend(now) {
   ctx.fillStyle = '#3a4048'; ctx.fillRect(X - 5 * k + walk * k, Y - 14 * k, 4 * k, 14 * k); ctx.fillRect(X + 1 * k - walk * k, Y - 14 * k, 4 * k, 14 * k);
   if (f.state === 'boosting') {
     // Hands cupped low, then heaving up.
-    const u = Math.min(1, f.boostT / (S.P.boostTime * 0.5)), lift = u < 0.35 ? 0 : (u - 0.35) / 0.65, fc = f.face || 1;
+    // His hands stay under her boots until she's out of reach.
+    const hh = g.hero, fc = f.face || 1, feetX = sx(hh.x), feetY = sy(hh.y + S.P.halfH);
+    const sh = [X + fc * 3 * k, Y - 38 * k], reach = 42 * k, dx = feetX - sh[0], dy = feetY - sh[1], d = Math.hypot(dx, dy);
+    const end = d > reach ? [sh[0] + dx / d * reach, sh[1] + dy / d * reach] : [feetX, feetY];
     ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3.5 * k; ctx.beginPath();
-    ctx.moveTo(X + fc * 4 * k, Y - 36 * k); ctx.lineTo(X + fc * 12 * k, Y - (22 + 46 * lift) * k); ctx.stroke();
+    ctx.moveTo(sh[0] - 3 * k, sh[1]); ctx.lineTo(end[0] - 2 * k, end[1]); ctx.moveTo(sh[0] + 3 * k, sh[1]); ctx.lineTo(end[0] + 2 * k, end[1]); ctx.stroke();
   }
   if (f.state === 'waiting') { ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X + 5 * k, Y - 36 * k); ctx.lineTo(X + 13 * k, Y - 50 * k + Math.sin(now * 6) * 3 * k); ctx.stroke(); }
   const r = g.c.ropeDown;

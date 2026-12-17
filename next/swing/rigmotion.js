@@ -278,6 +278,12 @@ export function animate(an, h, world, dt) {
   } else if (h.state === 'climb') {
     target = { ...idle(an.t), rot: 0.35, spine: 0.06, neck: -0.55 };   // chest in to the wall, hips back
     rate = 16; ik = 'climb';
+  } else if (h.state === 'mantle' && h.boostLift != null) {
+    // Being boosted: standing in his hands, then lifted, reaching up with both arms.
+    const u = h.boostLift;
+    target = { ...idle(an.t), rot: 0.05, neck: lerp(0, -0.5, u), shN: lerp(0.4, 2.9, u), elN: lerp(0.6, 0.15, u), shF: lerp(0.3, 2.75, u), elF: lerp(0.6, 0.2, u),
+      handN: u > 0.7 ? 'Reach' : 'Open', handF: u > 0.7 ? 'Reach' : 'Open', hipN: lerp(0.35, 0.02, u), knN: lerp(-0.6, -0.04, u), hipF: lerp(0.3, -0.02, u), knF: lerp(-0.5, -0.04, u) };
+    rate = 12;
   } else if (h.state === 'mantle') {
     target = mantlePose(h); rate = 20; ik = 'mantle';
   } else if (h.state === 'swim') {

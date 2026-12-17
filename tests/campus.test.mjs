@@ -51,12 +51,18 @@ for (const rel of [0.5, 1, 2, 3]) {
   assert.equal(g.friend.state, 'following');
   g.hold = true; S.setPad(g, 0, 0); const fx = g.friend.x; run(g, 1); assert.equal(g.friend.x, fx, 'talking: he stays put'); g.hold = false;
   S.setPad(g, 1, 0); for (let i = 0; i < 1200 && h.x < c.boost.x + 20; i++) S.step(g, DT); S.setPad(g, 0, 0); run(g, 0.6);
-  S.setPad(g, 0, -1); run(g, 0.05); S.setPad(g, 0, 0); run(g, 1.2); assert.equal(h.state, 'climb', 'lifted onto the ladder');
+  S.setPad(g, 0, -1); run(g, 0.05); S.setPad(g, 0, 0); run(g, 2); assert.equal(h.state, 'climb', 'lifted onto the ladder');
   S.setPad(g, 0, -1); run(g, 6); S.setPad(g, 0, 0); run(g, 0.5); assert.ok(h.y < c.ropeDown.top - 10, `up top: ${h.y}`);
   run(g, 5); assert.ok(g.friend.y <= c.ropeDown.top + 1, `he climbed the lowered ladder: ${g.friend.y}`);
   // The lab door is locked.
   const d = S.createGame(c); d.drones.length = 0; Object.assign(d.hero, { x: 35740, y: -112, state: 'ground' }); S.setPad(d, 0, -1); S.step(d, DT); assert.ok(d.events.includes('locked'));
 }
+// The clock tower: no ladder; from the boathouse roof, hook the flagpole, hold on, and she's swung onto the top.
+{ let ok = 0;
+  for (const x of [36060, 36100, 36160]) { const g = fresh(), h = g.hero; Object.assign(h, { x, y: -542, state: 'ground' }); S.shootAt(g, 35855, -760);
+    run(g, 3); if (h.state === 'ground' && Math.abs(h.y + S.P.halfH + 700) < 3) ok++; }
+  assert.equal(ok, 3, 'onto the clock tower from the boathouse');
+  assert.ok(!ROOMS.level4().blocks.some((b) => b.kind === 'ladder' && b.x > 35480 && b.x < 35920), 'no ladders on the hall or the tower'); }
 // Nobody waits on the live grass.
 { const c = ROOMS.level4(); assert.ok(c.friend.x > W.x1 + 40 || c.friend.x < W.x0 - 40, 'the friend stands on the wire'); }
 Object.assign(S.P, base);

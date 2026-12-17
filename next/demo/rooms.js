@@ -243,16 +243,16 @@ function level4() {
   cover.push({ x: 35500, y: -420, w: 420, h: 270, shade: true });                 // under the arch the drones can't see or shoot her
   // The lab's doors, at the back of the arch: chained shut. ▲ at them: locked. (Somewhere to come back to.)
   levers.push({ id: 'labdoor', x: 35740, y: -112, kind: 'door', press: true, requires: 'labkey', lockedText: 'locked' });
-  // The clock tower on the lab hall's roof: a ladder up the hall's side, another up the tower. The top: the whole city.
-  ladder(35490, -430);
-  P_.push({ x: 35600, w: 110, top: -820, bottom: -420, kind: 'clocktower' });
-  B.push({ x: 35586, y: -830, w: 12, h: 410, post: true, kind: 'ladder', noHook: true });
-  zones.push({ x0: 35560, x1: 35740, y0: -1250, y1: 50, onY: -830, scale: 0.42 });          // up top: a long look over everything
+  // The clock tower, on the lab hall's roof by the boathouse. No ladder: from the boathouse roof, hook the flagpole on
+  // top and swing up onto it. The top: the whole city.
+  P_.push({ x: 35800, w: 110, top: -700, bottom: -420, kind: 'clocktower' });
+  B.push({ ...post(35855, -800, 8), kind: 'flagpole', h: 100 });                 // the flagpole: hook it
+  zones.push({ x0: 35780, x1: 35930, y0: -1150, y1: 150, onY: -715, scale: 0.42 });   // up top: a long look over everything
   // M (35940): the rescue. He's at the lab's door; found, he follows. The boathouse is tall: ▲ beside him and he
   // lifts her to the ladder hanging off its wall; she climbs it, and at the top lowers it for him.
   // Down the sheds on the far side to the dock and the boat: get the engine going (wipe the plug, prime the bulb, pull the cord).
   P_.push({ x: 36040, w: 400, top: -520, kind: 'boathouse', wall: true });   // a real wall: no jumping in front of it (boost up)
-  B.push({ x: 36026, y: -530, w: 12, h: 250, post: true, kind: 'ladder', noHook: true, id: 'bhladder' });   // hangs out of reach until lowered
+  B.push({ x: 36026, y: -530, w: 12, h: 330, post: true, kind: 'ladder', noHook: true, id: 'bhladder' });   // hangs out of reach until lowered
   P_.push({ x: 36440, w: 90, top: -340, bottom: -20, kind: 'shed' });           // down the far side: sheds, a step at a time
   P_.push({ x: 36530, w: 90, top: -170, bottom: -20, kind: 'shed' });
   P_.push({ x: 36620, w: 300, top: -20, bottom: 40, kind: 'dock' });
