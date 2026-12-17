@@ -1098,6 +1098,11 @@ export function respawn(g) {
   for (const q of g.solids) q.broken = false;
   Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, hurtT: 0, warmWait: 0 });
   if (g.shots) g.shots.length = 0;
+  // The drones calm down: back to patrolling their lanes.
+  for (const d of g.drones) {
+    d.lock = 0; d.search = 0; d.stun = 0; d.cool = undefined; d.mood = 'patrol';
+    d.x = Math.max(d.x0, Math.min(d.x1, d.x)); d.phase = 0; d.aim = 0;
+  }
   g.dir = 0;
   g.events.push('respawn');
 }
@@ -1168,7 +1173,8 @@ function stepShots(g, dt) {
     q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt;
     if (q.t > 2 || q.y > g.waterY) return false;
     if ((g.c.cover || []).some((c) => q.x > c.x && q.x < c.x + c.w && q.y > c.y && q.y < c.y + c.h)) return false;
-    if (g.boxes.some((b) => !b.ghost && !b.broken && q.x > b.x0 && q.x < b.x1 && q.y > b.y0 && q.y < b.y1)) return false;
+    // Buildings are behind her (she climbs their fronts, swims past them): shots fly in front of them too. Blocks and cover stop them.
+    if (g.boxes.some((b) => !b.ghost && !b.broken && !b.plat && q.x > b.x0 && q.x < b.x1 && q.y > b.y0 && q.y < b.y1)) return false;
     if (Math.abs(q.x - h.x) < P.halfW + 3 && q.y > top && q.y < bot && h.state !== 'caught') {
       if (!(h.hurtT > 0)) {
         h.heat -= q.dmg ?? DRONE.hitDamage; h.hurtT = 0.5; h.warmWait = 2; g.events.push('hit');

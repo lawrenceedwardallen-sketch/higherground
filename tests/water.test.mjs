@@ -476,7 +476,7 @@ console.log('hidden: passed');
 // of her bar; empty, she's back on the last roof. Cover stops the shots.
 {
   const lv = (extra) => level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }], drones: [{ x0: 300, x1: 301, y: -380 }], ...extra });
-  const g = S.createGame(lv());
+  const g = S.createGame(lv()); g.rng = () => 0.5;
   put(g, { x: 300, y: -122, state: 'ground' });
   g.hero.checkpoint = { x: 40, y: -122 };
   run(g, 1.9);
@@ -500,3 +500,18 @@ console.log('drones shoot: passed');
   assert.ok(b.hero.spotted > a.hero.spotted * 1.7, `sharper drone fills faster (${a.hero.spotted.toFixed(2)} vs ${b.hero.spotted.toFixed(2)})`);
 }
 console.log('detection per drone: passed');
+// Climbing a building's front, she can be shot (shots fly in front of
+// buildings); and when she's sent back, the drones calm down.
+{
+  const g = S.createGame(level({ platforms: [{ x: -100, w: 200, top: -100, kind: 'block' }, { x: 200, w: 300, top: -400, kind: 'brick' }], drones: [{ x0: 350, x1: 351, y: -620 }] }));
+  put(g, { x: 350, y: -200, state: 'air' });
+  S.setPad(g, 0, -1); run(g, 0.05); S.setPad(g, 0, 0);
+  assert.equal(g.hero.state, 'climb');
+  g.rng = () => 0.5;   // no wobble: this tests reach, not aim
+  g.hero.spotted = 1; g.drones[0].lock = 0.6; g.drones[0].cool = 0;
+  let hit = false; for (let i = 0; i < 120 && !hit; i++) { S.step(g, DT); hit = g.events.includes('hit'); g.hero.spotted = 1; g.drones[0].lock = 0.6; }
+  assert.ok(hit, 'shot while climbing the front');
+  S.respawn(g);
+  assert.ok(g.drones.every((d) => d.mood === 'patrol' && !(d.lock > 0) && !(d.search > 0)), 'calm after she is sent back');
+}
+console.log('shot climbing, calm on respawn: passed');
