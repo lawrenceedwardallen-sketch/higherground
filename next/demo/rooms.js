@@ -228,7 +228,11 @@ function level4() {
   P_.push({ x: 30100, w: 300, top: -20, bottom: 40, kind: 'dock' });
   P_.push({ x: 30420, w: 170, top: -8, bottom: 40, kind: 'boat' });
 
-  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [20000, 'I2 open ground'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K campus wall'], [27100, 'L campus'], [29580, 'M the rescue']];
+  // Sections: [from x, name, where to start it (x, the top she stands on)] — the dev checkpoint bar jumps to these.
+  const sections = [[-300, 'A street', 60, -40], [3700, 'B lamp swings', 3620, -24], [6560, 'C low or high', 6620, ROAD], [9060, 'C2 dead end', 9000, -60],
+    [10880, 'D the drone', 10985, -95], [11450, 'E sneak', 11520, ROAD], [14650, 'E2 bus', 14600, ROAD], [16150, 'F truck', 16100, ROAD],
+    [16900, 'H blocked street', 16675, -40], [18450, 'I search', 18520, ROAD], [20000, 'I2 open ground', 19960, ROAD], [21550, 'Q cold square', 21475, -40],
+    [23280, 'J intersection', 23180, -40], [26180, 'K campus wall', 26300, ROAD], [27100, 'L campus', 27680, -30], [29580, 'M the rescue', 29300, -90]];
   [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29080, -112], [29900, -252], [30250, -42]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Home by boat. Level 4 done. How long did it take, and what dragged?',
     hookFrom: 3700,   // no hook until the first lamp

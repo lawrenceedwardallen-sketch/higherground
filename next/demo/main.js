@@ -754,14 +754,27 @@ setupTune($, S, (p) => {
 });
 restart();   // (applies the level's own settings over the saved ones)
 // Test rooms: a bar to jump between them; the end card goes to the next one.
+// The bar at the top (for development): a level with sections shows them as checkpoints (tap one to jump
+// there; it becomes her checkpoint); a small menu at the end switches rooms.
 function roomBar() {
   const bar = $('rooms');
   if (!room) { bar.style.display = 'none'; return; }
-  bar.innerHTML = (ROOM_ORDER.length > 1 ? ROOM_ORDER.map((k, i) => `<button data-k="${k}" class="${k === room ? 'on' : ''}">${i + 1}</button>`).join('') : '') + `<span>${g.c.name}</span>`;
-  bar.querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.k); });
+  const secs = (g.c.sections || []).filter((q) => q[2] !== undefined);
+  const roomsMenu = `<select class="pick">${ROOM_ORDER.map((k) => `<option value="${k}" ${k === room ? 'selected' : ''}>${ROOMS[k]().name}</option>`).join('')}</select>`;
+  bar.innerHTML = roomsMenu + secs.map((q, i) => `<button data-s="${i}" title="${q[1]}">${q[1].split(' ')[0]}</button>`).join('');
+  bar.querySelectorAll('button[data-k]').forEach((b) => { b.onclick = () => go(b.dataset.k); });
+  bar.querySelectorAll('button[data-s]').forEach((b) => { b.onclick = () => jumpTo(secs[+b.dataset.s]); });
+  bar.querySelector('.pick').onchange = (e) => go(e.target.value);
   $('hint').textContent = g.c.hint || '';
   $('card').querySelector('span').textContent = g.c.endText || 'Room done.';
   $('again').textContent = 'Again';
+}
+function jumpTo(q) {
+  const h = g.hero;
+  Object.assign(h, { x: q[2], y: q[3] - S.P.halfH, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, wall: null, mantle: null, perch: null, crouch: false, slide: null, roll: null, parasol: false, heat: 1, spent: false, peakY: q[3] - S.P.halfH });
+  h.checkpoint = { x: h.x, y: h.y, water: h.checkpoint.water };
+  snapY = null; moveCamera(0, true);
+  for (const b of $('rooms').querySelectorAll('button[data-s]')) b.classList.toggle('on', b.title === q[1]);
 }
 function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '&debug' : ''}`); restart(); roomBar(); $('hint').style.opacity = '1'; hideHint(); }
 $('restart').onclick = () => restart();
