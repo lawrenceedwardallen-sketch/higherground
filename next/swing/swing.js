@@ -82,7 +82,9 @@ export const P = {
   reelIn: 140, reelOut: 180,   // up and down on the rope        // a platform this close above the water can be climbed onto
   breath: 5,           // seconds she can stay under a flooded ceiling
   coldTime: 6,         // data levels: seconds of swimming that use up all her heat (then she's numb: back to the last roof)
-  warmTime: 3,         // seconds on a roof (or climbing) to warm back up from nothing
+  warmTime: 3,
+  wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
+  wadeCold: 4,         // wading drains heat this many times slower than swimming         // seconds on a roof (or climbing) to warm back up from nothing
   loudLand: 750,       // landing faster than this (px/s down) makes a noise drones hear
   rotHold: 1.4,        // seconds a rotten anchor holds before it snaps
 };
@@ -257,7 +259,7 @@ export function createGame(c = course()) {
       spotted: 0, caughtT: 0, air: P.breath, heat: 1,
     },
     drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
-    noises: [], shots: [],
+    noises: [], shots: [], scenes: (c.scenes || []).map((q) => ({ ...q, fired: false, done: false, down: false, downT: 0 })),
     rescued: false,
     dir: 0,
     events: [],
@@ -622,12 +624,14 @@ export function step(g, dt) {
     return;
   }
   if (g.c.water) {
-    // Heat: the water is cold. Swimming uses it up; on a roof (or climbing) she warms back up.
-    if (h.state === 'swim') {
-      h.heat -= dt / P.coldTime;
-      if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
-    } else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
+    // Heat: the water is cold. Swimming uses it up, wading slowly; on a roof (or climbing) she warms back up.
+    if (h.state === 'swim') h.heat -= dt / P.coldTime;
+    else if (wading(g)) h.heat -= dt / (P.coldTime * P.wadeCold);   // freezing water over the road
+    else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
     else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
+    if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
+    // Scripted scenes: reaching a spot sets a drone on someone.
+    for (const q of g.scenes) if (!q.fired && h.x >= q.at) { q.fired = true; const d = g.drones[q.drone]; if (d) { d.scene = q; d.cool = 0.8; } g.events.push('scene'); }
   }
 
   // Hook in flight.
@@ -729,7 +733,7 @@ export function step(g, dt) {
   } else {
     if (h.slide) h.vx *= Math.max(0, 1 - P.slideFriction * dt);   // sliding: no steering, slowing down
     else if (h.roll) { /* rolling: keeps her speed */ }
-    else if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * (h.crouch ? P.crawlSpeed : P.walk) - h.vx));
+    else if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * (h.crouch ? P.crawlSpeed : wading(g) ? P.wadeSpeed : P.walk) - h.vx));
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
@@ -1018,6 +1022,8 @@ function leapOff(g, way) {
   h.state = 'air'; h.wall = null; h.kickT = 0.3;
   g.events.push('walljump');
 }
+// Standing in water over the road: her feet are under the surface.
+function wading(g) { const h = g.hero; return !!g.c.water && h.state === 'ground' && h.y + P.halfH > g.waterY + 1; }
 // The roof she's standing on (a box whose top is under her feet).
 function supportBox(g) {
   const h = g.hero;
@@ -1181,6 +1187,7 @@ function stepShots(g, dt) {
   const h = g.hero;
   if (h.hurtT > 0) h.hurtT -= dt;
   for (const d of g.drones) {
+    if (d.scene) continue;   // busy with a scene (it shoots there)
     if (d.lock > 0 && h.spotted >= 1 && !(d.stun > 0) && !(d.down > 0)) {
       d.cool = (d.cool ?? DRONE.fireDelay) - dt;
       if (d.cool <= 0) {
@@ -1204,6 +1211,10 @@ function stepShots(g, dt) {
     if ((g.c.cover || []).some((c) => q.x > c.x && q.x < c.x + c.w && q.y > c.y && q.y < c.y + c.h)) return false;
     // Buildings are behind her (she climbs their fronts, swims past them): shots fly in front of them too. Blocks and cover stop them.
     if (g.boxes.some((b) => !b.ghost && !b.broken && !b.plat && q.x > b.x0 && q.x < b.x1 && q.y > b.y0 && q.y < b.y1)) return false;
+    if (q.npc) {
+      if (!q.npc.down && Math.abs(q.x - q.npc.npc.x) < 12 && q.y > q.npc.npc.y - 46 && q.y < q.npc.npc.y) { q.npc.down = true; g.events.push('npcdown'); return false; }
+      return true;
+    }
     if (Math.abs(q.x - h.x) < P.halfW + 3 && q.y > top && q.y < bot && h.state !== 'caught') {
       if (!(h.hurtT > 0)) {
         h.heat -= q.dmg ?? DRONE.hitDamage; h.hurtT = 0.5; h.warmWait = 2; g.events.push('hit');
@@ -1268,6 +1279,23 @@ function stepDronesData(g, dt) {
       continue;
     }
     const lo = d.x0 - 220, hi = d.x1 + 220;   // searching, it may leave its lane a little
+    if (d.scene && !d.scene.done) {
+      // A scene: it goes after someone else. Hovers over them, light on them, shooting.
+      const q = d.scene;
+      d.x += Math.max(-spd * 1.4 * dt, Math.min(spd * 1.4 * dt, q.npc.x - 60 - d.x));
+      const want = Math.max(-0.9, Math.min(0.9, Math.atan2(q.npc.x - d.x, Math.max(1, q.npc.y - 30 - d.y - 20))));
+      d.aim += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - d.aim));
+      d.cool = (d.cool ?? 0.6) - dt;
+      if (d.cool <= 0 && !q.down) {
+        d.cool = 0.7;
+        const ox = d.x, oy = d.y + 20, tx = q.npc.x, ty = q.npc.y - 25, L = Math.hypot(tx - ox, ty - oy) || 1;
+        g.shots.push({ x: ox, y: oy, vx: (tx - ox) / L * DRONE.shotSpeed, vy: (ty - oy) / L * DRONE.shotSpeed, t: 0, npc: q });
+        g.events.push('shot');
+      }
+      if (q.down) { q.downT += dt; if (q.downT > 1.6) { q.done = true; d.scene = null; d.search = srch; d.tx = q.npc.x; d.ty = q.npc.y; } }
+      d.mood = 'alert';
+      continue;
+    }
     if (d.lock > 0) {
       const want = Math.max(-0.9, Math.min(0.9, Math.atan2(h.x - d.x, Math.max(1, h.y - d.y - 20))));
       d.aim += Math.max(-1.6 * dt, Math.min(1.6 * dt, want - d.aim));

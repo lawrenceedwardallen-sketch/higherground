@@ -138,7 +138,7 @@ function drawSky(now) {
 }
 function drawBacks() {
   // The stairwell's inside wall, so the rooms read as rooms.
-  for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, COL.back);
+  for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, b.street ? 'rgba(58,68,80,.28)' : COL.back);   // street buildings: a haze behind
 }
 function drawPennant(b, now) {
   // A red pennant on a pole: sling up here, then open the parasol.
@@ -155,7 +155,8 @@ function drawBox(b) {
   const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
-  const body = surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block;
+  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b' };   // street things, told apart from buildings
+  const body = KC[b.kind] || (surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block);
   const top = surf === 'nohook' ? COL.nohookTop : surf === 'rotten' ? COL.rottenTop : COL.blockTop;
   rect(x, y, w, h, body);
   rect(x, y, w, Math.min(h, 4), top);
@@ -168,7 +169,7 @@ function drawBox(b) {
   } else if (surf === 'rotten') {
     ctx.strokeStyle = 'rgba(40,24,12,.7)'; ctx.lineWidth = Math.max(1, 1.4 * s);
     for (let k = 14; k < w; k += 26) { ctx.beginPath(); ctx.moveTo(sx(x + k), sy(y)); ctx.lineTo(sx(x + k + 6), sy(y + h)); ctx.stroke(); }
-  } else if (w > 40 && h > 40) {
+  } else if (w > 40 && h > 40 && !KC[b.kind]) {
     // Edges and a few windows so big grey shapes read as buildings.
     ctx.strokeStyle = COL.blockEdge; ctx.lineWidth = 1; ctx.strokeRect(sx(x) + 0.5, sy(y) + 0.5, w * s - 1, h * s - 1);
     ctx.fillStyle = 'rgba(60,66,72,.35)';
@@ -402,6 +403,18 @@ function drawAhead(now) {
   ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+// Someone in the street (a scene): a plain figure; shot, they fall into the water.
+function drawScenes(now) {
+  for (const q of g.scenes || []) {
+    const n = q.npc, k = s;
+    const fall = q.down ? Math.min(1, q.downT / 0.8) : 0;
+    ctx.save(); ctx.translate(sx(n.x), sy(n.y + fall * 20)); ctx.rotate(fall * 1.4); ctx.globalAlpha = 1 - Math.max(0, q.downT - 1) * 0.8;
+    ctx.fillStyle = '#4a4f57'; ctx.fillRect(-6 * k, -40 * k, 12 * k, 26 * k);
+    ctx.beginPath(); ctx.arc(0, -46 * k, 6 * k, 0, 7); ctx.fill();
+    ctx.fillRect(-5 * k, -14 * k, 4 * k, 14 * k); ctx.fillRect(1 * k, -14 * k, 4 * k, 14 * k);
+    ctx.restore();
+  }
+}
 // Shots: short bright bolts.
 function drawShots() {
   ctx.lineCap = 'round';
@@ -443,6 +456,7 @@ function draw(now, dt) {
   for (const b of g.boxes) if (b.block && b.block.glide) drawPennant(b, now);
   for (const d of g.c.blocks || []) if (d.deco) rect(d.x, d.y, d.w, d.h, COL.blockEdge);   // scenery (tank legs)
   drawSurvivor(now);
+  drawScenes(now);
   drawRope();
   drawHero(dt);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -469,7 +483,9 @@ function draw(now, dt) {
   // thinks she's doing and what the d-pad is sending, so recordings show it.
   ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '11px monospace';
   const w = h.wall;
-  ctx.fillText(`${h.state}${h.crouch ? ' low' : ''}${w ? (w.facade ? ' front' : w.post ? ' pole' : ' edge') : ''} · pad ${g.dir || 0},${g.vdir || 0} · x ${h.x | 0} y ${h.y | 0}${debug ? ` · ${fps.toFixed(0)} fps · water ${g.waterY | 0}` : ''}`, 8, H - 8);
+  const sec = (g.c.sections || []).filter(([x]) => h.x >= x).pop();
+  const clock = `${Math.floor(g.t / 60)}:${String(Math.floor(g.t % 60)).padStart(2, '0')}`;
+  ctx.fillText(`${sec ? `${clock} · ${sec[1]} · ` : ''}${h.state}${h.crouch ? ' low' : ''}${w ? (w.facade ? ' front' : w.post ? ' pole' : ' edge') : ''} · pad ${g.dir || 0},${g.vdir || 0} · x ${h.x | 0} y ${h.y | 0}${debug ? ` · ${fps.toFixed(0)} fps · water ${g.waterY | 0}` : ''}`, 8, H - 8);
 }
 
 function handleEvents(now) {
