@@ -149,10 +149,10 @@ function level4() {
   // across the roof, down the steps on the far side.
   bld(9180, 1300, -320, 'brick', -70);                                           // raised on columns: the road runs under it
   B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
-  P_.push({ x: 8860, w: 250, top: -60, bottom: ROAD, kind: 'firetruck' });
-  B.push({ ...post(9125, -110, 12), kind: 'ladder', noHook: true, hideIf: 'firetruck' });       // the ladder lying down on the truck
-  B.push({ ...post(9125, -340, 12), kind: 'ladder', noHook: true, showIf: 'firetruck' });       // raised: up to the roof
-  const levers = [{ x: 8880, y: -60 - 22, id: 'firetruck', requires: 'truckkey', lockedText: 'needs the key' }];   // the ladder control, at the back of the truck
+  P_.push({ x: 8920, w: 245, top: -60, bottom: ROAD, kind: 'firetruck' });   // parked nose-in to the building
+  B.push({ ...post(9174, -110, 12), kind: 'ladder', noHook: true, hideIf: 'firetruck' });       // the ladder lying down on the truck
+  B.push({ ...post(9174, -320, 12), kind: 'ladder', noHook: true, showIf: 'firetruck' });       // raised: up to the roof
+  const levers = [{ x: 8945, y: -60 - 22, id: 'firetruck', requires: 'truckkey', lockedText: 'needs the key' }];   // the ladder control, at the back of the truck
   const items = [{ x: 10350, y: -24 - 22, id: 'truckkey' }];                       // the truck's key, in the last car at the rubble
   car(9700); P_.push({ x: 10260, w: 120, top: -24, bottom: ROAD, kind: 'car' });   // dry spots under there: the dead end costs heat, it doesn't kill
   const collectibles = [{ x: 10290, y: -24 - 22, id: 'l4-deadend' }];   // the first: at the dead end, on the last car before the rubble (teaches the idea)
