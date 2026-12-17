@@ -94,6 +94,10 @@ export const DRONE = {
   respawn: 10,         // seconds a yanked drone stays down
   stun: 2.5,           // data levels: seconds a hooked drone's light is out (then it searches where she was)
   search: 4,           // seconds a suspicious drone searches a spot it glimpsed her or heard a noise
+  fireDelay: 0.4,      // data levels: seconds after it locks on before the first shot
+  fireEvery: 0.85,     // seconds between shots
+  shotSpeed: 520,      // px/s: fast, but she can dodge if she keeps moving
+  hitDamage: 0.25,     // of her bar, per hit
   edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 
@@ -245,7 +249,7 @@ export function createGame(c = course()) {
       spotted: 0, caughtT: 0, air: P.breath, heat: 1,
     },
     drones: c.drones.map((d) => ({ ...d, x: d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
-    noises: [],
+    noises: [], shots: [],
     rescued: false,
     dir: 0,
     events: [],
@@ -601,6 +605,7 @@ export function step(g, dt) {
   if (h.parasol && (h.state !== 'air' || h.rope)) h.parasol = false;   // landed, climbing, swimming or hooked: it folds
   stepDrones(g, dt);
   if (g.rescued) return;
+  if (g.c.water) stepShots(g, dt);
   stepWater(g, dt);
   if (h.state === 'caught') {
     h.caughtT -= dt;
@@ -612,7 +617,8 @@ export function step(g, dt) {
     if (h.state === 'swim') {
       h.heat -= dt / P.coldTime;
       if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
-    } else if (['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
+    } else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
+    else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
   }
 
   // Hook in flight.
@@ -1086,7 +1092,8 @@ export function respawn(g) {
   const h = g.hero, cw = h.checkpoint.water;
   if (cw) { g.waterY = cw.y; g.surge.k = cw.k; g.surge.active = cw.active && { ...cw.active }; floatAll(g); }
   for (const q of g.solids) q.broken = false;
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1 });
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, hurtT: 0, warmWait: 0 });
+  if (g.shots) g.shots.length = 0;
   g.dir = 0;
   g.events.push('respawn');
 }
@@ -1129,6 +1136,41 @@ export function collide(g, ox, oy, nx, ny) {
 }
 
 // ---------- drones ----------
+// Data levels: a drone that's locked on to her (seen long enough) shoots.
+// The shots fly straight; buildings and cover stop them; a hit takes a
+// quarter of her bar (which cold water drains too). Empty: back to the last roof.
+function stepShots(g, dt) {
+  const h = g.hero;
+  if (h.hurtT > 0) h.hurtT -= dt;
+  for (const d of g.drones) {
+    if (d.lock > 0 && h.spotted >= 1 && !(d.stun > 0) && !(d.down > 0)) {
+      d.cool = (d.cool ?? DRONE.fireDelay) - dt;
+      if (d.cool <= 0) {
+        d.cool = DRONE.fireEvery;
+        const ox = d.x, oy = d.y + 20, tx = h.x, ty = h.y + (h.crouch ? P.crouchDrop / 2 : 0);
+        const L = Math.hypot(tx - ox, ty - oy) || 1;
+        g.shots.push({ x: ox, y: oy, vx: (tx - ox) / L * DRONE.shotSpeed, vy: (ty - oy) / L * DRONE.shotSpeed, t: 0 });
+        g.events.push('shot');
+      }
+    } else d.cool = DRONE.fireDelay;
+  }
+  const top = h.y - P.halfH + (h.crouch ? P.crouchDrop : 0), bot = h.y + P.halfH;
+  g.shots = g.shots.filter((q) => {
+    q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt;
+    if (q.t > 2 || q.y > g.waterY) return false;
+    if ((g.c.cover || []).some((c) => q.x > c.x && q.x < c.x + c.w && q.y > c.y && q.y < c.y + c.h)) return false;
+    if (g.boxes.some((b) => !b.ghost && !b.broken && q.x > b.x0 && q.x < b.x1 && q.y > b.y0 && q.y < b.y1)) return false;
+    if (Math.abs(q.x - h.x) < P.halfW + 3 && q.y > top && q.y < bot && h.state !== 'caught') {
+      if (!(h.hurtT > 0)) {
+        h.heat -= DRONE.hitDamage; h.hurtT = 0.5; h.warmWait = 2; g.events.push('hit');
+        if (h.state === 'ground' || h.state === 'air') h.vx += Math.sign(q.vx) * 140;
+        if (h.heat <= 0) { g.events.push('down'); respawn(g); }
+      }
+      return false;
+    }
+    return true;
+  });
+}
 // A noise at her position: drones that hear it (within r) come to check.
 function noise(g, r) {
   if (!g.c.water) return;
@@ -1266,7 +1308,8 @@ function checkDetection(g, dt) {
     h.hidden = near && over && !lit;
   }
   h.lit = lit;
-  if (h.spotted >= 1) {
+  if (h.spotted >= 1 && g.c.water) h.spotted = 1;   // data levels: seen long enough, the drone opens fire (stepShots)
+  else if (h.spotted >= 1) {
     h.state = 'caught'; h.caughtT = 1.4; h.rope = null; h.hook = null; h.held = false; h.spotted = 0;
     g.events.push('caught');
   }

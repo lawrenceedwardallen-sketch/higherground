@@ -91,7 +91,13 @@ function moveCamera(dt, snap) {
   // Fast or gliding: pull back to see further ahead (up to a third more).
   const speed = Math.hypot(h.vx, h.vy), airborne = ['air', 'swing'].includes(h.state);
   const pull = airborne ? Math.max(h.parasol ? 0.8 : 0, Math.min(1, (speed - 250) / 550)) : 0;
-  s += (sBase * (1 - 0.25 * pull) - s) * k(1.6);
+  // A drone nearby: keep it in the picture (pull back a little if need be)
+  // so you can see where its light comes from.
+  const dr = g.drones.filter((d) => !(d.down > 0) && Math.abs(d.x - h.x) < 650 && d.y < h.y)
+    .sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
+  let sWant = sBase * (1 - 0.25 * pull);
+  if (dr) sWant = Math.min(sWant, Math.max(sBase * 0.7, (H - 150) / ((h.y + 40) - (dr.y - 40))));
+  s += (sWant - s) * k(1.6);
   const want = Math.max(-320, Math.min(320, h.vx * 0.6)) + h.face * 90;
   camLead += (want - camLead) * k(1.6);
   const tx = Math.max(-260 + (W / 2) / s, Math.min(g.c.length - (W / 2) / s + 160, h.x + camLead));
@@ -99,7 +105,13 @@ function moveCamera(dt, snap) {
   // Look up: she sits a bit below the middle, so what she'll hook next is
   // on screen; the water never rises above the bottom seventh.
   const viewH = H / s, lowest = g.waterY - 0.36 * viewH;
-  cam.y += (Math.min(h.y - 0.12 * viewH, lowest) - cam.y) * k(2.5);
+  let ty = Math.min(h.y - 0.12 * viewH, lowest);
+  if (dr) {
+    // The drone's body at least 70 px below the top (under the room bar), as long as her feet stay 70 px above the bottom.
+    ty = Math.min(ty, dr.y - 40 - 70 / s + viewH / 2);
+    ty = Math.max(ty, h.y + 40 + 70 / s - viewH / 2);
+  }
+  cam.y += (ty - cam.y) * k(2.5);
 }
 
 // ---------- drawing ----------
@@ -308,6 +320,15 @@ function drawDrones(now) {
     ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : d.mood === 'suspect' ? '#ffd35a' : '#ffe8b0';
     ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(40,46,52,.6)'; ctx.fillRect(ox - 40 * s, oy - 30 * s, 80 * s, 3 * s);
+    if (oy - 30 * s < 50 && ox > -60 && ox < W + 60) {
+      // Above the screen: a marker at the top edge (its light's colour) so you know it's there.
+      const mx = Math.max(24, Math.min(W - 24, ox)), my = 74;
+      ctx.fillStyle = 'rgba(24,30,38,.6)'; ctx.beginPath(); ctx.arc(mx, my, 13, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2a3036'; ctx.fillRect(mx - 9, my - 4, 18, 6);
+      ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : d.mood === 'suspect' ? '#ffd35a' : '#ffe8b0';
+      ctx.beginPath(); ctx.arc(mx, my + 4, 3, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(mx - 5, my - 9); ctx.lineTo(mx, my - 15); ctx.lineTo(mx + 5, my - 9); ctx.fill();
+    }
     if (d.mood === 'suspect' || d.mood === 'alert') {
       // ? searching, ! locked on.
       ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : '#ffd35a';
@@ -380,6 +401,17 @@ function drawAhead(now) {
   ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+// Shots: short bright bolts.
+function drawShots() {
+  ctx.lineCap = 'round';
+  for (const q of g.shots) {
+    ctx.strokeStyle = 'rgba(255,120,80,.35)'; ctx.lineWidth = Math.max(3, 7 * s);
+    ctx.beginPath(); ctx.moveTo(sx(q.x - q.vx * 0.05), sy(q.y - q.vy * 0.05)); ctx.lineTo(sx(q.x), sy(q.y)); ctx.stroke();
+    ctx.strokeStyle = '#ffe2c0'; ctx.lineWidth = Math.max(1.5, 3 * s);
+    ctx.beginPath(); ctx.moveTo(sx(q.x - q.vx * 0.025), sy(q.y - q.vy * 0.025)); ctx.lineTo(sx(q.x), sy(q.y)); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+}
 // Noise: a ring that spreads to how far the sound carries (drones inside it come to look).
 function drawNoises() {
   for (const n of g.noises) {
@@ -418,6 +450,7 @@ function draw(now, dt) {
   drawWater(now);
   drawLabels();
   drawDrones(now);
+  drawShots();
   drawNoises();
   drawMarks(now);
   drawAhead(now);
@@ -447,8 +480,9 @@ function handleEvents(now) {
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'stun') { Snd.splash(0.4); buzz([15, 20, 15]); }
-    if (ev === 'numb') buzz(80);
-    if (ev === 'caught' || ev === 'drown' || ev === 'numb') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
+    if (ev === 'numb' || ev === 'down') buzz(80);
+    if (ev === 'hit') { buzz(40); $('flash').style.opacity = '.45'; setTimeout(() => { $('flash').style.opacity = '0'; }, 140); }
+    if (ev === 'caught' || ev === 'drown' || ev === 'numb' || ev === 'down') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => { $('card').style.display = 'flex'; }, 700);
   }
   g.events.length = 0;

@@ -24,10 +24,10 @@ function drones() {
   const platforms = [roof(-240, 440, -120), roof(1100, 220, -120), roof(1500, 620, -120, 'concrete'), roof(2700, 260, -120)];
   const blocks = [post(500, -440), post(820, -440), { x: 1760, y: -210, w: 90, h: 40, kind: 'tank' },
     { x: 1767, y: -170, w: 6, h: 50, kind: 'leg', deco: true }, { x: 1837, y: -170, w: 6, h: 50, kind: 'leg', deco: true }];
-  return base({ name: 'Drone test', hint: 'White light: patrolling. Yellow ?: it\u2019s looking. Red !: it has you. Hide under cover, stay quiet, or hook it to knock its light out.', length: 3100,
+  return base({ name: 'Drone test', hint: 'White light: patrolling. Yellow ?: it\u2019s looking. Red !: it shoots. Hide under cover, stay quiet, or hook it to knock its light out.', length: 3100,
     start: { x: 60, y: -120 }, platforms, blocks,
     cover: [{ x: 1760, y: -210, w: 90, h: 40 }],
-    drones: [{ x0: 420, x1: 900, y: -500 }, { x0: 1520, x1: 2100, y: -470 }, { x0: 2250, x1: 2550, y: -330 }],
+    drones: [{ x0: 420, x1: 900, y: -400 }, { x0: 1520, x1: 2100, y: -400 }, { x0: 2250, x1: 2550, y: -330 }],
     labels: [{ x: 660, y: 34, text: 'read the sweep' }, { x: 1810, y: 34, text: 'hide under the tank' }, { x: 2400, y: 34, text: 'hook it: its light goes out' }],
     route: [[60, -142], [1210, -142], [1600, -142], [2810, -142]], survivor: { x: 2900, y: -120 }, endText: 'Fun or not? Tell Claude.' });
 }

@@ -472,3 +472,23 @@ console.log('drone moods: passed');
   assert.ok(g.hero.hidden && !g.hero.lit, 'hidden under the awning');
 }
 console.log('hidden: passed');
+// Seen long enough, a drone shoots (no instant catch): hits take a quarter
+// of her bar; empty, she's back on the last roof. Cover stops the shots.
+{
+  const lv = (extra) => level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }], drones: [{ x0: 300, x1: 301, y: -380 }], ...extra });
+  const g = S.createGame(lv());
+  put(g, { x: 300, y: -122, state: 'ground' });
+  g.hero.checkpoint = { x: 40, y: -122 };
+  run(g, 1.9);
+  assert.ok(g.hero.state !== 'caught' && g.events.includes('shot'), 'shooting, not catching');
+  run(g, 2.5);
+  assert.ok(g.events.includes('hit'), 'hit');
+  run(g, 0.6);
+  assert.ok(g.events.includes('down') && Math.abs(g.hero.x - 40) < 30, `out of heat: back on the last roof (x ${Math.round(g.hero.x)})`);
+  const c = S.createGame(lv({ blocks: [{ x: 250, y: -170, w: 100, h: 44 }], cover: [{ x: 250, y: -170, w: 100, h: 44 }] }));
+  put(c, { x: 300, y: -122, state: 'ground', crouch: true }); S.setPad(c, 0, 1);
+  c.hero.spotted = 1; c.drones[0].lock = 0.6; c.drones[0].cool = 0;
+  run(c, 0.6);
+  assert.ok(!c.events.includes('hit'), 'under cover the shots stop on the awning');
+}
+console.log('drones shoot: passed');
