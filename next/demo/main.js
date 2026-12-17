@@ -80,6 +80,18 @@ function moveCamera(dt, snap) {
   const h = g.hero, z = zoneAt(h);
   const k = (r) => (snap ? 1 : Math.min(1, dt * r));
   const supported = ['ground', 'climb', 'perch', 'swim', 'mantle'].includes(h.state);
+  if (z && z.zoom) {
+    // A close-in zone: the camera follows as usual but pushes in, slowly (and eases back out slowly after).
+    zoneOutT = 2.5;
+    const want = sBase * z.zoom;
+    s += (want - s) * k(0.35);
+    const lead = h.face * 60;
+    camLead += (lead - camLead) * k(1.2);
+    cam.x += (h.x + camLead - cam.x) * k(3);
+    const viewH = H / s;
+    cam.y += (Math.min(h.y - 0.08 * viewH, g.waterY - 0.3 * viewH) - cam.y) * k(2.2);
+    return;
+  }
   if (z) {
     const zs = Math.max(sBase * 0.55, Math.min(sBase, H / (z.y1 - z.y0)));
     s += (zs - s) * k(1.2);
@@ -563,6 +575,34 @@ function drawStreet(now) {
     ctx.fillStyle = blink ? (on ? '#ff5a3c' : '#ff7a5c') : 'rgba(120,40,30,.6)';
     ctx.beginPath(); ctx.arc(sx(b.x0 + 18), sy(b.y0 + 6), Math.max(2.5, 3.5 * s), 0, 7); ctx.fill();
   }
+  // Sprinklers: a head in the grass; running, arcs of spray either side.
+  for (const q of g.c.sprinklers || []) {
+    ctx.fillStyle = '#3a3f44'; ctx.fillRect(sx(q.x - 4), sy(q.y - 8), 8 * s, 8 * s);
+    if (!S.sprayOn(g, q)) continue;
+    ctx.fillStyle = 'rgba(225,240,250,.85)';
+    for (let i = 0; i < 44; i++) {
+      const side = i % 2 ? 1 : -1, u = ((now * 1.6 + i * 0.137) % 1);
+      const px = q.x + side * u * q.r, py = q.y - 8 - Math.sin(u * Math.PI) * q.h * 0.85;
+      ctx.fillRect(sx(px), sy(py), 3.5 * s, 3.5 * s);
+    }
+  }
+  // A downed power line: the fallen pole, the cable on the grass, sparks.
+  for (const w of g.c.wires || []) {
+    ctx.strokeStyle = '#4a4f55'; ctx.lineWidth = 7 * s; ctx.beginPath(); ctx.moveTo(sx(w.x0 - 150), sy(w.y - 4)); ctx.lineTo(sx(w.x0 + 20), sy(w.y - 30)); ctx.stroke();
+    ctx.strokeStyle = '#151a1f'; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.moveTo(sx(w.x0 + 20), sy(w.y - 30));
+    for (let x = w.x0 + 40; x <= w.x1; x += 30) ctx.lineTo(sx(x), sy(w.y - 2 - 3 * Math.sin(x * 0.05)));
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      if (Math.sin(now * 17 + i * 7.1) < -0.3) continue;
+      const x = w.x0 + 50 + ((Math.sin(now * 2.1 + i * 2.7) + 1) / 2) * (w.x1 - w.x0 - 60);
+      const glow = ctx.createRadialGradient(sx(x), sy(w.y - 4), 0, sx(x), sy(w.y - 4), 22 * s);
+      glow.addColorStop(0, 'rgba(200,235,255,.55)'); glow.addColorStop(1, 'rgba(200,235,255,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sx(x), sy(w.y - 4), 22 * s, 0, 7); ctx.fill();
+      ctx.strokeStyle = i % 2 ? '#fff6c8' : '#bfe6ff'; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(sx(x), sy(w.y - 2));
+      for (let j = 1; j < 5; j++) ctx.lineTo(sx(x + (Math.random() - 0.5) * 22), sy(w.y - 2 - j * 7));
+      ctx.stroke();
+    }
+  }
   ctx.fillStyle = 'rgba(220,235,245,.75)';
   for (const q of g.c.glass || []) for (let x = q.x0 + 6; x < q.x1; x += 17) { const tw = Math.sin(now * 2 + x) > 0.6; ctx.fillRect(sx(x), sy(6 + (x % 3)), (tw ? 4 : 2) * s, (tw ? 2 : 1.5) * s); }
 }
@@ -606,7 +646,7 @@ function drawHeat(now) {
   ctx.fillStyle = k > 0.5 ? '#e8a04a' : k > 0.25 ? '#d77b47' : (low && Math.sin(now * 10) > 0 ? '#9fc4dc' : '#c95a44');
   ctx.fillRect(x, y, w * k, hh);
   ctx.fillStyle = 'rgba(255,248,236,.85)'; ctx.font = '600 10px system-ui, sans-serif';
-  ctx.fillText(h.state === 'swim' ? 'heat · cold water' : 'heat', x, y + hh + 12);
+  ctx.fillText(h.state === 'swim' ? 'heat · cold water' : h.soaked ? 'heat · soaked' : 'heat', x, y + hh + 12);
   if ((g.finds || []).length) { ctx.fillStyle = 'rgba(255,236,190,.95)'; ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x + w - 46, y + hh + 12); }
 }
 function draw(now, dt) {
@@ -675,8 +715,9 @@ function handleEvents(now) {
     if (ev === 'spent') marks.push({ type: 'x', x: h.x, y: h.y - 50, t: now, life: 0.5 });   // one hook: not ready until she touches something
     if (ev === 'stun') { Snd.splash(0.4); buzz([15, 20, 15]); }
     if (ev === 'numb' || ev === 'down') buzz(80);
+    if (ev === 'shock') { buzz([20, 20, 60]); marks.push({ type: 'found', text: 'live wire', x: h.x, y: h.y - 60, t: now, life: 1.4 }); }
     if (ev === 'hit') { buzz(40); $('flash').style.opacity = '.45'; setTimeout(() => { $('flash').style.opacity = '0'; }, 140); }
-    if (ev === 'caught' || ev === 'drown' || ev === 'numb' || ev === 'down') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
+    if (ev === 'caught' || ev === 'drown' || ev === 'numb' || ev === 'down' || ev === 'shock') { $('flash').style.opacity = '1'; setTimeout(() => { $('flash').style.opacity = '0'; }, 500); }
     if (ev === 'rescued') setTimeout(() => {
       const f = g.finds || [];
       $('card').querySelector('span').textContent = (g.c.endText || 'Room done.') + (f.length ? ` Found ${f.filter((q) => q.got).length} of ${f.length}.` : '') + (g.drones.length && !g.seen ? ' ★ Undetected: no drone ever had you.' : '');

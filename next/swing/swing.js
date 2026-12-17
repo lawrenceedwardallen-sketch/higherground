@@ -91,6 +91,7 @@ export const P = {
   climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
+  sprayCold: 1.2,      // under a running sprinkler: heat drains this many times slower than swimming
   wadeCold: 4,         // wading drains heat this many times slower than swimming         // seconds on a roof (or climbing) to warm back up from nothing
   loudLand: 750,       // landing faster than this (px/s down) makes a noise drones hear
   rotHold: 1.4,        // seconds a rotten anchor holds before it snaps
@@ -609,7 +610,9 @@ function attach(g) {
   const dx = k.x - h.x, dy = k.y - (h.y - P.handUp), d = Math.hypot(dx, dy) || 1;
   // The rope is as long as the shot. If the bottom of that arc would drag
   // her through the water, it will shorten itself smoothly to clear it.
-  const clear = g.waterY - 14 - P.halfH - P.handUp - k.y;
+  let floor = g.waterY;   // data levels: the ground right under the anchor too (a branch over a lawn), so the swing never digs in
+  if (g.c.water) for (const b of g.boxes) if (b.plat && !b.broken && !b.plat.float && b.x0 <= k.x && b.x1 >= k.x && b.y0 > k.y + 40) floor = Math.min(floor, b.y0);
+  const clear = floor - 14 - P.halfH - P.handUp - k.y;
   h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim', rot: k.solid && k.solid.surf === 'rotten' ? k.solid : null };
   if (P.bite) { h.vx += dx / d * P.bite; h.vy += dy / d * P.bite; }
   // Shot from a roof: she's pulled off her feet into the swing.
@@ -649,11 +652,15 @@ export function step(g, dt) {
   }
   if (g.c.water) {
     // Heat: the water is cold. Swimming uses it up, wading slowly; on a roof (or climbing) she warms back up.
+    h.soaked = false;
     if (h.state === 'swim') h.heat -= dt / P.coldTime;
     else if (wading(g)) h.heat -= dt / (P.coldTime * P.wadeCold);   // freezing water over the road
+    else if ((h.soaked = soaked(g))) h.heat -= dt / (P.coldTime * P.sprayCold);   // a sprinkler's cold spray
     else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
     else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
     if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
+    // A downed power line, live on the wet grass: touch it and she's thrown back to the last roof.
+    for (const w of g.c.wires || []) if (h.x + P.halfW > w.x0 && h.x - P.halfW < w.x1 && h.y + P.halfH > w.y - 8 && h.y - P.halfH < w.y + 4) { g.events.push('shock'); if (w.back) h.checkpoint = { ...h.checkpoint, ...w.back }; respawn(g); return; }
     // Levers: touch one and it's pulled; it shows or hides pieces of the level (a fire truck's ladder goes up).
     // Some need something first (the truck's key): touched without it, they say so (once a moment).
     for (const q of g.items) { if (q.got) { q.gotT += dt; continue; } if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.has[q.id] = true; g.events.push('item'); } }
@@ -1363,9 +1370,17 @@ function stepShots(g, dt) {
     return true;
   });
 }
+// Sprinklers on a timer (on, off seconds; phase): running, their spray soaks her within reach, unless something's over her.
+export function sprayOn(g, q) { const c = q.on + q.off; return ((g.t + (q.phase || 0)) % c + c) % c < q.on; }
+function soaked(g) {
+  const h = g.hero;
+  return (g.c.sprinklers || []).some((q) => sprayOn(g, q) && Math.abs(h.x - q.x) < q.r && h.y > q.y - (q.h ?? 150)
+    && !(g.c.cover || []).some((c) => h.x > c.x && h.x < c.x + c.w && c.y + c.h <= h.y - P.halfH + 2 && c.y > q.y - (q.h ?? 150) - 60));
+}
 // A noise at her position: drones that hear it (within r) come to check.
 function noise(g, r, x = g.hero.x, y = g.hero.y) {
   if (!g.c.water) return;
+  if ((g.c.sprinklers || []).some((q) => sprayOn(g, q) && Math.abs(q.x - x) < q.r + 160 && Math.abs(q.y - y) < 260)) r *= 0.4;   // the hiss covers it
   g.noises.push({ x, y, r, t: g.t });
   if (g.noises.length > 12) g.noises.shift();
   for (const d of g.drones) {
