@@ -109,70 +109,89 @@ function stairs(beats, { R = 550, start = -120, rate = 24, name, hint, endText }
 // Level 4 (Law's): the water rises, first exploration. Out from the tower
 // along a street under freezing water to the university. Grey boxes at
 // full size for timing: quiet stretches (wading, cars, lamp swings) with the
-// action cutting through (the drone scene, sneaking, the truck, a search).
+// action cutting through (the drone scene, sneaking, the truck, searches).
 // Sections are named in the readout so recordings show the time each takes.
+// The first hook: short and slow, one swing at a time, no hauling up
+// buildings, no parasol (c.tune).
 function level4() {
   const P_ = [], B = [], cover = [], drones = [], backs = [], zones = [], route = [];
   const ROAD = 14;   // the road, just under the surface: she wades
   const road = (x0, x1) => P_.push({ x: x0, w: x1 - x0, top: ROAD, bottom: 40, kind: 'road' });
   const car = (x, van) => P_.push({ x, w: van ? 150 : 120, top: van ? -36 : -24, bottom: ROAD, kind: 'car' });
   const lamp = (x, top = -280) => B.push(post(x, top, 10));
-  const awning = (x, w = 160) => { const a = { x, y: ROAD - 26 - 44, w, h: 44 }; B.push({ ...a, kind: 'awning' }); cover.push(a); };
-  const bld = (x, w, top, kind = 'brick') => P_.push({ x, w, top, kind });
+  const awning = (x, w = 160, base = ROAD) => { const a = { x, y: base - 26 - 44, w, h: 44 }; B.push({ ...a, kind: 'awning' }); cover.push(a); };
+  const bld = (x, w, top, kind = 'brick', bottom) => P_.push({ x, w, top, kind, ...(bottom !== undefined ? { bottom } : {}) });
+  // Swing, land, swing: a landing spot 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
+  const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); P_.push({ x: x + 120, w: 240, top: [-18, -30, -40][i % 3], bottom: 60, kind: 'car' }); });
+  const med = { damage: 0.34, every: 0.65, aim2: 0.4, spread: 0.03, spot: 0.9, cone: 380, width: 0.36, hear: 1.25, searchTime: 5.5, sweepRate: 1.15, speed: 75 };
+  const LEN = 29400;
   // Street buildings behind (not solid): the street's walls, for scale.
   let bx = -200, k = 7;
-  while (bx < 22800) { k = (k * 9301 + 49297) % 233280; const w = 220 + (k % 5) * 70, h = 280 + (k % 7) * 70; backs.push({ x: bx, y: ROAD - h, w, h, street: true }); bx += w + 30 + (k % 3) * 40; }
+  while (bx < LEN) { k = (k * 9301 + 49297) % 233280; const w = 220 + (k % 5) * 70, h = 280 + (k % 7) * 70; backs.push({ x: bx, y: ROAD - h, w, h, street: true }); bx += w + 30 + (k % 3) * 40; }
   backs.unshift({ x: -760, y: -1500, w: 520, h: 1500 + ROAD, street: true });   // the tower
 
-  // A: out of the tower, along the street (quiet).
+  // A (0): out of the tower, along the street (quiet).
   P_.push({ x: -300, w: 440, top: -40, kind: 'concrete' });
   road(140, 3700);
   [420, [800, 1], 1150, [1600, 1], 1950, 2350, [2800, 1], 3200, 3530].forEach((c) => (Array.isArray(c) ? car(c[0], true) : car(c)));
   zones.push({ x0: 1800, x1: 2250, y0: -1200, y1: 200 });   // a long look down the street
-  // B: the road dips under: one swing at a time (first hook), lamp to a landing spot to the next lamp.
-  // Landing spots run 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
-  const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); P_.push({ x: x + 120, w: 240, top: [-18, -30, -40][i % 3], bottom: 60, kind: 'car' }); });
+  // B (3700): the road dips under: lamp, landing spot, lamp.
   hop([3870, 4450, 5030, 5610, 6190]);
-  // C: the road again, low route (cars) and high route (shop roofs), then a bus shelter to stop on.
-  road(6560, 9800);
+  // C (6560): the road again, low route (cars) or high route (shop roofs).
+  road(6560, 10500);
   car(6900); car(7300, true); car(8150); car(8800, true);
   bld(7600, 300, -150, 'plaster'); bld(7970, 330, -160, 'brick'); lamp(7450, -330); lamp(8500, -330);
-  P_.push({ x: 9250, w: 170, top: -95, bottom: ROAD, kind: 'shelter' });
-  zones.push({ x0: 9230, x1: 9900, y0: -900, y1: 200 });   // watching from the shelter: framed on the street ahead, where it happens
-  // D: the drone and someone in the street (the scene fires as she reaches the shelter).
-  const scenes = [{ at: 9300, drone: 0, npc: { x: 9880, y: ROAD } }];   // close enough to the shelter to watch it happen
-  drones.push({ x0: 10200, x1: 11400, y: -330 });
-  // E: sneaking along the street under the drones: awnings to hide under, cars to warm up on.
-  road(9800, 13750);
-  [10300, 10800, 11300, 11800, 12300].forEach((x) => awning(x));
-  [10600, 11100, 11600, 12100, 12600].forEach((x) => car(x));
-  drones.push({ x0: 11600, x1: 12900, y: -330 });
-  // F: the truck across the road: crawl under it through the cold water (or go over, in the light).
-  { const t = { x: 13050, y: ROAD - 26 - 110, w: 280, h: 110 }; B.push({ ...t, kind: 'truck' }); cover.push(t); }
-  // Over the truck, a collapsed overpass: slick, solid and far too tall to get over. Under is the only way.
-  B.push({ x: 13000, y: -1400, w: 380, h: 1400 + ROAD - 26 - 110, kind: 'overpass', surf: 'nohook', opaque: true });
-  P_.push({ x: 13450, w: 150, top: -40, bottom: ROAD, kind: 'concrete' });   // a dry step to warm up on
-  // H: the street is blocked: up a building front, across the roofs, swing down.
-  bld(13800, 600, -360, 'brick'); bld(14500, 400, -300, 'plaster'); lamp(15150, -520);
-  // I: the drones are searching here: noise matters, stay low.
-  road(15300, 18400);
-  [15700, 16300, 16900, 17500].forEach((x) => awning(x));
-  [16000, 16600, 17200, 17900].forEach((x) => car(x));
-  const med = { damage: 0.34, every: 0.65, aim2: 0.4, spread: 0.03, spot: 0.9, cone: 380, width: 0.36, hear: 1.25, searchTime: 5.5, sweepRate: 1.15, speed: 75 };
-  drones.push({ x0: 15600, x1: 16800, y: -330, ...med }, { x0: 16900, x1: 18100, y: -330, ...med });
-  // J: a wide flooded intersection: lamps and signal poles, one sunken car to rest on.
-  hop([18620, 19200, 19780, 20360, 20940]);
-  // K: up the steps to the university gates.
-  road(21300, 22000); bld(22000, 300, -40, 'concrete'); bld(22300, 400, -90, 'plaster');
-  zones.push({ x0: 22300, x1: 22700, y0: -1000, y1: 200 });
+  // C2 (9060): a dead end. The road runs on under a raised building and ends in rubble; the way is
+  // back to the ladder at its near end, up, across its roof, and down the steps on the far side.
+  bld(9180, 1300, -320, 'brick', -70);                                           // raised on columns: the road runs under it
+  B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
+  B.push({ ...post(9150, -330, 10), kind: 'ladder' });                              // the way up (▲ to climb)
+  car(9700); P_.push({ x: 10260, w: 120, top: -24, bottom: ROAD, kind: 'car' });   // dry spots under there: the dead end costs heat, it doesn't kill
+  bld(10480, 160, -200, 'concrete'); bld(10640, 160, -80, 'concrete');           // steps down the far side
+  // D (10900): a bus shelter to stop on; from it she sees the drone kill someone in the street.
+  road(10500, 16900);
+  P_.push({ x: 10900, w: 170, top: -95, bottom: ROAD, kind: 'shelter' });
+  zones.push({ x0: 10880, x1: 11550, y0: -900, y1: 200 });   // watching from the shelter: framed on the street ahead
+  const scenes = [{ at: 10950, drone: 0, npc: { x: 11530, y: ROAD } }];
+  drones.push({ x0: 11850, x1: 13050, y: -330 });
+  // E (11450): sneaking along the street under two drones: awnings to hide under, cars to warm up on.
+  [11950, 12450, 12950, 13450, 13950].forEach((x) => awning(x));
+  [12250, 12750, 13250, 13750, 14250].forEach((x) => car(x));
+  drones.push({ x0: 13250, x1: 14550, y: -330 });
+  // E2 (14650): a stalled bus across the intersection under a slow, wide-sweeping drone.
+  // Over the bus in the dark (time the sweep), or swing over it from the lamp.
+  awning(14800); lamp(14950, -330);
+  P_.push({ x: 15150, w: 380, top: -70, bottom: ROAD, kind: 'bus' });
+  awning(15700); car(15900);
+  drones.push({ x0: 14750, x1: 16050, y: -340, width: 0.4, sweepRate: 0.7, speed: 45 });
+  // F (16150): the truck under a collapsed overpass: crawl under through the cold water. The only way.
+  { const t = { x: 16200, y: ROAD - 26 - 110, w: 280, h: 110 }; B.push({ ...t, kind: 'truck' }); cover.push(t); }
+  B.push({ x: 16150, y: -1400, w: 380, h: 1400 + ROAD - 26 - 110, kind: 'overpass', surf: 'nohook', opaque: true });
+  P_.push({ x: 16600, w: 150, top: -40, bottom: ROAD, kind: 'concrete' });   // a dry step to warm up on
+  // H (16950): the street is blocked: up a building front, across the roofs, swing down.
+  bld(16950, 600, -360, 'brick'); bld(17650, 400, -300, 'plaster'); lamp(18300, -520);
+  // I (18450): two drones searching: noise matters, stay low.
+  road(18450, 21550);
+  [18850, 19450, 20050, 20650].forEach((x) => awning(x));
+  [19150, 19750, 20350, 21050].forEach((x) => car(x));
+  drones.push({ x0: 18750, x1: 19950, y: -330, ...med }, { x0: 20050, x1: 21250, y: -330, ...med });
+  // Q (21550): a cold square: deep water, small warm spots. Swim, warm up, swim.
+  [21700, 22070, 22450, 22850, 23190].forEach((x) => P_.push({ x, w: 90, top: -20, bottom: 40, kind: 'bench' }));
+  // J (23280): a wide flooded intersection: lamp, landing spot, lamp.
+  hop([23500, 24080, 24660, 25240, 25820]);
+  // K (26180): the university: steps, a flooded quad with cover, one last drone, the lab building.
+  road(26180, 26680); bld(26680, 300, -40, 'concrete'); bld(26980, 300, -90, 'concrete'); bld(27280, 1500, -90, 'concrete');
+  [27450, 27900, 28350].forEach((x) => awning(x, 160, -90));
+  drones.push({ x0: 27380, x1: 28680, y: -420, ...med });
+  bld(28780, 400, -420, 'plaster');   // the lab building
+  zones.push({ x0: 28600, x1: 28780, y0: -1100, y1: 200 });
 
-  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6700, 'C low or high'], [9250, 'D the drone'], [9800, 'E sneak'], [13000, 'F truck'], [13780, 'H blocked street'], [15300, 'I search'], [18400, 'J intersection'], [21400, 'K university']];
-  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9335, -117], [13525, -62], [14100, -382], [14700, -322], [19780, -38], [22500, -112]].forEach((r) => route.push(r));
+  const sections = [[-300, 'A street'], [3700, 'B lamp swings'], [6560, 'C low or high'], [9060, 'C2 dead end'], [10880, 'D the drone'], [11450, 'E sneak'], [14650, 'E2 bus'], [16150, 'F truck'], [16900, 'H blocked street'], [18450, 'I search'], [21550, 'Q cold square'], [23280, 'J intersection'], [26180, 'K university']];
+  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [22895, -42], [24200, -52], [26100, -52], [27500, -112], [28700, -112]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Level 4 done. How long did it take, and what dragged?',
-    // The first hook: short reach, gentle swing, little fling, one swing at a time (Law's full settings come back with the second hook).
     tune: { maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
-    length: 22700, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections,
-    survivor: { x: 22560, y: -90 } });
+    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections,
+    survivor: { x: 28720, y: -90 } });
 }
 
 // Tutorial: every skill three times, in order, the first time with a
