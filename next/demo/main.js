@@ -823,16 +823,24 @@ function drawTalk(now) {
     const fade = Math.min(1, talk.lineT * 4);
     words.push({ txt: txt.slice(0, n), x: who.x, y: (l.who === 'hero' ? who.y - S.P.halfH : who.y - 52) - 46, col: l.who === 'hero' ? '246,231,201' : '205,228,234', a: fade, size: 13 });
   }
+  for (const q of g.c.hints || []) {
+    if (happened.has(q.until)) continue;
+    const hx = g.hero.x, a = Math.min(1, (hx - q.x0) / 200, (q.x1 - hx) / 60);
+    if (a <= 0) continue;
+    words.push({ txt: q.lines.join('\n'), x: q.at[0], y: q.at[1], col: '255,248,236', a, size: 12 });
+  }
   if (talkHint) words.push({ txt: talkHint, x: g.hero.x, y: g.hero.y - 80, col: '255,248,236', a: 0.75, size: 9 });
   for (const w of words) {
     const px = Math.max(16, w.size * s);
     ctx.save();
     ctx.font = `italic 500 ${px}px Georgia, 'Times New Roman', serif`;
     // Wrap to a short column, as if thrown on the wall by a projector: slightly slanted, a soft glow, a faint flicker.
-    const maxW = 240 * s, lines = [];
-    let cur = '';
-    for (const word of w.txt.split(' ')) { const tryL = cur ? cur + ' ' + word : word; if (ctx.measureText(tryL).width > maxW && cur) { lines.push(cur); cur = word; } else cur = tryL; }
-    if (cur) lines.push(cur);
+    const maxW = Math.max(240 * s, 380), lines = [];
+    for (const para of w.txt.split('\n')) {
+      let cur = '';
+      for (const word of para.split(' ')) { const tryL = cur ? cur + ' ' + word : word; if (ctx.measureText(tryL).width > maxW && cur) { lines.push(cur); cur = word; } else cur = tryL; }
+      if (cur) lines.push(cur);
+    }
     const X = sx(w.x), Y = sy(w.y) - (lines.length - 1) * px * 1.25;
     ctx.translate(X, Y); ctx.transform(1, 0, -0.1, 1, 0, 0);
     ctx.textAlign = 'center';
