@@ -2,6 +2,8 @@
 
 Law's working copy lives in his Claude doc "Higher Ground: game design" (https://claude.ai/artifact/WTFNC3W3X7SVB7e5ja5mW1). This file mirrors it for agents; if the two disagree, ask Law.
 
+The whole-game map (structure and systems, 20-hour campaign, connected world, colony) is Law's Claude doc "Higher Ground: game map" (https://claude.ai/artifact/Rd8dF4jjVf9yDsD47umgvB).
+
 ## Pitch and theme
 
 A side-view grappling-hook platformer for phones, set in a flooded, emptied world. One girl swings over drowned towns to rescue survivors and salvage what she can, then brings them home to a tower that has to keep climbing above the water.
@@ -33,7 +35,7 @@ The hook is the whole game; there is no building out in the world.
 
 | Threat | Rule | How she deals with it |
 | --- | --- | --- |
-| Evacuation drones (main antagonist) | Searchlights sweep rooftops; a lock-on nets her back to the last checkpoint. They talk, politely and endlessly. | Hide, yank one into the water, swing one into another |
+| Evacuation drones (main antagonist) | Searchlights sweep rooftops. Moods: patrol, search (glimpse or noise), lock on and shoot; hits drain her heat bar, empty sends her back to the last roof (d38). They talk, politely and endlessly. | Hide under cover, stay low and quiet, hook one to knock its light out |
 | Something under the water | A huge shadow and a wake; fall in near it and she has seconds | Don't fall there; watch the wake |
 | Crows | Spooked flocks give her away to drones | Move around them, or spook them as a distraction |
 | The storm | Lightning finds the tallest anchor; wind pushes swings | Let go before the strike; swing with the wind |
