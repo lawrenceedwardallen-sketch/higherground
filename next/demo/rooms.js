@@ -260,7 +260,7 @@ function level4() {
     trees: [{ x: 27200, top: -560, limb: [26990, -425] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
     sprinklers, wires,
     clock: { x: 33500, top: -760 },
-    friend: { x: 33280, y: -90 }, boost: { x: 33860, dir: 1 }, ropeDown: { x: 33925, top: -230, bottom: -90 }, boat: { x: 34700 },
+    friend: { x: 33440, y: -90 }, boost: { x: 33860, dir: 1 }, ropeDown: { x: 33925, top: -230, bottom: -90 }, boat: { x: 34700 },
     survivor: { x: 999999, y: 0 } });   // (the level ends when the boat's engine catches)
 }
 

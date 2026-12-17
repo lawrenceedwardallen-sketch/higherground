@@ -45,5 +45,7 @@ for (const rel of [0.5, 1, 2, 3]) {
 // The boathouse is a wall: a running jump stops at it.
 { const g = fresh(), h = g.hero; const bx = ROOMS.level4().boost.x; Object.assign(h, { x: bx - 150, y: -112, state: 'ground' }); S.setPad(g, 1, 0);
   run(g, 0.3); S.jump(g); run(g, 2); assert.ok(h.x < bx + 40 + 2, `through the boathouse: ${h.x}`); }
+// Nobody waits on the live grass.
+{ const c = ROOMS.level4(); assert.ok(c.friend.x > W.x1 + 40 || c.friend.x < W.x0 - 40, 'the friend stands on the wire'); }
 Object.assign(S.P, base);
 console.log('campus ok');
