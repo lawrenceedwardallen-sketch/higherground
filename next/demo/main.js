@@ -70,7 +70,7 @@ function resize() {
 window.addEventListener('resize', resize);
 const sx = (x) => (x - cam.x) * s + W / 2;
 const sy = (y) => (y - cam.y) * s + H / 2;
-const zoneAt = (h) => (g.c.zones || []).find((z) => h.x >= z.x0 - (z.lead || 0) && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1);   // (lead: starts pulling back that far before)
+const zoneAt = (h) => (g.c.zones || []).find((z) => h.x >= z.x0 - (z.lead || 0) && h.x <= z.x1 && h.y >= z.y0 && h.y <= z.y1 && (z.onY == null || h.y <= z.onY));   // (onY: only once she's that high)   // (lead: starts pulling back that far before)
 let zoneOutT = 0;   // after a zone's big view: ease back in slowly
 // Out in the open the camera follows her, leading the way she's going, with
 // the water low on screen. In a climb or a stairwell it pulls back to fit
@@ -102,12 +102,12 @@ function moveCamera(dt, snap) {
     return;
   }
   if (z) {
-    const zs = Math.max(sBase * 0.55, Math.min(sBase, H / (z.y1 - z.y0)));
-    s += (zs - s) * k(1.2);
+    const zs = z.scale ? sBase * z.scale : Math.max(sBase * 0.55, Math.min(sBase, H / (z.y1 - z.y0)));
+    s += (zs - s) * k(z.scale ? 0.5 : 1.2);   // (a view: drifts out slowly)
     const viewH = H / s;
     if (supported || snapY === null) snapY = h.y - viewH * 0.12;
     const lo = z.y0 + viewH / 2, hi = z.y1 - viewH / 2;
-    const ty = lo > hi ? (z.y0 + z.y1) / 2 : Math.max(lo, Math.min(hi, snapY));
+    const ty = lo > hi || z.scale ? (z.y0 + z.y1) / 2 : Math.max(lo, Math.min(hi, snapY));
     cam.x += ((z.x0 + z.x1) / 2 - cam.x) * k(2.5);
     cam.y += (ty - cam.y) * k(2.2);
     zoneOutT = 3.5;
@@ -166,7 +166,7 @@ function drawSky(now) {
 function drawBacks() {
   // The campus clock tower, behind the lab hall.
   const ck = g.c.clock;
-  if (ck) { rect(ck.x - 50, ck.top, 100, 420 + ck.top * -1 - 420, '#7d6152'); ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.arc(sx(ck.x), sy(ck.top + 70), 26 * s, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x), sy(ck.top + 52)); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x + 12), sy(ck.top + 74)); ctx.stroke(); }
+  if (ck && false) { rect(ck.x - 50, ck.top, 100, 420 + ck.top * -1 - 420, '#7d6152'); ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.arc(sx(ck.x), sy(ck.top + 70), 26 * s, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x), sy(ck.top + 52)); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x + 12), sy(ck.top + 74)); ctx.stroke(); }
   // Trees: a trunk and a dark canopy (their branches are separate, hookable pieces).
   for (const t of g.c.trees || []) {
     rect(t.x - 9, t.top + 80, 18, -t.top - 80 - 90, '#4b3a2c');
@@ -215,7 +215,7 @@ function drawBox(b) {
   const x = b.x0, y = b.y0, w = b.x1 - b.x0, h = Math.min(b.y1, Math.max(b.y0 + 4, g.waterY + 400)) - b.y0;
   if (sx(x + w) < -20 || sx(x) > W + 20 || sy(y + h) < -20 || sy(y) > H + 20) return;
   const surf = b.surf, floaty = b.plat && b.plat.float;
-  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40', lawn: '#6e7a5c', plinth: '#a29d93', hall: '#8d6b58', post: '#9a968c', rubble: '#8e877c' };   // street things, told apart from buildings
+  const KC = { road: '#5f646b', car: '#7b8592', truck: '#868c93', shelter: '#9b968b', bus: '#8f8a6e', bench: '#8a8378', firetruck: '#8e4a40', lawn: '#6e7a5c', plinth: '#a29d93', hall: '#8d6b58', post: '#9a968c', rubble: '#8e877c', clocktower: '#7d6152', shed: '#6f6a5e' };   // street things, told apart from buildings
   const body = KC[b.kind] || (surf === 'nohook' ? COL.nohook : surf === 'rotten' ? COL.rotten : floaty ? COL.float : COL.block);
   const top = surf === 'nohook' ? COL.nohookTop : surf === 'rotten' ? COL.rottenTop : COL.blockTop;
   rect(x, y, w, h, body);
@@ -229,6 +229,10 @@ function drawBox(b) {
   } else if (surf === 'rotten') {
     ctx.strokeStyle = 'rgba(40,24,12,.7)'; ctx.lineWidth = Math.max(1, 1.4 * s);
     for (let k = 14; k < w; k += 26) { ctx.beginPath(); ctx.moveTo(sx(x + k), sy(y)); ctx.lineTo(sx(x + k + 6), sy(y + h)); ctx.stroke(); }
+  } else if (b.kind === 'clocktower') {
+    const cx = x + w / 2, cy = y + 80;
+    ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.arc(sx(cx), sy(cy), 30 * s, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = Math.max(1, 2 * s); ctx.beginPath(); ctx.moveTo(sx(cx), sy(cy)); ctx.lineTo(sx(cx), sy(cy - 20)); ctx.moveTo(sx(cx), sy(cy)); ctx.lineTo(sx(cx + 14), sy(cy + 4)); ctx.stroke();
   } else if (b.kind === 'hall' && w > 40) {
     // An old campus hall: tall arched windows.
     ctx.fillStyle = 'rgba(50,40,36,.45)';
@@ -524,7 +528,7 @@ function drawFriend(now) {
   }
   if (f.state === 'waiting') { ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X + 5 * k, Y - 36 * k); ctx.lineTo(X + 13 * k, Y - 50 * k + Math.sin(now * 6) * 3 * k); ctx.stroke(); }
   const r = g.c.ropeDown;
-  if (r && (f.state === 'climbing' || (f.y <= r.top + 1 && g.events))) { ctx.strokeStyle = '#c4a576'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(sx(r.x), sy(r.top)); ctx.lineTo(sx(r.x), sy(r.bottom)); ctx.stroke(); }   // the rope she dropped
+  if (r && !r.ladder && (f.state === 'climbing' || (f.y <= r.top + 1 && g.events))) { ctx.strokeStyle = '#c4a576'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(sx(r.x), sy(r.top)); ctx.lineTo(sx(r.x), sy(r.bottom)); ctx.stroke(); }   // the rope she dropped
 }
 // The engine: three steps, each one tactile. Wipe the spark plug clean (swipe), prime the fuel bulb
 // (four squeezes), pull the starter cord (a fast pull down; it coughs twice, then catches).
@@ -625,6 +629,15 @@ function drawStreet(now) {
 function drawLevers() {
   for (const q of g.levers || []) {
     const X = sx(q.x), Y = sy(q.y + 22), k = Math.max(0.8, s);
+    if (q.kind === 'door') {
+      const k = s;   // (true size: it's part of the building)
+      // Double doors, chained shut, a padlock on the chain.
+      ctx.fillStyle = '#4b3b31'; ctx.fillRect(X - 34 * k, Y - 56 * k, 68 * k, 56 * k);
+      ctx.strokeStyle = '#2c231d'; ctx.lineWidth = 2 * k; ctx.strokeRect(X - 34 * k, Y - 56 * k, 68 * k, 56 * k); ctx.beginPath(); ctx.moveTo(X, Y - 56 * k); ctx.lineTo(X, Y); ctx.stroke();
+      ctx.strokeStyle = '#9aa0a6'; ctx.lineWidth = 2.5 * k; ctx.beginPath(); ctx.moveTo(X - 26 * k, Y - 36 * k); ctx.lineTo(X + 26 * k, Y - 24 * k); ctx.moveTo(X - 26 * k, Y - 24 * k); ctx.lineTo(X + 26 * k, Y - 36 * k); ctx.stroke();
+      ctx.fillStyle = '#c9a54a'; ctx.fillRect(X - 5 * k, Y - 32 * k, 10 * k, 9 * k);
+      continue;
+    }
     ctx.fillStyle = '#4a4f57'; ctx.fillRect(X - 3 * k, Y - 30 * k, 6 * k, 30 * k);
     ctx.save(); ctx.translate(X, Y - 26 * k); ctx.rotate(q.on ? 0.9 : -0.9);
     ctx.fillStyle = '#c9b48a'; ctx.fillRect(-2 * k, -18 * k, 4 * k, 18 * k); ctx.restore();
@@ -723,6 +736,7 @@ function handleEvents(now) {
     if (ev === 'slide') Snd.splash(0.25);
     if (ev === 'friend') { buzz([20, 40, 20]); const t = (g.c.talks || []).find((q) => q.on === 'friend'); if (t) startTalk(t); else marks.push({ type: 'found', text: 'he follows you', x: h.x, y: h.y - 70, t: now, life: 1.8 }); }
     if (ev === 'boost') { buzz(30); talkHint = null; if (talk && talk.def.hintUntil === 'boost') talk.def = { ...talk.def, hint: null }; }
+    if (ev === 'ladderdown') marks.push({ type: 'found', text: 'you lower the ladder', x: h.x, y: h.y - 70, t: now, life: 1.6 });
     if (ev === 'rope') marks.push({ type: 'found', text: 'you drop a rope', x: h.x, y: h.y - 70, t: now, life: 1.6 });
     if (ev === 'mini') runMini();
     if (ev === 'alarm') { buzz([60, 60, 60]); marks.push({ type: 'found', text: 'car alarm!', x: h.x, y: h.y - 70, t: now, life: 1.6 }); }
@@ -755,7 +769,7 @@ const talked = new Set(), happened = new Set();   // (events seen: a hint for a 
 function startTalk(t) {
   if (!t || talked.has(t.id)) return;
   talked.add(t.id); talk = { def: t, i: 0, lineT: 0 };
-  if (t.lock) { padX = 0; padY = 0; keyX = 0; keyY = 0; S.setPad(g, 0, 0); }
+  if (t.lock) { padX = 0; padY = 0; keyX = 0; keyY = 0; S.setPad(g, 0, 0); g.hold = true; if (g.friend) g.hero.face = Math.sign(g.friend.x - g.hero.x) || 1; }
 }
 const lineText = (t, i) => t.lines[i].text ?? `( ${t.id}: ${t.lines[i].who === 'hero' ? 'her' : 'his'} line ${i + 1} )`;
 const lineShown = (txt) => txt.length / 28;
@@ -768,6 +782,7 @@ function nextLine() {
 }
 function stepTalk(dt) {
   if (!talk) {
+    g.hold = false;
     const f = g.friend;
     for (const t of g.c.talks || []) if (t.near != null && !talked.has(t.id) && f && f.state === 'following' && Math.abs(g.hero.x - t.near) < 260 && Math.abs(f.x - t.near) < 300) startTalk(t);
     return;
@@ -776,6 +791,7 @@ function stepTalk(dt) {
   const txt = lineText(talk.def, talk.i);
   if (talk.lineT > lineShown(txt) + 1.8 + txt.length * 0.03) nextLine();
   if (talk && talk.def.lock) S.setPad(g, 0, 0);
+  g.hold = talkLocked();
 }
 const talkLocked = () => !!(talk && talk.def.lock);
 function drawTalk(now) {

@@ -667,7 +667,7 @@ export function step(g, dt) {
     for (const q of g.items) { if (q.got) { q.gotT += dt; continue; } if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.has[q.id] = true; g.events.push('item'); } }
     for (const q of g.levers) {
       if (q.lockT > 0) q.lockT -= dt;
-      if (q.on || Math.abs(h.x - q.x) > 22 || Math.abs(h.y - q.y) > 34) continue;
+      if (q.on || Math.abs(h.x - q.x) > 22 || Math.abs(h.y - q.y) > 34 || (q.press && !(g.vdir < 0 && h.state === 'ground'))) continue;   // (press: ▲ at it, like a door)
       if (q.requires && !g.has[q.requires]) { if (!(q.lockT > 0)) { g.events.push('locked'); g.lockedMsg = q.lockedText; } q.lockT = 3; continue; }
       q.on = true; applyLevers(g); g.events.push('lever');
     }
@@ -1120,10 +1120,11 @@ function stepFriend(g, dt) {
     if (Math.abs(h.x - f.x) < 45 && Math.abs(h.y + P.halfH - f.y) < 40) { f.state = 'following'; g.events.push('friend'); }
     return;
   }
+  if (g.hold && f.state !== 'climbing') { f.face = Math.sign(h.x - f.x) || 1; return; }   // talking: he stands and faces her
   if (f.state === 'boosting') { f.boostT += dt; if (f.boostT > P.boostTime * 0.7) f.state = 'following'; return; }
   if (f.state === 'climbing') {
-    f.climbT += dt; const k = Math.min(1, f.climbT / 2.2), r = c.ropeDown;
-    f.x = r.x - 12; f.y = r.bottom + (r.top - r.bottom) * k;
+    const r = c.ropeDown; f.climbT += dt; const k = Math.min(1, f.climbT / Math.max(2.2, (r.bottom - r.top) / 120));
+    f.x = r.ladder ? r.x - 30 : r.x - 12; f.y = r.bottom + (r.top - r.bottom) * k;
     if (k >= 1) { f.state = 'following'; f.x = r.x + 20; f.y = r.top; }
     return;
   }
@@ -1137,6 +1138,16 @@ function stepFriend(g, dt) {
   const bs = c.boost;
   if (bs && h.state === 'ground' && g.vdir < 0 && Math.abs(f.x - bs.x) < 140 && Math.abs(h.x - f.x) < 110 && Math.abs(h.y + P.halfH - f.y) < 10) {
     // A staged move, not a launch: she steps into his cupped hands, he heaves her up the wall, she grabs the edge and pulls up.
+    const lad = bs.ladder && g.boxes.find((b) => b.block && b.block.id === bs.ladder);
+    if (lad) {
+      // Lifted to a ladder hanging out of reach: she grabs its bottom rung and climbs from there.
+      const side = lad.x0 > f.x ? 1 : -1;
+      h.vx = 0; h.vy = 0; h.state = 'mantle'; h.face = side; h.crouch = false;
+      h.mantle = { t: 0, dur: P.boostTime * 0.62, boost: true, side, fx: h.x, fy: h.y, hx: f.x, cx: side > 0 ? lad.x0 : lad.x1, ty: lad.y1 - 30 - P.halfH, tx: 0,
+        ladder: { x: side > 0 ? lad.x0 : lad.x1, side, top: lad.y0, bottom: lad.y1, ledge: null, post: true, x0: lad.x0, x1: lad.x1, ladder: true, box: lad } };
+      f.state = 'boosting'; f.boostT = 0; f.face = side;
+      g.events.push('boost'); return;
+    }
     const wall = g.boxes.find((b) => b.plat && !b.broken && b.x0 > f.x - 20 && b.x0 < f.x + 200 && b.y0 < f.y - 60)
       || g.boxes.find((b) => b.plat && !b.broken && b.x1 < f.x + 20 && b.x1 > f.x - 200 && b.y0 < f.y - 60);
     if (wall) {
@@ -1149,7 +1160,11 @@ function stepFriend(g, dt) {
   }
   // The rope down for him.
   const r = c.ropeDown;
-  if (r && f.y > r.top + 20 && h.state === 'ground' && Math.abs(h.y + P.halfH - r.top) < 4 && Math.abs(h.x - r.x) < 70 && Math.abs(f.x - r.x) < 160) { f.state = 'climbing'; f.climbT = 0; g.events.push('rope'); }
+  if (r && f.y > r.top + 20 && h.state === 'ground' && Math.abs(h.y + P.halfH - r.top) < 4 && Math.abs(h.x - r.x) < 70 && Math.abs(f.x - r.x) < 160) {
+    f.state = 'climbing'; f.climbT = 0; g.events.push(r.ladder ? 'ladderdown' : 'rope');
+    const lad = r.ladder && g.boxes.find((b) => b.block && b.block.id === r.ladder);
+    if (lad) { lad.y1 = r.bottom; lad.block.h = r.bottom - lad.block.y; }   // she lowers the ladder to the ground
+  }
   // The boat.
   const bt = c.boat;
   if (bt && !g.mini && !g.rescued && h.state === 'ground' && Math.abs(h.x - bt.x) < 90 && Math.abs(f.x - h.x) < 220) { g.mini = { step: 0 }; g.events.push('mini'); }
@@ -1207,6 +1222,16 @@ function stepMantle(g, dt) {
   if (m.boost) {
     // Into his hands (a step up), heaved up the wall to hang from the edge, then the pull-up.
     const ease = (v) => v * v * (3 - 2 * v), cl = (v) => Math.max(0, Math.min(1, v));
+    if (m.ladder) {
+      // Into his hands, then heaved up to the ladder's bottom rungs: she grabs on and climbs.
+      const q1 = ease(cl(k / 0.35)), q2 = cl((k - 0.35) / 0.65), th = 1 - (1 - q2) * (1 - q2);
+      const gx = m.cx - m.side * P.halfW, gy = m.ladder.bottom - 30;
+      h.x = m.fx + (m.hx - m.fx) * q1 + (gx - m.hx) * th;
+      h.y = m.fy - 28 * q1 + (gy - (m.fy - 28)) * th;
+      h.mantleK = 0; h.boostK = q2;
+      if (k >= 1) { h.mantle = null; h.boostK = 0; h.y = gy; startClimb(g, m.ladder); }
+      return;
+    }
     const p1 = ease(cl(k / 0.22)), p2 = cl((k - 0.22) / 0.38), p3 = cl((k - 0.62) / 0.38);
     const thrust = 1 - (1 - p2) * (1 - p2);                 // fast off his hands, slowing at the top
     const hangY = m.ty + P.halfH + 30, hangX = m.cx - m.side * (P.halfW + 2);

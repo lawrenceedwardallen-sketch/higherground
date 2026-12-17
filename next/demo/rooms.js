@@ -130,7 +130,7 @@ function level4() {
   // Swing, land, swing: a landing spot 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
   const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); P_.push({ x: x + 120, w: 240, top: [-18, -30, -40][i % 3], bottom: 60, kind: 'car' }); });
   const med = { damage: 0.34, every: 0.65, aim2: 0.4, spread: 0.03, spot: 0.9, cone: 380, width: 0.36, hear: 1.25, searchTime: 5.5, sweepRate: 1.15, speed: 75 };
-  const LEN = 37240;
+  const LEN = 37500;
   // Street buildings behind (not solid): the street's walls, for scale.
   let bx = -200, k = 7;
   while (bx < LEN) { k = (k * 9301 + 49297) % 233280; const w = 220 + (k % 5) * 70, h = 280 + (k % 7) * 70; backs.push({ x: bx, y: ROAD - h, w, h, street: true }); bx += w + 30 + (k % 3) * 40; }
@@ -241,12 +241,22 @@ function level4() {
   [[34600, 130, -190], [34730, 120, -290], [34850, 150, -390], [35000, 110, -260], [35110, 100, -170]].forEach(([x, w, top]) => P_.push({ x, w, top, bottom: -90, kind: 'rubble' }));
   P_.push({ x: 35500, w: 420, top: -420, bottom: -150, kind: 'hall' });           // the lab hall, raised over an archway
   cover.push({ x: 35500, y: -420, w: 420, h: 270, shade: true });                 // under the arch the drones can't see or shoot her
-  // M (35940): the rescue. He's at the lab's door; found, he follows. The boathouse roof is too high
-  // for her: ▲ beside him and he boosts her up; on the roof she drops a rope and he climbs after her.
-  // Down to the dock and the boat: get the engine going (wipe the plug, prime the bulb, pull the cord).
-  P_.push({ x: 36040, w: 400, top: -230, kind: 'boathouse', wall: true });   // a real wall: no jumping in front of it (boost up)
-  P_.push({ x: 36440, w: 300, top: -20, bottom: 40, kind: 'dock' });
-  P_.push({ x: 36760, w: 170, top: -8, bottom: 40, kind: 'boat' });
+  // The lab's doors, at the back of the arch: chained shut. ▲ at them: locked. (Somewhere to come back to.)
+  levers.push({ id: 'labdoor', x: 35740, y: -112, kind: 'door', press: true, requires: 'labkey', lockedText: 'locked' });
+  // The clock tower on the lab hall's roof: a ladder up the hall's side, another up the tower. The top: the whole city.
+  ladder(35490, -430);
+  P_.push({ x: 35600, w: 110, top: -820, bottom: -420, kind: 'clocktower' });
+  B.push({ x: 35586, y: -830, w: 12, h: 410, post: true, kind: 'ladder', noHook: true });
+  zones.push({ x0: 35560, x1: 35740, y0: -1250, y1: 50, onY: -830, scale: 0.42 });          // up top: a long look over everything
+  // M (35940): the rescue. He's at the lab's door; found, he follows. The boathouse is tall: ▲ beside him and he
+  // lifts her to the ladder hanging off its wall; she climbs it, and at the top lowers it for him.
+  // Down the sheds on the far side to the dock and the boat: get the engine going (wipe the plug, prime the bulb, pull the cord).
+  P_.push({ x: 36040, w: 400, top: -520, kind: 'boathouse', wall: true });   // a real wall: no jumping in front of it (boost up)
+  B.push({ x: 36026, y: -530, w: 12, h: 250, post: true, kind: 'ladder', noHook: true, id: 'bhladder' });   // hangs out of reach until lowered
+  P_.push({ x: 36440, w: 90, top: -340, bottom: -20, kind: 'shed' });           // down the far side: sheds, a step at a time
+  P_.push({ x: 36530, w: 90, top: -170, bottom: -20, kind: 'shed' });
+  P_.push({ x: 36620, w: 300, top: -20, bottom: 40, kind: 'dock' });
+  P_.push({ x: 36940, w: 170, top: -8, bottom: 40, kind: 'boat' });
 
   // Sections: [from x, name, where to start it (x, the top she stands on), dev checkpoint label]. The readout names
   // every section; the dev bar shows only the few with a label.
@@ -254,14 +264,13 @@ function level4() {
     [10880, 'D the drone', 10985, -95, 'Drone'], [11450, 'E sneak', 11520, ROAD], [14650, 'E2 bus', 14600, ROAD], [16150, 'F truck', 16100, ROAD],
     [16900, 'H blocked street', 16675, -40], [18450, 'I search', 18520, ROAD], [20000, 'I2 open ground', 19960, ROAD], [21550, 'Q cold square', 21475, -40, 'Cold square'],
     [23280, 'J intersection', 23180, -40], [26180, 'K campus wall', 26300, ROAD, 'Campus'], [27100, 'L campus', 27680, -30], [29900, 'L2 the grounds', 29850, -90], [32550, 'L3 the live wire', 32680, -90], [34300, 'L4 the broken wall', 34400, -90], [35920, 'M the rescue', 35640, -90, 'Rescue']];
-  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29850, -112], [33280, -112], [36240, -252], [36590, -42]].forEach((r) => route.push(r));
+  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29850, -112], [33280, -112], [36240, -542], [36670, -42]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Home by boat. Level 4 done. How long did it take, and what dragged?',
     hookFrom: 3700,   // no hook until the first lamp
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
     trees: [{ x: 27200, top: -560, limb: [26990, -425] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
     sprinklers, wires,
-    clock: { x: 35640, top: -760 },
     // Spoken lines, projected onto the walls behind them (Law writes every line: these are empty slots for his words).
     //   meet: when she finds him; the camera closes right in and she can't move until the last line.
     //   boost: the first time they're at the boathouse wall together (a new move, so he says it; then a control hint).
@@ -269,7 +278,7 @@ function level4() {
       { id: 'meet', on: 'friend', lock: true, zoom: 2.6, lines: [{ who: 'friend', text: null }, { who: 'hero', text: null }, { who: 'friend', text: null }, { who: 'hero', text: null }] },
       { id: 'boost', near: 36000, lines: [{ who: 'friend', text: null }], hint: '▲ beside him for a boost', hintUntil: 'boost' },
     ],
-    friend: { x: 35580, y: -90 }, boost: { x: 36000, dir: 1 }, ropeDown: { x: 36065, top: -230, bottom: -90 }, boat: { x: 36840 },
+    friend: { x: 35580, y: -90 }, boost: { x: 36000, dir: 1, ladder: 'bhladder' }, ropeDown: { x: 36065, top: -520, bottom: -90, ladder: 'bhladder' }, boat: { x: 37020 },
     survivor: { x: 999999, y: 0 } });   // (the level ends when the boat's engine catches)
 }
 
