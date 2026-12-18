@@ -273,7 +273,7 @@ function level4() {
     // Control hints, projected onto the background like the talk lines; gone once the move's been done.
     hints: [{ x0: 3250, x1: 3900, at: [3640, -200], until: 'attach', lines: ['Touch the pole and hold to swing', 'lift your finger to let go'] },
       { x0: 4150, x1: 4560, at: [4180, -215], lines: ['Use the left and right arrows while on the rope', 'or in the air for extra control'] },
-      { x0: 8980, x1: 9180, at: [9060, -180], until: 'ladderon', lines: ['▼ beside the ladder to climb down it'] }],
+      { x0: 8700, x1: 9180, at: [9060, -180], until: 'ladderon', delay: 30, lines: ['▼ beside the ladder to climb down it'] }],   // (the ladder hint: only after 30 s of looking round here)
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     length: LEN, start: { x: 140, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
     trees: [{ x: 27200, top: -560, limb: [26960, -465] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],

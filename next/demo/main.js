@@ -811,6 +811,7 @@ function nextLine() {
   if (talk.i >= talk.def.lines.length) { if (talk.def.hint && !happened.has(talk.def.hintUntil)) talkHint = talk.def.hint; const then = talk.def.then; talk = null; if (then) afterTalk(then); }
 }
 function stepTalk(dt) {
+  for (const q of g.c.hints || []) if (q.delay && g.hero.x > q.x0 && g.hero.x < q.x1) q.waitT = (q.waitT || 0) + dt;   // time spent near a waiting hint
   if (!talk) {
     g.hold = false;
     const f = g.friend;
@@ -849,7 +850,8 @@ function drawTalk(now) {
   }
   for (const q of g.c.hints || []) {
     if (q.until && happened.has(q.until)) continue;
-    const hx = g.hero.x, a = Math.min(1, (hx - q.x0) / 200, (q.x1 - hx) / 60);
+    if (q.delay && !((q.waitT || 0) >= q.delay)) continue;   // (a hint that waits: only after she's spent that long here)
+    const hx = g.hero.x, a = Math.min(1, (hx - q.x0) / 200, (q.x1 - hx) / 60) * (q.delay ? Math.min(1, (q.waitT - q.delay) / 1.5) : 1);
     if (a <= 0) continue;
     words.push({ txt: q.lines.join('\n'), x: q.at[0], y: q.at[1], col: '255,248,236', a, size: 12 });
   }
