@@ -15,3 +15,5 @@ Batches 3 and 4 (2026-12-16):
 - ChatGPT's own handoff note in the pack mentions an Unreal prototype; that's not this project and can be ignored.
 
 Batch 5 (2026-12-16): `characters/hero-swing-poses` (hang, tuck, fly, land, swim), `characters/hook`, `enemies/drone` and `enemies/drone-lit` (pixel-aligned pair: swap to switch the searchlight).
+
+`concept/` (2026-12-18): Law's approved designs and concept paintings at full size (Level 4 palettes, hero and scientist turnarounds, both drone designs). Reference only; see `concept/README.md`.

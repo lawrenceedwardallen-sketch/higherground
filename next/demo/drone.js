@@ -1,5 +1,5 @@
 // The evacuation drone: Law's painted side view (next/art/drone/drone.webp,
-// cut from the LEFT view in drone-sides.png), animated in code. The art faces left.
+// cut from the LEFT view in next/art/concept/drone/drone-v2-sides.png), animated in code. The art faces left.
 // At load it is split into layers: the body, the striped tail (sways on its
 // collar) and the row of six fins under the belly (they row together, hinged
 // under their brackets). Each layer also has a half-size copy (drawn when the
