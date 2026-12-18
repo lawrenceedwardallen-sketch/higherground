@@ -63,6 +63,22 @@ for (const rel of [0.5, 1, 2, 3]) {
     run(g, 3); if (h.state === 'ground' && Math.abs(h.y + S.P.halfH + 780) < 3) ok++; }
   assert.equal(ok, 3, 'onto the clock tower from the boathouse');
   assert.ok(!ROOMS.level4().blocks.some((b) => b.kind === 'ladder' && b.x > 35480 && b.x < 35920), 'no ladders on the hall or the tower'); }
+// Sent back, the drones go back to how they started: asleep ones asleep, the others at their start.
+{ const g = fresh(), c = ROOMS.level4(); g.drones = S.createGame(c).drones; const d = g.drones.find((q) => q.asleep);
+  d.asleep = false; d.x += 300; const e = g.drones.find((q) => !q.orig.asleep && !q.sceneDrone); e.x = e.x1; e.mood = 'alert';
+  Object.assign(g.hero, { heat: 0, health: 0.001, state: 'swim', x: 2000, y: 12 }); g.hero.checkpoint = { x: 140, y: -40 };
+  for (let i = 0; i < 10; i++) S.step(g, DT);
+  assert.ok(g.events.includes('numb') && d.asleep && d.x === d.orig.x && Math.abs(e.x - e.orig.x) < 20 && e.mood === 'patrol', 'drones reset on death'); }
+// The fire truck's ladder rises slowly once the key's used; ▼ at its top climbs back down it.
+{ const g = fresh(), h = g.hero; g.has.truckkey = true; Object.assign(h, { x: 8945, y: -82, state: 'ground' });
+  const lad = g.boxes.find((b) => b.block && b.block.showIf === 'firetruck'); run(g, 1); assert.ok(!lad.broken && lad.y0 > -300, `still rising (${lad.y0})`); run(g, 2);
+  assert.equal(Math.round(lad.y0), -320);
+  Object.assign(h, { x: 9200, y: -342, state: 'ground', vx: 0 }); S.setPad(g, 0, 1); S.step(g, DT); assert.equal(h.state, 'climb', '▼ at the top of a ladder');
+  run(g, 8); S.setPad(g, 0, 0); assert.ok(h.y > -20, `down the ladder (${h.y})`); }
+// A car alarm: walking across the roof is gentle; running across sets it off.
+{ for (const [walk, want] of [[true, false], [false, true]]) { const g = fresh(), h = g.hero; Object.assign(h, { x: 12760, y: -46, state: 'ground', vx: 0 });
+    S.setWalk(g, walk); S.setPad(g, 1, 0); let alarm = false; for (let i = 0; i < 90; i++) { S.step(g, DT); alarm ||= g.events.includes('alarm'); g.events.length = 0; }
+    assert.equal(alarm, want, walk ? 'walking over a car is quiet' : 'running over it sets it off'); } }
 // Nobody waits on the live grass.
 { const c = ROOMS.level4(); assert.ok(c.friend.x > W.x1 + 40 || c.friend.x < W.x0 - 40, 'the friend stands on the wire'); }
 Object.assign(S.P, base);

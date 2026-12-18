@@ -272,7 +272,7 @@ export function createGame(c = course()) {
       checkpoint: { x: c.start.x, y: c.start.y - P.halfH },
       spotted: 0, caughtT: 0, air: P.breath, heat: 1, health: 1,
     },
-    drones: c.drones.map((d, i) => ({ ...d, waiting: (c.scenes || []).some((q) => q.drone === i), x: d.startX ?? d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
+    drones: c.drones.map((d, i) => ({ ...d, orig: { asleep: !!d.asleep, x: d.startX ?? d.x0 }, sceneDrone: (c.scenes || []).some((q) => q.drone === i), waiting: (c.scenes || []).some((q) => q.drone === i), x: d.startX ?? d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
     finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
     levers: (c.levers || []).map((q) => ({ ...q, on: false, lockT: 0 })),
     items: (c.items || []).map((q) => ({ ...q, got: false, gotT: 0 })), has: {},
@@ -675,6 +675,11 @@ export function step(g, dt) {
     if (h.health <= 0) { g.events.push('numb'); respawn(g); return; }
     // A downed power line, live on the wet grass: touch it and she's thrown back to the last roof.
     for (const w of g.c.wires || []) if (h.x + P.halfW > w.x0 && h.x - P.halfW < w.x1 && h.y + P.halfH > w.y - 8 && h.y - P.halfH < w.y + 4) { g.events.push('shock'); if (w.back) h.checkpoint = { ...h.checkpoint, ...w.back }; respawn(g); return; }
+    for (const b of g.boxes) if (b.raise != null && b.raise < 1) {   // rising pieces, over raiseTime
+      const k = b.block || b.plat; b.raise = Math.min(1, b.raise + dt / (k.raiseTime || 2.2));
+      const e = b.raise * b.raise * (3 - 2 * b.raise); b.y0 = k.raiseFrom + (b.topTo - k.raiseFrom) * e; g.climbs = null;
+      if (h.state === 'climb' && h.wall && h.wall.box === b) h.wall.top = b.y0;
+    }
     // Levers: touch one and it's pulled; it shows or hides pieces of the level (a fire truck's ladder goes up).
     // Some need something first (the truck's key): touched without it, they say so (once a moment).
     for (const q of g.items) { if (q.got) { q.gotT += dt; continue; } if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.has[q.id] = true; g.events.push('item'); } }
@@ -732,6 +737,16 @@ export function step(g, dt) {
   const downPress = g.downPress; g.downPress = false;
   if (h.state !== 'ground') { h.slide = null; h.roll = null; }
   if (h.state === 'ground' && !h.rope && g.c.water) {
+    // ▼ standing at the top of a ladder: onto it, climbing down.
+    if (downPress && Math.abs(h.vx) < P.walk * 0.7) {
+      const lad = climbables(g).find((c) => c.post && c.box && !c.box.broken && c.box.block && c.box.block.kind === 'ladder' && Math.abs(c.top - (h.y + P.halfH)) < 24 && h.x > c.x0 - 34 && h.x < c.x1 + 34);
+      if (lad) {
+        const side = (lad.x0 + lad.x1) / 2 >= h.x ? 1 : -1;
+        h.crouch = false; h.vx = 0; h.y = lad.top + P.halfH + 8;
+        startClimb(g, { x: side > 0 ? lad.x0 : lad.x1, side, top: lad.top, bottom: lad.bottom, ledge: null, post: true, x0: lad.x0, x1: lad.x1, ladder: true });
+        return;
+      }
+    }
     // Running + ▼: slide (fast, low, and loud: the scrape carries).
     if (downPress && !h.slide && !h.roll && Math.abs(h.vx) > P.walk * 0.7) {
       const dir = Math.sign(h.vx);
@@ -1236,7 +1251,10 @@ export function applyLevers(g) {
     if (!k) continue;
     if (k.showIf) b.broken = !on.has(k.showIf);
     if (k.hideIf) b.broken = on.has(k.hideIf);
+    // A piece that rises when it appears (the fire truck's ladder): from raiseFrom up to its place, once.
+    if (k.raiseFrom != null && !b.broken && b.raise == null) { b.raise = 0; b.topTo = b.y0; b.y0 = k.raiseFrom; }
   }
+  g.climbs = null;   // (what can be climbed has changed)
 }
 // The roof she's standing on (a box whose top is under her feet).
 function supportBox(g) {
@@ -1390,10 +1408,12 @@ export function respawn(g) {
   applyLevers(g);   // (levers stay pulled)
   Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, health: 1, hurtT: 0, warmWait: 0, peakY: h.checkpoint.y, spent: false, crouch: false, slide: null, roll: null });
   if (g.shots) g.shots.length = 0;
-  // The drones calm down: back to patrolling their lanes.
+  // The drones calm down: back to how they started (asleep ones asleep again).
   for (const d of g.drones) {
-    d.lock = 0; d.search = 0; d.stun = 0; d.cool = undefined; d.mood = 'patrol';
-    d.x = d.waiting ? (d.startX ?? d.x0) : Math.max(d.x0, Math.min(d.x1, d.x)); d.phase = 0; d.aim = 0;   // (a drone waiting for its scene stays put)
+    d.lock = 0; d.search = 0; d.stun = 0; d.cool = undefined; d.mood = 'patrol'; d.rush = 0; d.heardT = 0;
+    if (d.sceneDrone) d.x = d.waiting ? (d.startX ?? d.x0) : Math.max(d.x0, Math.min(d.x1, d.x));   // (the scene's drone: as it was)
+    else { d.asleep = d.orig.asleep; d.x = d.orig.x; d.dir = 1; d.down = 0; }   // every other drone: back where it started, asleep if it was
+    d.phase = 0; d.aim = 0;
   }
   g.dir = 0;
   g.events.push('respawn');
@@ -1514,22 +1534,24 @@ function noise(g, r, x = g.hero.x, y = g.hero.y) {
     }
   }
 }
-// Sound rules (data levels), each step: wading at full speed splashes; walking on broken glass crunches
-// (crawling is quiet on both); a car alarm, once set off, wails in pulses that every drone near it hears.
+// Sound rules (data levels), each step: wading at a run splashes (walking doesn't); any steps on broken glass crunch
+// (crawling is quiet); a car alarm, once set off, wails in pulses that every drone near it hears.
 function stepSounds(g, dt) {
   const h = g.hero;
   h.noiseT = (h.noiseT || 0) - dt;
-  if (h.state === 'ground' && !h.crouch && Math.abs(h.vx) > 70 && h.noiseT <= 0) {
-    if ((g.c.glass || []).some((q) => h.x > q.x0 && h.x < q.x1)) { noise(g, 230); h.noiseT = 0.5; g.events.push('crunch'); }   // (glass under the water still crunches)
-    else if (wading(g)) { noise(g, 150); h.noiseT = 0.8; }
+  if (h.state === 'ground' && !h.crouch && Math.abs(h.vx) > 20 && h.noiseT <= 0) {
+    if ((g.c.glass || []).some((q) => h.x > q.x0 && h.x < q.x1)) { noise(g, 230); h.noiseT = 0.5; g.events.push('crunch'); }   // (glass crunches even walking, even under the water; crawl it)
+    else if (wading(g) && Math.abs(h.vx) > 70) { noise(g, 150); h.noiseT = 0.8; }   // (wading at a walk is quiet)
   }
   for (const b of g.boxes) {
     const p = b.plat;
     if (!p || !p.alarm) continue;
-    if (!p.alarmT && h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x > b.x0 - P.halfW && h.x < b.x1 + P.halfW) { p.alarmT = 6; p.pulse = 0; g.events.push('alarm'); }
+    const onIt = h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x > b.x0 - P.halfW && h.x < b.x1 + P.halfW;
+    const rough = p.alarm === 'any' || (h.landT > 0.15 && (h.impact || 0) > 300) || (!h.crouch && Math.abs(h.vx) > P.walk * P.walkSlow + 10);   // a thump or running feet; walking or crawling across is gentle enough
+    if (!p.alarmT && onIt && rough) { p.alarmT = p.alarmFor || 6; p.pulse = 0; g.events.push('alarm'); }
     if (p.alarmT > 0) {
       p.alarmT -= dt; p.pulse -= dt;
-      if (p.pulse <= 0) { p.pulse = 1; noise(g, 950, (b.x0 + b.x1) / 2, b.y0); }   // a car alarm carries a long way
+      if (p.pulse <= 0) { p.pulse = 1; noise(g, p.alarmR || 950, (b.x0 + b.x1) / 2, b.y0); }   // a car alarm carries a long way
       if (p.alarmT <= 0) p.alarmT = -1;   // (once: then it's dead)
     }
   }

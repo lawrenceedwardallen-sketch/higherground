@@ -609,8 +609,8 @@ console.log('collectibles: passed');
   assert.ok(g.noises.length >= 1, 'wading splashes');
   const q = S.createGame(lv()); put(q, { x: 0, y: 14 - S.P.halfH, state: 'ground', crouch: true }); S.setPad(q, 1, 1); run(q, 1.5);
   assert.equal(q.noises.length, 0, 'crawling through it is quiet');
-  const a = S.createGame(lv()); put(a, { x: 660, y: -24 - S.P.halfH, state: 'ground' }); run(a, 0.2);
-  assert.ok(a.events.includes('alarm') && a.noises.some((n) => n.r > 500), 'the car alarm wails');
+  const a = S.createGame(lv()); put(a, { x: 640, y: -24 - S.P.halfH, state: 'ground', vx: S.P.walk }); S.setPad(a, 1, 0); run(a, 0.2);   // (running across it: walking would be gentle enough)
+  assert.ok(a.events.includes('alarm') && a.noises.some((n) => n.r > 500), 'the car alarm wails (run across it)');
   const h = S.createGame(lv({ hookFrom: 500, blocks: [{ x: 200, y: -300, w: 10, h: 400, post: true }, { x: 800, y: -300, w: 12, h: 400, post: true, noHook: true }] }));
   put(h, { x: 100, y: -8, state: 'ground' });
   assert.ok(!S.shootAt(h, 205, -300), 'no hook before hookFrom');
