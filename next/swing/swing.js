@@ -126,7 +126,7 @@ export const DRONE = {
   // A level can set any drone's every, damage, aim2 (0–1: how far it leads her) and spread to make it harder,
   // and how well it finds her: cone (length), width (half-angle), spot (seconds to lock on), edge, hear (× noise range),
   // searchTime, sweepRate, speed. Table in docs/design.md.
-  body: 40,            // px from its lamp back to the middle of its shell (the art is 130 px long)
+  body: 36,            // px from its lamp back to the middle of its shell (the art is 144 px long with its tail)
   edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 
@@ -1590,7 +1590,7 @@ function faceDrones(g, dt) {
     else d.face ??= d.dir || 1;
   }
 }
-export function droneBody(d) { return { x: d.x - (d.face || d.dir || 1) * DRONE.body, y: d.y + 6 }; }
+export function droneBody(d) { return { x: d.x - (d.face || d.dir || 1) * DRONE.body, y: d.y + 2 }; }
 function nearDrone(d, x, y) { const b = droneBody(d); return Math.min(Math.hypot(x - d.x, y - d.y), Math.hypot(x - b.x, y - b.y)); }
 function stepDrones(g, dt) {
   if (g.c.water) return stepDronesData(g, dt);
