@@ -10,8 +10,8 @@ OUT = sys.argv[1]; MODE = sys.argv[2]; ANIMS = sys.argv[3:]
 os.makedirs(OUT, exist_ok=True)
 
 PX_PER_M = 84.7          # 1.77 m tall -> ~150 px
-CELL_W, CELL_H = 160, 200
-GROUND_PX = 14           # feet this far above the cell bottom
+CELL_W, CELL_H = 200, 260  # room for arms overhead and hanging legs; packing crops to what's used
+GROUND_PX = 40           # feet this far above the cell bottom
 LIGHT = Vector((-0.55, -0.45, 0.70)).normalized()   # toward camera (-X), her front (-Y), up
 def srgb(h):
     h = h.lstrip('#'); c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
@@ -69,6 +69,15 @@ def find_action(name):
             src = SRC['ual1'] if a.name.startswith('Rig|') else SRC['ual2']
             return a, src
     raise KeyError(name)
+# Clips made by Meshy on her own rig (animate_model): same skeleton, so they
+# play straight onto her. Given on the command line as Name=/path/to/clip.glb.
+NATIVE = {}
+def native(name, path):
+    n0 = set(bpy.data.actions.keys()); o0 = set(bpy.data.objects.keys())
+    bpy.ops.import_scene.gltf(filepath=path)
+    for nm in set(bpy.data.objects.keys()) - o0: bpy.data.objects[nm].hide_render = True
+    acts = [bpy.data.actions[k] for k in set(bpy.data.actions.keys()) - n0]
+    NATIVE[name] = max(acts, key=lambda a: a.frame_range[1] - a.frame_range[0])
 ORDER = []
 # Each bone is aimed along the joint-to-joint line the source bone makes (her
 # bones and the library's point different ways inside Blender, so bone axes
@@ -85,9 +94,44 @@ def walk(b):
     for ch in b.children: walk(ch)
 walk([b for b in arm.data.bones if not b.parent][0])
 
+DRIFT = {}
+CENTRE = {}
+INPLACE = set(os.environ.get('INPLACE', '').split(',')) - {''}
+def pelvis_at(a, f):
+    ad = arm.animation_data or arm.animation_data_create()
+    ad.action = a
+    if a.slots: ad.action_slot = a.slots[0]
+    sc.frame_set(int(f), subframe=f - int(f)); bpy.context.view_layer.update()
+    return arm.matrix_world @ arm.pose.bones['pelvis'].head
 def play(name, frame):
+    if name in NATIVE:
+        a = NATIVE[name]; f0, f1 = a.frame_range
+        arm.location = (0, 0, 0)
+        if name.endswith('Loop') and name not in DRIFT:   # a loop stays in place: take out its climb
+            DRIFT[name] = pelvis_at(a, f1) - pelvis_at(a, f0)
+        if name not in CENTRE:   # centre the clip's average hip on her standing hip, so climbs and hangs stay in frame
+            ps = [pelvis_at(a, f0 + (f1 - f0) * i / 8) for i in range(9)]
+            if name in DRIFT: ps = [p - DRIFT[name] * (i / 8) for i, p in enumerate(ps)]
+            mean = sum(ps, Vector()) / len(ps); CENTRE[name] = Vector((0, -mean.y, arm.data.bones['pelvis'].head_local.z - mean.z))
+        p = pelvis_at(a, frame)
+        loc = CENTRE[name].copy()
+        if name in DRIFT: loc -= DRIFT[name] * ((frame - f0) / max(1e-6, f1 - f0))
+        arm.location = loc
+        bpy.context.view_layer.update(); return
+    arm.animation_data_clear() if arm.animation_data and arm.animation_data.action else None
+    arm.location = (0, 0, 0)
     a, src = find_action(name)
     SWING.clear()
+    drift = None
+    if name in INPLACE:   # a root-motion clip held in place: the game moves her
+        if name not in DRIFT:
+            f0, f1 = a.frame_range; ad0 = src.animation_data or src.animation_data_create(); ad0.action = a
+            if a.slots: ad0.action_slot = a.slots[0]
+            sc.frame_set(int(f0)); p0 = src.pose.bones['pelvis'].matrix.translation.copy()
+            sc.frame_set(int(f1)); p1 = src.pose.bones['pelvis'].matrix.translation.copy()
+            DRIFT[name] = (p0, p1, f0, f1)
+        p0, p1, f0, f1 = DRIFT[name]; u = (frame - f0) / max(1e-6, f1 - f0)
+        drift = (p1 - p0) * u; drift.z = 0 if os.environ.get('KEEP_RISE') else drift.z
     ad = src.animation_data or src.animation_data_create()
     if ad.action != a:
         ad.action = a
@@ -119,9 +163,9 @@ def play(name, frame):
         if b.parent:
             off = b.parent.matrix_local.inverted() @ b.matrix_local
             head = (M[b.parent.name] @ off).translation
-            if n == 'pelvis' and sp: head = sp.matrix.translation * k
+            if n == 'pelvis' and sp: head = (sp.matrix.translation - (drift if drift is not None else Vector())) * k
         else:
-            head = sp.matrix.translation * k if (n == 'pelvis' and sp) else b.head_local.copy()
+            head = (sp.matrix.translation - (drift if drift is not None else Vector())) * k if (n == 'pelvis' and sp) else b.head_local.copy()
         m = rot.to_4x4(); m.translation = head; M[n] = m
         rel = (b.parent.matrix_local.inverted() @ b.matrix_local) if b.parent else b.matrix_local
         par = M[b.parent.name] if b.parent else Matrix()
@@ -165,19 +209,27 @@ elif MODE == 'still':
     for i, (nm, f) in enumerate(ANIMS and [a.split(':') for a in ANIMS] or [('Idle_Loop', '0'), ('Jog_Fwd_Loop', '5'), ('Jump_Loop', '10')]):
         play(nm, float(f)); shot(f"{OUT}/still_{i}.png")
 else:
+    # A point's pixel in the cell: the camera looks along +X, her front (-Y) to the right.
+    px = lambda v: [round(CELL_W / 2 - v.y * PX_PER_M, 1), round(CELL_H - GROUND_PX - v.z * PX_PER_M, 1)]
+    for i, nm in enumerate(ANIMS):
+        if '=' in nm: name, path = nm.split('=', 1); native(name, path); ANIMS[i] = name
+    print('FPS', sc.render.fps, flush=True)
     # Frames per 24 of the library's frames: the runs are sampled at 48 (60 a
     # second played back) so they don't judder on a 60 Hz screen.
-    RATE = {'Idle_Loop': 12, 'Jump_Loop': 12, 'Jog_Fwd_Loop': 48, 'Walk_Loop': 48}
+    RATE = {'Idle_Loop': 12, 'Jump_Loop': 24, 'Jog_Fwd_Loop': 48, 'Walk_Loop': 48, 'Jump_Start': 48, 'Jump_Land': 48, 'Swim_Idle_Loop': 12}
     for nm in ANIMS:
-        a, _src = find_action(nm); f0, f1 = a.frame_range
+        a = NATIVE[nm] if nm in NATIVE else find_action(nm)[0]; f0, f1 = a.frame_range
         fps = RATE.get(nm, 24); n = max(1, round((f1 - f0) / 24 * fps)); loop = nm.endswith('Loop')
         frames = [f0 + (f1 - f0) * i / (n if loop else max(1, n - 1)) for i in range(n)]
         os.makedirs(f"{OUT}/{nm}", exist_ok=True)
-        feet = []
+        feet = []; pts = {'pelvis': [], 'hands': [], 'head': []}
         for i, f in enumerate(frames):
             play(nm, f)
             feet.append([list((arm.matrix_world @ arm.pose.bones[b].tail)[1:]) for b in ('ball_l', 'ball_r')])
+            W = lambda b, end='head': arm.matrix_world @ getattr(arm.pose.bones[b], end)
+            hand = (W('hand_l') + W('hand_r')) / 2
+            pts['pelvis'].append(px(W('pelvis'))); pts['hands'].append(px(hand)); pts['head'].append(px(W('head')))
             if not os.environ.get('NORENDER'): shot(f"{OUT}/{nm}/{i:03d}.png")
-        meta['anims'][nm] = {'frames': n, 'fps': fps, 'loop': loop, 'feet': feet}
+        meta['anims'][nm] = {'frames': n, 'fps': fps, 'loop': loop, 'feet': feet, 'pts': pts}
         print('DONE', nm, n, flush=True)
     json.dump(meta, open(f"{OUT}/meta.json", 'w'), indent=1)

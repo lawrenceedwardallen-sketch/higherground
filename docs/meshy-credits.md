@@ -14,3 +14,15 @@ request_id so an unclear result never pays twice. Plan: Premium.
 | 2026-12-18 | Scientist, 4 views → 3D (Meshy 7.5, T-pose, textured), request `scientist-mv-1` | 01a287a9-33ae-7461-9c70-b15fd5b58c20 | 30 | |
 | 2026-12-18 | Scientist rig check | 01a287ab-3213-76b8-8cd9-d208f47e43a8 | 1 | |
 | 2026-12-18 | Scientist rig, UE5 mannequin skeleton | 01a287ab-52b5-7132-97b6-f1d144aed0cb | 5 | 3,163 |
+| 2026-12-18 | Hero anim: Ladder Climb Loop (438) | 01a287bd-1cc3-7360-8b53-cd11145e6970 | 3 | |
+| 2026-12-18 | Hero anim: Ladder Climb Finish (435) | 01a287bd-1ec8-73d5-9e50-0f4ccb3f8277 | 3 | |
+| 2026-12-18 | Hero anim: Climb Up Rope (449) | 01a287bd-2096-77e5-a2b7-52e3b0ecd69d | 3 | |
+| 2026-12-18 | Hero anim: Rope Hang Idle (477) | 01a287bd-224b-705a-90a1-d4d10c6fb4dc | 3 | |
+| 2026-12-18 | Hero anim: Climbing Up Wall (444) | 01a287bd-23b5-7551-8168-d8f94630f26a | 3 | |
+| 2026-12-18 | Hero anim: Climbing Down Wall (497) | 01a287bd-250d-77cc-b73e-79a252a40a25 | 3 | |
+| 2026-12-18 | Hero anim: Bar Hang Idle (478) | 01a287bd-2694-77b4-8323-a4dd14fd3147 | 3 | |
+| 2026-12-18 | Scientist anim: Ladder Climb Loop (438) | 01a287bd-2808-73da-9365-9b80449380e4 | 3 | |
+| 2026-12-18 | Scientist anim: Bar Hang Idle (478) | 01a287bd-29d7-71a3-ad59-d29e65be0fc9 | 3 | |
+| 2026-12-18 | Scientist anim: Wave One Hand (290) | 01a287bd-2b74-7746-85a8-7447383a7ecd | 3 | 3,133 |
+
+Not used: Ladder Climb Finish (its root motion walks off the top; the pull-up clip covers the top of a ladder). 3 credits.

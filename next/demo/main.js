@@ -39,7 +39,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd83';
+const BUILD = 'd84';
 let h3 = H3.createState(), h3loading = false;
 const sci = { st: H3.createState(), x: null, sp: 0 };
 const SCI_H = 64;   // the scientist stands a little taller than her
@@ -303,7 +303,8 @@ function drawHero(dt) {
   let fr = null;
   if (hero3dOn()) {
     if (!h3loading) { h3loading = true; H3.hero.load(BUILD); H3.scientist.load(BUILD); }
-    fr = H3.pick(h3, h, g, Math.min(dt, 0.05), R.RIG_H);
+    g.talking = !!talk;
+    fr = H3.pick(h3, h, g, Math.min(dt, 0.05), R.RIG_H, S.P);
   }
   const tgt = h.hidden ? heroBuf() : ctx;
   const ox = h.hidden ? sx(h.x) - HB / 2 : 0, oy = h.hidden ? sy(h.y) - HB / 2 : 0;
@@ -311,9 +312,11 @@ function drawHero(dt) {
   tgt.save();
   if (h.state === 'caught') tgt.globalAlpha = 0.4 + 0.4 * Math.abs(Math.sin(performance.now() / 80));
   tgt.setTransform(DPR, 0, 0, DPR, 0, 0);
-  tgt.translate(sx(h.x) - ox, sy(h.y + S.P.halfH) - oy);
+  if (fr && fr.at) tgt.translate(sx(fr.at[0]) - ox, sy(fr.at[1]) - oy);   // pinned by a hand or the hips, not the feet
+  else tgt.translate(sx(h.x) - ox, sy(h.y + S.P.halfH) - oy);
+  if (fr && fr.rot) tgt.rotate(fr.rot);
   tgt.scale(s * anim.face, s);
-  if (h.roll) { const c = -7; tgt.translate(0, c); tgt.rotate(Math.min(1, h.roll.t / S.P.rollTime) * Math.PI * 2); tgt.translate(0, -c); }   // the roll: once round her middle
+  if (h.roll && !fr) { const c = -7; tgt.translate(0, c); tgt.rotate(Math.min(1, h.roll.t / S.P.rollTime) * Math.PI * 2); tgt.translate(0, -c); }   // the roll: once round her middle
   if (fr) H3.hero.draw(tgt, fr, R.RIG_H);
   else { tgt.translate(0, -S.P.halfH); R.draw(tgt, sol, rigImages); }
   tgt.restore();
@@ -548,11 +551,40 @@ function drawCan(X, Y, k, tilt = 0) {
   ctx.strokeStyle = '#7a160f'; ctx.lineWidth = 2.4 * k; ctx.beginPath(); ctx.moveTo(-6 * k, -22 * k); ctx.lineTo(-6 * k, -27 * k); ctx.lineTo(1 * k, -27 * k); ctx.lineTo(1 * k, -22 * k); ctx.stroke();   // the handle
   ctx.restore();
 }
+// The scientist from her rendered frames. Returns false where there's no
+// clip for what she's doing (the block figure draws it).
+function drawScientist(f, now, dt) {
+  const d = Math.min(dt, 0.05), set = H3.scientist;
+  if (!set.ready()) return false;
+  if (sci.x !== null && d > 0) sci.sp += (Math.abs(f.x - sci.x) / d - sci.sp) * Math.min(1, d * 10);
+  sci.x = f.x;
+  const hh = g.hero, boostU = hh.mantle && hh.mantle.boost ? hh.mantle.t / Math.max(1e-3, hh.mantle.dur) : 0;
+  let fr = H3.pickFriend(set, sci.st, f, d, { edgeY: f.edgeY, boostU, height: SCI_H });
+  if (!fr && (f.state === 'following' || f.state === 'waiting' || f.state === 'fetch')) {
+    const idle = talk ? 'Idle_Talking_Loop' : f.state === 'waiting' ? 'Wave_Loop' : 'Idle_Loop';
+    fr = H3.pickWalker(set, sci.st, sci.sp, d, SCI_H, idle, !!f.can);
+  }
+  if (!fr) return false;
+  const face = f.face || 1, k = SCI_H / set.meta.standH;
+  const ox = fr.at ? fr.at[0] : f.x, oy = fr.at ? fr.at[1] : f.y;
+  ctx.save(); ctx.translate(sx(ox), sy(oy)); ctx.scale(s * face, s);
+  set.draw(ctx, fr, SCI_H); ctx.restore();
+  if (f.can) {   // the gas can, in her hands
+    const hp = set.pt(fr.name, fr.f, 'hands'), ax = fr.ax ?? set.meta.ax;
+    if (hp) {
+      const wx = ox + (hp[0] - ax) * k * face, wy = oy + (hp[1] - fr.anchorY) * k;
+      const pour = f.pose === 'pour' ? Math.min(1, f.poseK / 0.4) : 0;
+      drawCan(sx(wx), sy(wy) + 14 * s, s, face * pour * 1.6);
+    }
+  }
+  return true;
+}
 function drawFriend(now, dt = 0) {
   const f = g.friend;
   const can = g.c.gasCan;
   if (can && !g.canTaken) drawCan(sx(can.x), sy(can.y), s);
   if (!f) return;
+  if (hero3dOn() && drawScientist(f, now, dt)) return;
   if (f.can || f.pose === 'stoop') {
     // Fetching the gas: stooping for the can, carrying it, pouring it into the boat's tank.
     const X = sx(f.x), Y = sy(f.y), k = s, fc = f.face || 1, st = f.pose === 'stoop' ? Math.sin(Math.min(1, f.poseK / 0.7) * Math.PI) : 0;
@@ -587,18 +619,6 @@ function drawFriend(now, dt = 0) {
     ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X - 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k - 3 * k, handY); ctx.moveTo(X + 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k + 3 * k, handY); ctx.stroke();
     ctx.fillStyle = '#3a4048'; ctx.fillRect(X - 5 * k, Y - 14 * k, 4 * k, 14 * k); ctx.fillRect(X + 1 * k, Y - 14 * k, 4 * k, 14 * k);
     return;
-  }
-  if (hero3dOn() && (f.state === 'following' || f.state === 'waiting' || f.state === 'fetch')) {
-    // The scientist's rendered frames: standing, walking, hurrying (speed from how far she moved).
-    const d = Math.min(dt, 0.05);
-    if (sci.x !== null && d > 0) sci.sp += (Math.abs(f.x - sci.x) / d - sci.sp) * Math.min(1, d * 10);
-    sci.x = f.x;
-    const fr = H3.pickWalker(H3.scientist, sci.st, sci.sp, d, SCI_H);
-    if (fr) {
-      ctx.save(); ctx.translate(sx(f.x), sy(f.y)); ctx.scale(s * (f.face || 1), s);
-      H3.scientist.draw(ctx, fr, SCI_H); ctx.restore();
-      return;
-    }
   }
   const X = sx(f.x), Y = sy(f.y), k = s, walk = f.state === 'following' ? Math.sin(now * 9) * 3 : 0;
   ctx.fillStyle = '#b5873f'; ctx.fillRect(X - 7 * k, Y - 40 * k, 14 * k, 26 * k);

@@ -18,11 +18,14 @@ export function spriteSet(name, M_PER_STAND = 1.90) {
   };
   set.ready = () => !!set.meta && set.wanted > 0 && set.loaded === set.wanted;
   // Draw at the current transform: origin at the feet, facing right, `height` world units tall.
+  // fr.ax/fr.anchorY: the sprite pixel that goes on the origin (default: her centre line, at her feet).
   set.draw = (ctx, fr, height) => {
     const m = set.meta, k = height / m.standH;
-    const c = m.cols || 1e9;
-    ctx.drawImage(set.img[fr.name], (fr.f % c) * m.w, Math.floor(fr.f / c) * m.h, m.w, m.h, -m.ax * k, -fr.anchorY * k, m.w * k, m.h * k);
+    const c = m.cols || 1e9, ax = fr.ax ?? m.ax;
+    ctx.drawImage(set.img[fr.name], (fr.f % c) * m.w, Math.floor(fr.f / c) * m.h, m.w, m.h, -ax * k, -fr.anchorY * k, m.w * k, m.h * k);
   };
+  set.has = (n) => !!(set.meta && set.meta.anims[n]);
+  set.pt = (n, f, which) => { const p = set.meta.anims[n].pts && set.meta.anims[n].pts[which]; return p ? p[Math.min(p.length - 1, f)] : null; };
   return set;
 }
 
@@ -51,33 +54,103 @@ function strideRate(set, want, speed, height, cap) {
   return Math.min(cap, speed / (CYCLE_MPS[want] * height / set.mPerStand));
 }
 
-// The hero: which frame to show now, or null for states with no frames.
-export function pick(st, h, g, dt, RIG_H) {
+// One-shot clips played by progress (0..1) rather than time.
+function byProgress(set, st, want, u) {
+  const a = set.meta.anims[want];
+  st.anim = want; st.t = 0;
+  return { name: want, f: Math.max(0, Math.min(a.n - 1, Math.floor(u * a.n))), a };
+}
+function anchored(set, fr, which, at, extra = {}) {
+  const p = set.pt(fr.name, fr.f, which);
+  if (!p) return null;
+  return { name: fr.name, f: fr.f, ax: p[0], anchorY: p[1], at, ...extra };
+}
+
+// The hero: which frame to show now, or null for states with no frames (the
+// old rig draws those). P is the physics tuning (S.P). Result: name, frame,
+// the sprite pixel to pin (ax, anchorY), and where: at = [x, y] in the world,
+// or none for her feet; rot turns her about that point.
+export function pick(st, h, g, dt, RIG_H, P) {
   const set = hero;
   if (!set.ready()) return null;
-  const onGround = h.state === 'ground' && !h.slide && !h.roll && !h.crouch;
-  const inAir = h.state === 'air' && !h.rope && !h.zip && !h.parasol;
-  if (!onGround && !inAir) { st.prev = h.state; return null; }
+  const centre = [h.x, h.y];
+  const was = st.prev; st.prev = h.state;
+  // Hit by a drone: a flinch, on her feet.
+  if (h.hurtT > 0 && !(st.hurt > 0) && h.state === 'ground') st.hit = 0;
+  st.hurt = h.hurtT;
+  if (st.hit != null) { st.hit += dt; if (st.hit > 0.35 || h.state !== 'ground') st.hit = null; }
+  if (st.hit != null && set.has('Hit_Chest')) { const fr = byProgress(set, st, 'Hit_Chest', st.hit / 0.35); return { ...fr, anchorY: set.meta.ground }; }
+
+  if (h.state === 'caught') { const fr = byProgress(set, st, 'Hit_Chest', 1); return { ...fr, anchorY: set.meta.ground }; }
+  if (h.state === 'swim') {
+    const want = Math.abs(h.vx) > 30 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop';
+    return anchored(set, advance(set, st, want, dt, 1, 0), 'pelvis', [h.x, h.y + 4]);
+  }
+  if (h.state === 'climb' && h.wall) {
+    // Up or down a wall or ladder: the cycle runs as fast as she climbs, and stops when she does.
+    const want = h.wall.ladder ? 'LadderClimb_Loop' : (h.vy > 1 ? 'WallDown_Loop' : 'WallUp_Loop');
+    const rate = Math.abs(h.vy) / P.climbSpeed * (h.vy > 1 && h.wall.ladder ? -1 : 1);
+    const a = set.meta.anims[want];
+    if (st.anim !== want) { st.anim = want; st.t = 0; } else st.t += dt * rate;
+    st.t = ((st.t % (a.n / a.fps)) + a.n / a.fps) % (a.n / a.fps);
+    const f = Math.floor(st.t * a.fps) % a.n;
+    return anchored(set, { name: want, f }, 'pelvis', centre);
+  }
+  if (h.state === 'mantle' && h.mantle) {
+    const m = h.mantle, u = Math.min(1, m.t / Math.max(1e-3, m.dur));
+    if (h.boostLift != null) { const fr = byProgress(set, st, 'BarHang_Loop', 0.2); return { ...fr, anchorY: fr.a.bottom[fr.f] }; }   // lifted, reaching up
+    const fr = byProgress(set, st, 'ClimbUp_1m_RM', u);
+    return { ...fr, anchorY: fr.a.bottom[fr.f] };
+  }
+  if (h.rope || h.zip) {
+    // On the rope: hands on it, hanging away from where it's tied, turned along it.
+    const an = h.rope || h.zip, climbing = h.rope && st.ropeLen != null && Math.abs(h.rope.len - st.ropeLen) > 0.5;
+    st.ropeLen = h.rope ? h.rope.len : null;
+    const want = climbing ? 'RopeClimb_Loop' : 'RopeHang_Loop';
+    const fr = advance(set, st, want, dt, 1, 0);
+    const hands = [h.x, h.y - P.handUp];
+    const hp = set.pt(want, fr.f, 'hands'), pv = set.pt(want, fr.f, 'pelvis');
+    const face = h.face || 1, sprite = Math.atan2((pv[0] - hp[0]) * face, pv[1] - hp[1]);
+    const rope = Math.atan2(h.x - an.x, h.y - P.handUp - an.y);
+    return anchored(set, fr, 'hands', hands, { rot: sprite - rope });
+  }
+  if (h.parasol && h.state === 'air') {
+    const fr = advance(set, st, 'BarHang_Loop', dt, 1, 0);
+    return anchored(set, fr, 'hands', [h.x + (h.face || 1) * 3, h.y - P.handUp - 6]);
+  }
+  if (h.state === 'ground' && h.roll) { const fr = byProgress(set, st, 'Roll', h.roll.t / P.rollTime); return { ...fr, anchorY: set.meta.ground }; }
+  if (h.state === 'ground' && h.slide) {
+    const want = h.slide.t < 0.25 ? 'Slide_Start' : 'Slide_Loop';
+    const fr = want === 'Slide_Start' ? byProgress(set, st, want, h.slide.t / 0.25) : advance(set, st, want, dt, 1, 0);
+    return { name: fr.name, f: fr.f, anchorY: set.meta.ground };
+  }
+  if (h.state === 'ground' && h.crouch) return null;   // the army crawl: no clip for it yet
+  if (h.state === 'ground' && h.hook && !h.rope) {    // throwing the hook from her feet
+    const fr = byProgress(set, st, 'OverhandThrow', 0.35 + 0.45 * Math.min(1, h.hook.t / Math.max(1e-3, h.hook.dur)));
+    return { ...fr, anchorY: set.meta.ground };
+  }
+  const onGround = h.state === 'ground' || h.state === 'perch';
+  const inAir = h.state === 'air';
+  if (!onGround && !inAir) return null;
   let want, rate = 1, from = 0;
   if (inAir) {
-    if (st.prev !== 'air') st.air = 0;
+    if (was !== 'air') st.air = 0;
     st.air += dt;
-    if (st.air < 0.32 && h.vy < 0) { want = 'Jump_Start'; from = 5; }   // her take-off stretch (skip the crouch: she's already up)
+    if (st.air < 0.32 && h.vy < 0) { want = 'Jump_Start'; from = 10; }   // her take-off stretch (skip the crouch: she's already up)
     else want = 'Jump_Loop';
     st.land = -1;
   } else {
-    const sp = Math.abs(h.vx);
-    if (st.prev === 'air') st.land = 0;
+    const sp = h.state === 'perch' ? 0 : Math.abs(h.vx);
+    if (was === 'air') st.land = 0;
     if (st.land >= 0) st.land += dt;
     if (st.land >= 0 && (st.land > 0.5 || (sp > 40 && st.land > 0.12))) st.land = -1;
-    if (st.land >= 0) { want = 'Jump_Land'; from = 4; rate = 1.5; }
-    else if (sp < 12) want = 'Idle_Loop';
+    if (st.land >= 0) { want = 'Jump_Land'; from = 8; rate = 1.5; }
+    else if (sp < 12) want = g.talking ? 'Idle_Talking_Loop' : 'Idle_Loop';
     else {
       want = g.walking ? 'Walk_Loop' : 'Jog_Fwd_Loop';
       rate = strideRate(set, want, sp, RIG_H, g.walking ? 1.8 : 1.3);
     }
   }
-  st.prev = h.state === 'ground' ? 'ground' : h.state;
   const fr = advance(set, st, want, dt, rate, from);
   // On the ground the soles sit on the floor line; in the air the lowest
   // pixel (her feet) sits where her feet are.
@@ -85,13 +158,36 @@ export function pick(st, h, g, dt, RIG_H) {
 }
 
 // The scientist on her feet: standing, walking, hurrying. speed is world px/s.
-export function pickWalker(set, st, speed, dt, height) {
+export function pickWalker(set, st, speed, dt, height, idle = 'Idle_Loop', carry = false) {
   if (!set.ready()) return null;
-  let want = 'Idle_Loop', rate = 1;
+  let want = idle, rate = 1;
   if (speed > 10) {
-    want = speed < 70 ? 'Walk_Loop' : 'Jog_Fwd_Loop';
-    rate = strideRate(set, want, speed, height, want === 'Walk_Loop' ? 1.8 : 1.3);
-  }
+    want = carry ? 'Walk_Carry_Loop' : speed < 70 ? 'Walk_Loop' : 'Jog_Fwd_Loop';
+    rate = carry ? Math.min(1.8, speed / 60) : strideRate(set, want, speed, height, want === 'Walk_Loop' ? 1.8 : 1.3);
+  } else if (carry) { want = 'Walk_Carry_Loop'; rate = 0; }
+  if (!set.has(want)) want = 'Idle_Loop';
   const fr = advance(set, st, want, dt, rate, 0);
   return { name: fr.name, f: fr.f, anchorY: set.meta.ground };
+}
+// The scientist's other moves, pinned where the game puts her.
+export function pickFriend(set, st, f, dt, ctx) {
+  if (!set.ready()) return null;
+  if (f.pose === 'stoop') { const fr = byProgress(set, st, 'PickUp_Table', Math.min(1, f.poseK / 0.7) * 0.6); return { ...fr, anchorY: set.meta.ground }; }
+  if (f.pose === 'pour') { const fr = byProgress(set, st, 'Interact', Math.min(1, f.poseK / 0.4) * 0.5); return { ...fr, anchorY: set.meta.ground }; }
+  if (f.state === 'lowering') {
+    if (f.pose === 'sit') return anchored(set, advance(set, st, 'Sitting_Idle_Loop', dt, 1, 0), 'pelvis', [f.x, ctx.edgeY]);
+    if (f.pose === 'hang') return anchored(set, advance(set, st, 'BarHang_Loop', dt, 1, 0), 'hands', [f.x + (f.face || 1) * 6, ctx.edgeY]);
+    const fr = advance(set, st, 'Jump_Loop', dt, 1, 0);
+    return { name: fr.name, f: fr.f, anchorY: fr.a.bottom[fr.f] };
+  }
+  if (f.state === 'boosting') {
+    // Hands cupped low, then the heave: the pick-up clip run by how far the boost has got.
+    const fr = byProgress(set, st, 'PickUp_Table', 0.25 + 0.5 * Math.min(1, ctx.boostU || 0));
+    return { ...fr, anchorY: set.meta.ground };
+  }
+  if (f.state === 'climbing') {
+    const fr = advance(set, st, 'LadderClimb_Loop', dt, ctx.climbRate ?? 1, 0);
+    return anchored(set, fr, 'pelvis', [f.x, f.y - ctx.height * 0.52]);
+  }
+  return null;
 }
