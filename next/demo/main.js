@@ -8,6 +8,7 @@
 import { runEngine } from './engine.js';
 import * as H3 from './hero3d.js';
 import * as DR from './drone.js';
+import * as D3 from './drone3d.js';
 import * as S from '../swing/swing.js';
 import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
@@ -40,8 +41,9 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd90';
-DR.load(`../art/drone/drone.webp?v=${BUILD}`);
+const BUILD = 'd91';
+DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
+D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
 const sci = { st: H3.createState(), x: null, sp: 0 };
 const SCI_H = 64;   // the scientist stands a little taller than her
@@ -395,11 +397,15 @@ const MOOD_LAMP = { alert: '255,120,90', suspect: '255,214,110' };
 function drawDrones(now) {
   for (const d of g.drones) {
     const [v, dt] = lookOf(d, now);
+    // The 3D drone once its frames are in (else the flat one): which clip and frame, and which way it's drawn.
+    let fr = null;
+    if (D3.allReady()) { v.st ||= D3.newState(d); fr = D3.step(v.st, d, dt); }
+    const fs = fr ? (fr.mirror ? -1 : 1) : v.flip;   // 1: drawn facing left
     if (d.down > 0) {
       // Yanked: sinking into the water, tilted, fading, lights out.
       const y = Math.min(d.fallY, g.waterY + 20), a = Math.max(0.25, Math.min(1, d.down / S.DRONE.respawn));
       steerLook(v, d, dt, false); v.t += dt * 2;
-      if (!DR.draw(ctx, sx(d.x), sy(y + 20), s, { flip: v.flip, rot: 0.6 * Math.sign(v.flip || 1), t: v.t, legAmp: 0.05, dark: true, alpha: a })) {
+      if (!(fr && D3.draw(ctx, fr, sx(d.x), sy(y + 20), s, { rot: 0.5 * fs, alpha: a, filter: 'brightness(0.45)' })) && !DR.draw(ctx, sx(d.x), sy(y + 20), s, { flip: v.flip, rot: 0.6 * Math.sign(v.flip || 1), t: v.t, legAmp: 0.05, dark: true, alpha: a })) {
         ctx.save(); ctx.globalAlpha = a; ctx.translate(sx(d.x), sy(y)); ctx.rotate(0.6);
         ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s); ctx.restore();
       }
@@ -409,18 +415,18 @@ function drawDrones(now) {
     if (d.asleep) {
       // Parked, lights out, legs still: a dark shell and a slow z.
       steerLook(v, d, dt, false); v.t += dt * 0.6;
-      if (!DR.draw(ctx, ox, oy + 3 * s, s, { flip: v.flip, rot: 0, t: v.t, legAmp: 0.03, dark: true, eye: 0.12 + 0.08 * Math.sin(now * 1.5) })) {
+      if (!(fr && D3.draw(ctx, fr, ox, oy + (3 + 1.2 * Math.sin(now * 0.9 + v.seed)) * s, s, { eye: fr.f >= D3.info().anims.Sleep.n - 1 ? 0.15 + 0.1 * Math.sin(now * 1.5) : 0 })) && !DR.draw(ctx, ox, oy + 3 * s, s, { flip: v.flip, rot: 0, t: v.t, legAmp: 0.03, dark: true, eye: 0.12 + 0.08 * Math.sin(now * 1.5) })) {
         ctx.fillStyle = '#23292f'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
       }
       ctx.fillStyle = `rgba(220,230,240,${0.35 + 0.3 * Math.sin(now * 1.5)})`; ctx.font = `600 ${Math.round(14 * Math.max(0.8, s))}px system-ui, sans-serif`;
-      ctx.fillText('z', ox + 70 * s * v.flip, oy - 34 * s - 4 * Math.sin(now * 1.5));
+      ctx.fillText('z', ox + 80 * s * fs, oy - 34 * s - 4 * Math.sin(now * 1.5));
       continue;
     }
     if (d.stun > 0) {
       // Hooked: lamp out, wobbling, legs thrashing, the eye flickering, a spark now and then.
       steerLook(v, d, dt, false); v.t += dt * 22;
       const w = Math.sin(now * 18) * 0.25 * Math.min(1, d.stun);
-      if (!DR.draw(ctx, ox, oy, s, { flip: v.flip, rot: w, t: v.t, legAmp: 0.4, eye: Math.sin(now * 31) > 0.2 ? 0.8 : 0 })) {
+      if (!(fr && D3.draw(ctx, fr, ox, oy, s, { rot: w * 0.4, eye: Math.sin(now * 31) > 0.2 ? 0.8 : 0 })) && !DR.draw(ctx, ox, oy, s, { flip: v.flip, rot: w, t: v.t, legAmp: 0.4, eye: Math.sin(now * 31) > 0.2 ? 0.8 : 0 })) {
         ctx.save(); ctx.translate(ox, oy - 18 * s); ctx.rotate(w);
         ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s); ctx.restore();
       }
@@ -454,7 +460,8 @@ function drawDrones(now) {
     v.t += dt * (d.mood === 'alert' ? 10 : d.mood === 'suspect' ? 7 : 4);
     const bob = Math.sin(now * 2.1 + v.seed) * 1.6 * s;
     const ant = 0.035 * Math.sin(now * 2.7 + v.seed) - 0.06 * Math.min(1, Math.abs(v.vx) / 80);
-    if (!DR.draw(ctx, ox, oy + bob, s, { flip: v.flip, rot: v.rot, t: v.t, legAmp: d.mood === 'alert' ? 0.26 : 0.18, ant,
+    const eye = d.mood === 'alert' ? 1 : 0.55 + 0.2 * Math.sin(now * 3 + v.seed);
+    if (!(fr && D3.draw(ctx, fr, ox, oy + bob, s, { rot: v.rot, eye, lamp: 1, lampCol: MOOD_LAMP[d.mood] })) && !DR.draw(ctx, ox, oy + bob, s, { flip: v.flip, rot: v.rot, t: v.t, legAmp: d.mood === 'alert' ? 0.26 : 0.18, ant,
       eye: d.mood === 'alert' ? 1 : 0.55 + 0.2 * Math.sin(now * 3 + v.seed), lamp: 1, lampCol: MOOD_LAMP[d.mood] })) {
       ctx.fillStyle = '#2a3036'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
     }
@@ -471,7 +478,7 @@ function drawDrones(now) {
       // ? searching, ! locked on.
       ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : '#ffd35a';
       ctx.font = `bold ${Math.round(22 * Math.max(0.8, s))}px system-ui, sans-serif`; ctx.textAlign = 'center';
-      ctx.fillText(d.mood === 'alert' ? '!' : '?', ox + 36 * s * v.flip, oy - 52 * s); ctx.textAlign = 'left';
+      ctx.fillText(d.mood === 'alert' ? '!' : '?', ox + 44 * s * fs, oy - 52 * s); ctx.textAlign = 'left';
     }
   }
 }

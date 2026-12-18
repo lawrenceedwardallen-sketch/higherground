@@ -32,3 +32,4 @@ Not used: Ladder Climb Finish (its root motion walks off the top; the pull-up cl
 | 2026-12-18 | Motion from words: army crawl | 01a287dd-2c41-7255-857a-1dcf1e7323ee | 10 | |
 | 2026-12-18 | Hero anim: belly slide applied | 01a287dd-f3dc-764e-936f-743a62d101e2 | 3 | |
 | 2026-12-18 | Hero anim: army crawl applied | 01a287de-3e11-75c9-b381-9302863a817a | 3 | 3,101 |
+| 2026-12-18 | Drone v2 model (multi_image_to_3d, meshy-7.5, textured; Law's LEFT and RIGHT views) | 01a289be-6cb5-7700-9993-46ba12d0231a | 30 | 3,071 |

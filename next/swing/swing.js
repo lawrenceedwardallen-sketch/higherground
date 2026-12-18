@@ -126,7 +126,7 @@ export const DRONE = {
   // A level can set any drone's every, damage, aim2 (0–1: how far it leads her) and spread to make it harder,
   // and how well it finds her: cone (length), width (half-angle), spot (seconds to lock on), edge, hear (× noise range),
   // searchTime, sweepRate, speed. Table in docs/design.md.
-  body: 36,            // px from its lamp back to the middle of its shell (the art is 144 px long with its tail)
+  body: 44,            // px from its lamp back to the middle of its shell (the drone is 144 px long with its tail)
   edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 

@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d89 (2026-12-18)
+## Latest: d91 (2026-12-18)
+
+The drone is 3D (d91): Meshy model task 01a289be-6cb5-7700-9993-46ba12d0231a (re-downloadable), rendered by `tools/hero3d/build_drone.py MODEL.glb OUTDIR` and packed by `tools/hero3d/pack_drone.py OUTDIR next/art/drone3d`; game side `next/demo/drone3d.js`. Level 4's art breakdown for ChatGPT is a Claude doc: https://claude.ai/artifact/NFsKnFtAyhUu1C9oQVsBub (matches `level4-part01..13` map shots).
+
+### Before that: d89
 
 The drones are Law's new design (d89: his game-size redraw, six fin paddles and a thick striped tail; fins row together): his side view cut out and animated in code (`next/demo/drone.js`, art in `next/art/drone/`). Lamp = beam origin, shell trails 40 px behind; `d.face` and `droneBody()` in swing.js keep hook targeting on the drawn body. Next: Law checks it on his phone. Note: at 4x CPU throttle and phone pixel density level 4 runs about 30 fps with or without the new drones (the drones cost nothing measurable); the general frame rate needs a look.
 
