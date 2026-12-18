@@ -372,7 +372,7 @@ export function setDir(g, dir) { setPad(g, dir, g.vdir || 0); }
 export function hookDown(g) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught') return;
-  if (spent(g) || (g.c.hookFrom != null && h.x < g.c.hookFrom)) { g.events.push('spent'); return; }
+  if (spent(g) || (g.c.hookFrom != null && h.x < g.c.hookFrom - 400)) { g.events.push('spent'); return; }
   h.held = true;
   if (!h.rope && !h.hook) fireHook(g, g.dir || h.face || 1);
 }
@@ -435,7 +435,7 @@ export function pickAt(g, wx, wy) {
 export function shootAt(g, wx, wy) {
   const h = g.hero;
   if (g.rescued || h.state === 'caught' || h.state === 'mantle') return false;
-  if (spent(g) || (g.c.hookFrom != null && h.x < g.c.hookFrom)) { g.events.push('spent'); return false; }
+  if (spent(g) || (g.c.hookFrom != null && wx < g.c.hookFrom)) { g.events.push('spent'); return false; }   // (hookFrom: nothing before the first pole can be hooked; she can aim at it from anywhere)
   h.held = true;
   h.rope = null;
   h.parasol = false;   // hooking folds the parasol away
@@ -616,6 +616,8 @@ function attach(g) {
   if (g.c.water) for (const b of g.boxes) if (b.plat && !b.broken && !b.plat.float && b.x0 <= k.x && b.x1 >= k.x && b.y0 > k.y + 40) floor = Math.min(floor, b.y0);
   const clear = floor - 14 - P.halfH - P.handUp - k.y;
   h.rope = { x: k.x, y: k.y, len: d, target: Math.max(P.minRope, Math.min(d, clear)), ledge: k.ledge || null, t: 0, fromWater: h.state === 'swim', rot: k.solid && k.solid.surf === 'rotten' ? k.solid : null };
+  // The roof she swung from doesn't catch her until she's swung clear of it (or she'd land straight back on it).
+  if (h.state === 'ground' || h.state === 'perch') h.rope.from = g.boxes.find((b) => b.plat && Math.abs(b.y0 - (h.y + P.halfH)) < 3 && h.x >= b.x0 - 2 && h.x <= b.x1 + 2) || null;
   if (P.bite) { h.vx += dx / d * P.bite; h.vy += dy / d * P.bite; }
   // Shot from a roof: she's pulled off her feet into the swing.
   if (h.state === 'ground' || h.state === 'climb' || h.state === 'perch') { h.vx += dx / d * P.launch; h.vy += dy / d * P.launch; h.y -= 2; }
@@ -676,6 +678,7 @@ export function step(g, dt) {
     // Collectibles: touch one and it's hers (found stays found, even after being sent back).
     for (const q of g.finds) {
       if (q.got) { q.gotT += dt; continue; }
+      if (q.swim && h.state !== 'swim') continue;   // (only there for a swimmer)
       if (Math.abs(h.x - q.x) < 26 && Math.abs(h.y - q.y) < 34) { q.got = true; g.events.push('found'); }
     }
     // Scripted scenes: reaching a spot sets a drone on someone.
@@ -1400,6 +1403,7 @@ export function collide(g, ox, oy, nx, ny) {
     const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
     const inX = nx + P.halfW > l && nx - P.halfW < r;
     const wall = b.plat && (b.plat.wall || SOLID_KINDS.has(b.kind));   // ground and real walls: never passed in front of
+    if (roped && b.plat && !wall && g.hero.rope.from === b && !g.hero.rope.leftFrom) { if (!inX) g.hero.rope.leftFrom = true; continue; }
     if (roped && b.plat && !wall) { if (inX && oy + P.halfH <= t + 1 && out.y + P.halfH >= t) { out.y = t - P.halfH; out.landed = true; out.box = b; out.platform = b.plat; } continue; }
     // Landing: feet cross the top from above.
     const feetOld = oy + P.halfH, feetNew = out.y + P.halfH;

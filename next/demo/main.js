@@ -512,6 +512,7 @@ function drawScenes(now) {
 function drawFinds(now) {
   for (const q of g.finds || []) {
     if (q.got && q.gotT > 0.8) continue;
+    if (q.swim && !q.got && g.hero.state !== 'swim') continue;   // (out past the boat: only a swimmer sees it)
     const up = q.got ? q.gotT * 60 : Math.sin(now * 2 + q.x) * 2, a = q.got ? 1 - q.gotT / 0.8 : 1;
     const X = sx(q.x), Y = sy(q.y - up), k = Math.max(0.8, s);
     ctx.save(); ctx.globalAlpha = a;
@@ -842,7 +843,7 @@ function drawTalk(now) {
     words.push({ txt: txt.slice(0, n), x: who.x, y: (l.who === 'hero' ? who.y - S.P.halfH : who.y - 52) - 46, col: l.who === 'hero' ? '246,231,201' : '205,228,234', a: fade, size: 13 });
   }
   for (const q of g.c.hints || []) {
-    if (happened.has(q.until)) continue;
+    if (q.until && happened.has(q.until)) continue;
     const hx = g.hero.x, a = Math.min(1, (hx - q.x0) / 200, (q.x1 - hx) / 60);
     if (a <= 0) continue;
     words.push({ txt: q.lines.join('\n'), x: q.at[0], y: q.at[1], col: '255,248,236', a, size: 12 });

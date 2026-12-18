@@ -130,7 +130,7 @@ function level4() {
   // Swing, land, swing: a landing spot 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
   const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); P_.push({ x: x + 120, w: 240, top: [-18, -30, -40][i % 3], bottom: 60, kind: 'car' }); });
   const med = { damage: 0.34, every: 0.65, aim2: 0.4, spread: 0.03, spot: 0.9, cone: 380, width: 0.36, hear: 1.25, searchTime: 5.5, sweepRate: 1.15, speed: 75 };
-  const LEN = 37500;
+  const LEN = 37900;
   // Street buildings behind (not solid): the street's walls, for scale.
   let bx = -200, k = 7;
   while (bx < LEN) { k = (k * 9301 + 49297) % 233280; const w = 220 + (k % 5) * 70, h = 280 + (k % 7) * 70; backs.push({ x: bx, y: ROAD - h, w, h, street: true }); bx += w + 30 + (k % 3) * 40; }
@@ -207,18 +207,14 @@ function level4() {
   // The second (for the collectors): at the end of the long swim under the square's rooftops.
   collectibles.push({ x: 22280, y: -20 - 22, id: 'l4-swim' });
   // K (26180): the campus wall. Brick, an iron fence on top, a locked gate: the city ends here.
-  // The way in: the drain grate at the waterline, a culvert under the lawn with the ceiling at the
-  // water (hold your breath, heat draining), up into a pool inside. The hidden way: a shuttle bus
-  // crashed against the wall, nose up; from its roof hook the tree branch over the wall and swing
-  // across (wood: no clank), onto the wall top and the third collectible.
+  // The way in: a shuttle bus crashed against the wall, nose up; pull up onto it, hook the tree
+  // branch over the wall and swing across (wood: no clank), onto the wall top and down inside.
   road(26180, 27080);
   P_.push({ x: 26600, w: 160, top: -100, bottom: ROAD, kind: 'bus' }); P_.push({ x: 26760, w: 140, top: -200, bottom: ROAD, kind: 'bus' });   // the shuttle, nose up
-  B.push({ x: 27100, y: -200, w: 60, h: 198, kind: 'campuswall', surf: 'nohook', opaque: true });   // down to the drain (her head clears the water under it, just)
-  B.push({ x: 26960, y: -430, w: 60, h: 10, kind: 'branch' });   // the branch over the wall (hookable, quiet)
-  collectibles.push({ x: 27130, y: -200 - 22, id: 'l4-wall' });
+  B.push({ x: 27100, y: -160, w: 60, h: 200, kind: 'campuswall', surf: 'nohook', opaque: true });   // down into the water: no way under
+  B.push({ x: 26930, y: -470, w: 60, h: 10, kind: 'branch' });   // the branch over the wall (hookable, quiet): from anywhere on the bus roof, tested
   // L (27100): the campus. The lawn over the culvert (its underside at the water), the pool, the quad.
-  P_.push({ x: 27160, w: 460, top: -90, bottom: -2, kind: 'lawn' });             // the culvert's ceiling
-  P_.push({ x: 27690, w: 70, top: -30, bottom: 40, kind: 'lawn' });               // the pool's edge (open water first: she surfaces, then climbs out), right up against the lawn
+  P_.push({ x: 27160, w: 600, top: -90, bottom: 40, kind: 'lawn' });            // the lawn inside the wall (no drain under it any more: over the wall is the way in)
   // The campus walk is long and quiet: dry at last, the camera closes in on her (the opposite of the street's opening wide look).
   // Then the grounds still running on their own: sprinklers on timers (cold spray drains heat; their hiss covers noise; dry
   // under the covered walkway), one drone, and a power line down across the wet grass, live: swing over it from the tree.
@@ -258,6 +254,8 @@ function level4() {
   P_.push({ x: 36530, w: 90, top: -170, bottom: -20, kind: 'shed' });
   P_.push({ x: 36620, w: 300, top: -20, bottom: 40, kind: 'dock' });
   P_.push({ x: 36940, w: 170, top: -8, bottom: 40, kind: 'boat' });
+  // The last find: out past the boat in the open water, seen only while swimming. There and back takes nearly all her heat.
+  collectibles.push({ x: 37500, y: 12, id: 'l4-out', swim: true });
 
   // Sections: [from x, name, where to start it (x, the top she stands on), dev checkpoint label]. The readout names
   // every section; the dev bar shows only the few with a label.
@@ -267,12 +265,13 @@ function level4() {
     [23280, 'J intersection', 23180, -40], [26180, 'K campus wall', 26300, ROAD, 'Campus'], [27100, 'L campus', 27680, -30], [29900, 'L2 the grounds', 29850, -90], [32550, 'L3 the live wire', 32680, -90], [34300, 'L4 the broken wall', 34400, -90], [35920, 'M the rescue', 35640, -90, 'Rescue']];
   [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29850, -112], [33280, -112], [36240, -542], [36670, -42]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Home by boat. Level 4 done. How long did it take, and what dragged?',
-    hookFrom: 3700,   // no hook until the first lamp
+    hookFrom: 3850,   // nothing before the first lamp can be hooked (aim at it from anywhere)
     // Control hints, projected onto the background like the talk lines; gone once the move's been done.
-    hints: [{ x0: 3250, x1: 3900, at: [3640, -200], until: 'attach', lines: ['Touch the pole and hold to swing', 'lift your finger to let go'] }],
+    hints: [{ x0: 3250, x1: 3900, at: [3640, -200], until: 'attach', lines: ['Touch the pole and hold to swing', 'lift your finger to let go'] },
+      { x0: 4150, x1: 4560, at: [4180, -215], lines: ['Use the left and right arrows while on the rope', 'or in the air for extra control'] }],
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     length: LEN, start: { x: 140, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
-    trees: [{ x: 27200, top: -560, limb: [26990, -425] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
+    trees: [{ x: 27200, top: -560, limb: [26960, -465] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
     sprinklers, wires,
     // Spoken lines, projected onto the walls behind them (Law writes every line: these are empty slots for his words).
     //   meet: when she finds him; the camera closes right in and she can't move until the last line.
