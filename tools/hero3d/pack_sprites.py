@@ -33,7 +33,7 @@ for nm, fr in frames.items():
         rows = np.nonzero(al.any(1))[0]; b = int(rows.max())
         bottoms.append(int(b + 1 - y0))
         feet.append(np.nonzero(al[b])[0].mean())
-    strip.save(f'{OUT}/{nm}.png')
+    strip.save(f'{OUT}/{nm}.webp', quality=90, method=6)   # lossy with alpha: a fifth of the PNG
     # Ground speed of the cycle: how fast the planted foot slides back.
     v = []
     for i in range(len(fr)):

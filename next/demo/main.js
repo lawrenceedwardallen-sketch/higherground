@@ -39,7 +39,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd80';
+const BUILD = 'd81';
 let h3 = H3.createState(), h3loading = false;
 const hero3dOn = () => params.get('hero') === '3d' || (g && g.c && g.c.hero3d);
 
@@ -302,12 +302,6 @@ function drawHero(dt) {
   if (hero3dOn()) {
     if (!h3loading) { h3loading = true; H3.load(BUILD); }
     fr = H3.pick(h3, h, g, Math.min(dt, 0.05), R.RIG_H);
-    // The test room shows the old cutout rig beside her, a step behind.
-    if (fr && g.c.hero3d) {
-      ctx.save(); ctx.globalAlpha = 0.55; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      ctx.translate(sx(h.x - 48 * (anim.face || 1)), sy(h.y + S.P.halfH)); ctx.scale(s * anim.face, s); ctx.translate(0, -S.P.halfH);
-      R.draw(ctx, sol, rigImages); ctx.restore();
-    }
   }
   const tgt = h.hidden ? heroBuf() : ctx;
   const ox = h.hidden ? sx(h.x) - HB / 2 : 0, oy = h.hidden ? sy(h.y) - HB / 2 : 0;

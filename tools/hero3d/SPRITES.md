@@ -1,5 +1,12 @@
 # Hero sprites (3D rendered to 2D)
 
+**Current route (d81):** Law's turnaround → Meshy multi-view model, rigged on the UE5 mannequin skeleton → `build_meshy.py` (Quaternius motion, her own texture) → `pack_sprites.py`:
+
+    HERO_GLB=/path/hero_rigged.glb python3 -I tools/hero3d/build_meshy.py /tmp/frames anim Idle_Loop Walk_Loop Jog_Fwd_Loop Jump_Start Jump_Loop Jump_Land
+    python3 -I tools/hero3d/pack_sprites.py /tmp/frames next/art/hero3d 30
+
+`build_sprites.py` below is the older d80 route (a stock body dressed by script); kept for reference.
+
 The hero's frames in `next/art/hero3d/` are rendered from a rigged 3D model.
 Everything is free and CC0 (no credit needed, commercial use fine):
 Quaternius Universal Base Characters (the body), Universal Animation Library

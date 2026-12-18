@@ -12,7 +12,7 @@ export function load(v) {
     meta = m;
     for (const n of Object.keys(m.anims)) {
       wanted += 1;
-      const i = new Image(); i.onload = () => { loaded += 1; }; i.src = `${DIR}${n}.png?v=${v}`; img[n] = i;
+      const i = new Image(); i.onload = () => { loaded += 1; }; i.src = `${DIR}${n}.webp?v=${v}`; img[n] = i;
     }
   });
 }
@@ -20,7 +20,7 @@ export const ready = () => meta && wanted > 0 && loaded === wanted;
 
 // Her walk and run speeds in the game (world px/s) against the speed each
 // cycle was animated at, so the planted foot doesn't slide.
-const M_PER_STAND = 1.77;     // the model's height in metres
+const M_PER_STAND = 1.90;     // her height in metres, hood up
 const CYCLE_MPS = { Walk_Loop: 0.99, Jog_Fwd_Loop: 6.0 };
 
 export function createState() { return { anim: 'Idle_Loop', t: 0, prev: 'ground', air: 0, land: -1 }; }
