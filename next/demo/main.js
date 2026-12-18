@@ -698,8 +698,13 @@ function drawHeat(now) {
   const low = k < 0.35 && h.state === 'swim';
   ctx.fillStyle = k > 0.5 ? '#e8a04a' : k > 0.25 ? '#d77b47' : (low && Math.sin(now * 10) > 0 ? '#9fc4dc' : '#c95a44');
   ctx.fillRect(x, y, w * k, hh);
+  // Health: a thinner bar under it. Empty heat eats it (it flashes); full heat and calm, it creeps back (a soft pulse).
+  const hp = Math.max(0, Math.min(1, h.health ?? 1)), hy = y + hh + 4, hph = 5;
+  ctx.fillStyle = 'rgba(24,30,38,.55)'; ctx.fillRect(x - 2, hy - 1, w + 4, hph + 2);
+  ctx.fillStyle = h.freezing && Math.sin(now * 12) > 0 ? '#f0e6e6' : h.healing ? `rgba(226,92,98,${0.8 + 0.2 * Math.sin(now * 3)})` : '#c9474f';
+  ctx.fillRect(x, hy, w * hp, hph);
   ctx.fillStyle = 'rgba(255,248,236,.85)'; ctx.font = '600 10px system-ui, sans-serif';
-  ctx.fillText(h.state === 'swim' ? 'heat · cold water' : h.soaked ? 'heat · soaked' : 'heat', x, y + hh + 12);
+  ctx.fillText((h.state === 'swim' ? 'heat · cold water' : h.soaked ? 'heat · soaked' : 'heat') + (h.freezing ? ' · freezing' : h.healing ? ' · health mending' : ''), x, hy + hph + 12);
   if ((g.finds || []).length) { ctx.fillStyle = 'rgba(255,236,190,.95)'; ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x + w + 10, y + hh - 1); }
 }
 function draw(now, dt) {
@@ -872,7 +877,7 @@ function drawTalk(now) {
 }
 
 // ---------- input ----------
-let padX = 0, padY = 0, keyX = 0, keyY = 0;
+let padX = 0, padY = 0, keyX = 0, keyY = 0, padWalk = false, keyWalk = false;   // (walk: the pad's inner arrows, or hold C)
 const pushPad = () => S.setPad(g, padX || keyX, padY || keyY);
 function toGame(e) { return turned ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }
 function holdButton(el, down, up, move) {
@@ -889,10 +894,15 @@ function padFrom(e) {
   const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
   let x = 0, y = 0;
   if (d > 14) { if (Math.abs(dx) / d > 0.38) x = Math.sign(dx); if (Math.abs(dy) / d > 0.38) y = Math.sign(dy); }
+  // Inside the ring (the single chevrons) she walks; out past it (the double chevrons) she runs.
+  const R = Math.abs(toGame({ clientX: r.left + r.width, clientY: r.top + r.height / 2 }).x - c.x) || r.width / 2;
+  const walk = !!x && Math.abs(dx) < R * 0.5;
+  if (x && padWalk && !walk) buzz(8);   // crossing out into a run: a tick under the thumb
+  padWalk = walk; S.setWalk(g, padWalk || keyWalk);
   if (x !== padX || y !== padY) { padX = x; padY = y; pushPad(); }
-  for (const [id, on] of [['padL', x < 0], ['padR', x > 0], ['padU', y < 0], ['padD', y > 0]]) $(id).classList.toggle('on', on);
+  for (const [id, on] of [['padL', x < 0 && !walk], ['padR', x > 0 && !walk], ['padLw', x < 0 && walk], ['padRw', x > 0 && walk], ['padU', y < 0], ['padD', y > 0]]) $(id).classList.toggle('on', on);
 }
-holdButton($('pad'), padFrom, () => { padX = 0; padY = 0; pushPad(); for (const id of ['padL', 'padR', 'padU', 'padD']) $(id).classList.remove('on'); }, padFrom);
+holdButton($('pad'), padFrom, () => { padX = 0; padY = 0; padWalk = false; S.setWalk(g, keyWalk); pushPad(); for (const id of ['padL', 'padR', 'padLw', 'padRw', 'padU', 'padD']) $(id).classList.remove('on'); }, padFrom);
 let hookPointer = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (talkLocked()) { nextLine(); return; }
@@ -914,6 +924,7 @@ window.addEventListener('keydown', (e) => {
   const k = e.key;
   if (keyMap[k]) keys[keyMap[k]] = true;
   else if (k === 'z' || k === 'Shift') S.hookDown(g);
+  else if (k === 'c') { keyWalk = true; S.setWalk(g, true); }
   else if (k === ' ' || k === 'x') S.jump(g);
   else return;
   e.preventDefault(); keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad(); hideHint();
@@ -922,6 +933,7 @@ window.addEventListener('keyup', (e) => {
   const k = e.key;
   if (keyMap[k]) keys[keyMap[k]] = false;
   else if (k === 'z' || k === 'Shift') S.hookUp(g);
+  else if (k === 'c') { keyWalk = false; S.setWalk(g, padWalk); }
   else if (k === ' ' || k === 'x') S.jumpUp(g);
   keyX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); keyY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0); pushPad();
 });

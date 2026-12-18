@@ -81,7 +81,11 @@ export const P = {
   climbOut: 46,
   reelIn: 140, reelOut: 180,   // up and down on the rope        // a platform this close above the water can be climbed onto
   breath: 5,           // seconds she can stay under a flooded ceiling
-  coldTime: 5.45,      // data levels (Law: 10% faster than 6): seconds of swimming that use up all her heat (then she's numb: back to the last roof)
+  coldTime: 2.7,       // data levels: seconds of swimming that use up all her heat (twice as fast since health split off: Law); empty, she starts losing health
+  healTime: 90,        // seconds for health to refill from empty: only while her heat is full and she's calm (standing, walking, crawling, climbing, perched)
+  numbTime: 4,         // seconds of empty heat that take her health from full to nothing
+  numbSwim: 0.5,       // empty heat: her swimming slows to this
+  walkSlow: 0.5,       // walking (the d-pad's inner arrows): this much of her running speed
   warmTime: 3,
   parasolOn: true,     // a level can take the parasol away (she hasn't got it yet)
   hookBuildings: true, // a level can stop the hook pulling her up buildings (the first hook: she climbs)
@@ -113,7 +117,7 @@ export const DRONE = {
   fireDelay: 0.4,      // data levels: seconds after it locks on before the first shot
   fireEvery: 0.85,     // seconds between shots
   shotSpeed: 520,      // px/s: fast, but she can dodge if she keeps moving
-  hitDamage: 0.25,     // of her bar, per hit
+  hitDamage: 0.25,     // of her health, per hit
   spread: 0.05,        // radians of wobble in its aim
   // A level can set any drone's every, damage, aim2 (0–1: how far it leads her) and spread to make it harder,
   // and how well it finds her: cone (length), width (half-angle), spot (seconds to lock on), edge, hear (× noise range),
@@ -266,7 +270,7 @@ export function createGame(c = course()) {
       x: c.start.x, y: c.start.y - P.halfH, vx: 0, vy: 0, face: 1,
       state: 'ground', rope: null, hook: null, swimT: 0, landT: 0,
       checkpoint: { x: c.start.x, y: c.start.y - P.halfH },
-      spotted: 0, caughtT: 0, air: P.breath, heat: 1,
+      spotted: 0, caughtT: 0, air: P.breath, heat: 1, health: 1,
     },
     drones: c.drones.map((d, i) => ({ ...d, waiting: (c.scenes || []).some((q) => q.drone === i), x: d.startX ?? d.x0, dir: 1, phase: 0, aim: 0, lock: 0, down: 0, fallY: 0, vy: 0, cone: d.cone ?? DRONE.coneLen, stun: 0, search: 0, tx: 0, ty: 0, mood: 'patrol' })),
     finds: (c.collectibles || []).map((q) => ({ ...q, got: false, gotT: 0 })),
@@ -356,6 +360,7 @@ export function pickTarget(g, dir) {
 // The d-pad. dx: -1 left, 1 right. dy: -1 up, 1 down. A fresh press of
 // left or right is remembered (tapX) so a wall or pole can turn it into a
 // jump that way; holding it doesn't keep jumping.
+export function setWalk(g, on) { g.walking = !!on; }   // the d-pad's inner arrows (or Shift): walk, not run
 export function setPad(g, dx, dy) {
   const h = g.hero;
   if (dx && dx !== g.dir) g.tapX = dx;
@@ -662,7 +667,12 @@ export function step(g, dt) {
     else if ((h.soaked = soaked(g))) h.heat -= dt / (P.coldTime * P.sprayCold);   // a sprinkler's cold spray
     else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
     else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
-    if (h.heat <= 0) { g.events.push('numb'); respawn(g); return; }
+    // Health: empty heat eats it; it only comes back, slowly, at full heat while she's calm (never running, swimming, swinging).
+    if (h.heat <= 0) { h.heat = 0; h.health -= dt / P.numbTime; h.freezing = true; } else h.freezing = false;
+    const calm = (h.state === 'ground' && !h.slide && !h.roll && (h.crouch || Math.abs(h.vx) <= P.walk * P.walkSlow + 5)) || h.state === 'climb' || h.state === 'perch';
+    h.healing = h.heat >= 1 && calm && h.health < 1;
+    if (h.healing) h.health = Math.min(1, h.health + dt / P.healTime);
+    if (h.health <= 0) { g.events.push('numb'); respawn(g); return; }
     // A downed power line, live on the wet grass: touch it and she's thrown back to the last roof.
     for (const w of g.c.wires || []) if (h.x + P.halfW > w.x0 && h.x - P.halfW < w.x1 && h.y + P.halfH > w.y - 8 && h.y - P.halfH < w.y + 4) { g.events.push('shock'); if (w.back) h.checkpoint = { ...h.checkpoint, ...w.back }; respawn(g); return; }
     // Levers: touch one and it's pulled; it shows or hides pieces of the level (a fire truck's ladder goes up).
@@ -787,7 +797,7 @@ export function step(g, dt) {
   } else {
     if (h.slide) h.vx *= Math.max(0, 1 - P.slideFriction * dt);   // sliding: no steering, slowing down
     else if (h.roll) { /* rolling: keeps her speed */ }
-    else if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * (h.crouch ? P.crawlSpeed : wading(g) ? P.wadeSpeed : P.walk) - h.vx));
+    else if (dir) h.vx += Math.max(-P.walkAccel * dt, Math.min(P.walkAccel * dt, dir * (h.crouch ? P.crawlSpeed : (wading(g) ? P.wadeSpeed : P.walk) * (g.walking ? P.walkSlow : 1)) - h.vx));   // (walking: the inner arrows)
     else h.vx *= Math.max(0, 1 - P.walkFriction * dt);
     h.vy = 0;
   }
@@ -992,7 +1002,7 @@ function stepSwim(g, dt) {
   if (pinned) rest = minY;
   h.vy += (rest - h.y) * 30 * dt; h.vy *= Math.max(0, 1 - 6 * dt);
   const dir = g.dir || 0;
-  if (dir) h.vx += (dir * P.swimSpeed - h.vx) * Math.min(1, 4 * dt);
+  if (dir) h.vx += (dir * P.swimSpeed * (h.freezing ? P.numbSwim : 1) - h.vx) * Math.min(1, 4 * dt);   // (freezing: she can barely swim)
   else h.vx *= Math.max(0, 1 - 3 * dt);
   h.x += h.vx * dt; h.y += h.vy * dt;
   if (h.y < minY) { h.y = minY; h.vy = Math.max(0, h.vy); }
@@ -1378,7 +1388,7 @@ export function respawn(g) {
   if (cw) { g.waterY = cw.y; g.surge.k = cw.k; g.surge.active = cw.active && { ...cw.active }; floatAll(g); }
   for (const q of g.solids) q.broken = false;
   applyLevers(g);   // (levers stay pulled)
-  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, hurtT: 0, warmWait: 0, peakY: h.checkpoint.y, spent: false, crouch: false, slide: null, roll: null });
+  Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, health: 1, hurtT: 0, warmWait: 0, peakY: h.checkpoint.y, spent: false, crouch: false, slide: null, roll: null });
   if (g.shots) g.shots.length = 0;
   // The drones calm down: back to patrolling their lanes.
   for (const d of g.drones) {
@@ -1467,9 +1477,9 @@ function stepShots(g, dt) {
     }
     if (Math.abs(q.x - h.x) < P.halfW + 3 && q.y > top && q.y < bot && h.state !== 'caught') {
       if (!(h.hurtT > 0)) {
-        h.heat -= q.dmg ?? DRONE.hitDamage; h.hurtT = 0.5; h.warmWait = 2; g.events.push('hit');
+        h.health -= q.dmg ?? DRONE.hitDamage; h.hurtT = 0.5; h.warmWait = 2; g.events.push('hit');
         if (h.state === 'ground' || h.state === 'air') h.vx += Math.sign(q.vx) * 140;
-        if (h.heat <= 0) { g.events.push('down'); respawn(g); }
+        if (h.health <= 0) { g.events.push('down'); respawn(g); }
       }
       return false;
     }

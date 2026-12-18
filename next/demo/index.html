@@ -58,7 +58,11 @@
   #pad div { position: absolute; width: 50px; height: 50px; border-radius: 12px; display: grid; place-items: center; color: rgba(255,248,236,.62); font-size: 19px; text-shadow: 0 1px 2px rgba(0,0,0,.45); transition: color .2s, background .2s; }
   #pad div.hintOn { color: rgba(255,226,160,.95); animation: nudge 1.2s ease-in-out infinite; }
   @keyframes nudge { 50% { transform: translateY(-3px); } }
-  #padU { left: 50px; top: 4px; } #padD { left: 50px; bottom: 4px; } #padL { left: 4px; top: 50px; } #padR { right: 4px; top: 50px; }
+  #padU { left: 50px; top: 4px; } #padD { left: 50px; bottom: 4px; } #padL { left: 2px; top: 50px; width: 34px !important; } #padR { right: 2px; top: 50px; width: 34px !important; }
+  /* Walk (inner, single chevron) and run (outer, double): the faint ring is where one turns into the other. */
+  #pad div.w { width: 30px; height: 50px; top: 50px; font-size: 22px; color: rgba(255,248,236,.5); }
+  #padLw { left: 38px; } #padRw { right: 38px; }
+  #pad #walkRing { left: 37px; top: 37px; width: 76px; height: 76px; border-radius: 50%; border: 1px dashed rgba(255,248,236,.18); background: none; pointer-events: none; }
   #pad div.on { background: rgba(255,248,236,.28); color: rgba(255,248,236,.95); }
   #jump, #hook { border-radius: 50%; background: rgba(24,30,38,.12); border: 1.5px solid rgba(255,248,236,.26); color: rgba(255,248,236,.7); display: grid; place-items: center; font-size: 28px; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
   #jump.on, #hook.on { background: rgba(255,248,236,.3); color: rgba(255,248,236,.95); }
@@ -88,14 +92,14 @@
 </style>
 <script type="importmap">
 { "imports": {
-  "../swing/swing.js": "../swing/swing.js?v=d75",
-  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d75",
-  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d75",
-  "../swing/sound.js": "../swing/sound.js?v=d75",
-  "../swing/tune.js": "../swing/tune.js?v=d75",
-  "./level.js": "./level.js?v=d75",
-  "./rooms.js": "./rooms.js?v=d75",
-  "./main.js": "./main.js?v=d75"
+  "../swing/swing.js": "../swing/swing.js?v=d76",
+  "../swing/rigmotion.js": "../swing/rigmotion.js?v=d76",
+  "../swing/rig/pivots.js": "../swing/rig/pivots.js?v=d76",
+  "../swing/sound.js": "../swing/sound.js?v=d76",
+  "../swing/tune.js": "../swing/tune.js?v=d76",
+  "./level.js": "./level.js?v=d76",
+  "./rooms.js": "./rooms.js?v=d76",
+  "./main.js": "./main.js?v=d76"
 } }
 </script>
 </head>
@@ -110,7 +114,7 @@
   <div id="paused">PAUSED</div>
   <div id="mini"><div class="box"><div class="say"></div><div class="stage"></div><div class="dots"></div></div></div>
   <div id="tune"><header><span>Tune</span><button id="tuneClose">Done</button></header><div id="tuneRows"></div><textarea id="tuneOut" readonly></textarea><footer><button id="tuneReset">Reset all</button><button id="tuneCopy">Copy numbers</button></footer></div>
-  <div class="ctl" id="pad"><div id="padU">▲</div><div id="padL">◀</div><div id="padR">▶</div><div id="padD">▼</div></div>
+  <div class="ctl" id="pad"><div id="walkRing"></div><div id="padU">▲</div><div id="padL">«</div><div id="padR">»</div><div id="padD">▼</div><div id="padLw" class="w">‹</div><div id="padRw" class="w">›</div></div>
   <div class="ctl" id="jump">⤒</div>
   <div id="hint">Blockout · grey hooks · dark is slick · brown snaps · the water rises when you move on</div>
   <div id="rooms"></div>
@@ -118,8 +122,8 @@
   <div id="air"></div>
   <div id="flash"></div>
   <div id="card"><div><b>Rescued</b><span>End of the demo level.</span><br><button id="again">Play again</button></div></div>
-  <div id="build">build d75</div>
+  <div id="build">build d76</div>
 </div>
-<script type="module" src="./main.js?v=d75"></script>
+<script type="module" src="./main.js?v=d76"></script>
 </body>
 </html>

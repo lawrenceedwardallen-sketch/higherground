@@ -424,16 +424,27 @@ console.log('crawl: passed');
   assert.ok(one.hero.state === 'ground' && one.hero.crouch, 'one press just gets her down low');
 }
 console.log('climb down: passed');
-// Heat: swimming uses it up (numb: back to the last roof); a roof warms her.
+// Heat: swimming uses it up; empty, it eats her health (numb at zero: back to the last roof); a roof warms her.
+// Health comes back only at full heat while she's calm, and slowly.
 {
   const g = S.createGame(level());
   put(g, { x: 400, y: 12, state: 'swim' });
-  run(g, 3);
-  assert.ok(g.hero.state === 'swim' && Math.abs(g.hero.heat - (1 - 3 / S.P.coldTime)) < 0.05, `heat drains in the water (${g.hero.heat.toFixed(2)})`);
-  run(g, S.P.coldTime - 2.8);
-  assert.ok(g.events.includes('numb') && g.hero.state === 'ground' && g.hero.heat === 1, 'numb: back on the roof, warm');
+  run(g, 2);
+  assert.ok(g.hero.state === 'swim' && Math.abs(g.hero.heat - (1 - 2 / S.P.coldTime)) < 0.05, `heat drains in the water (${g.hero.heat.toFixed(2)})`);
+  run(g, S.P.coldTime - 2 + S.P.numbTime * 0.5);
+  assert.ok(g.hero.state === 'swim' && g.hero.heat === 0 && Math.abs(g.hero.health - 0.5) < 0.06 && g.hero.freezing, `empty heat eats health (${g.hero.health.toFixed(2)})`);
+  run(g, S.P.numbTime * 0.5 + 0.2);
+  assert.ok(g.events.includes('numb') && g.hero.state === 'ground' && g.hero.heat === 1 && g.hero.health === 1, 'numb: back on the roof, warm and whole');
   put(g, { heat: 0.2 }); run(g, 1.5);
   assert.ok(g.hero.heat > 0.65, `warming up on the roof (${g.hero.heat.toFixed(2)})`);
+  put(g, { heat: 1, health: 0.5, vx: 0 }); run(g, 9);
+  assert.ok(Math.abs(g.hero.health - (0.5 + 9 / S.P.healTime)) < 0.02, `heals slowly standing still (${g.hero.health.toFixed(3)})`);
+  put(g, { heat: 0.9, health: 0.5 }); run(g, 0.1);
+  assert.ok(g.hero.health === 0.5, 'no healing below full heat');
+  put(g, { heat: 1, health: 0.5, x: -90, y: -122, state: 'ground' }); S.setPad(g, 1, 0); run(g, 0.25); const h0 = g.hero.health; run(g, 0.35);
+  assert.ok(g.hero.health === h0, 'no healing while running');
+  S.setWalk(g, true); run(g, 0.6); const vw = g.hero.vx; S.setPad(g, 0, 0); S.setWalk(g, false);
+  assert.ok(g.hero.health > h0 && Math.abs(vw - S.P.walk * S.P.walkSlow) < 5, `walking heals, at half speed (${vw.toFixed(0)})`);
 }
 console.log('heat: passed');
 // Drones: a noise brings one over (suspicious); the edge of the light only
@@ -473,7 +484,7 @@ console.log('drone moods: passed');
 }
 console.log('hidden: passed');
 // Seen long enough, a drone shoots (no instant catch): hits take a quarter
-// of her bar; empty, she's back on the last roof. Cover stops the shots.
+// of her health; empty, she's back on the last roof. Cover stops the shots.
 {
   const lv = (extra) => level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }], drones: [{ x0: 300, x1: 301, y: -380 }], ...extra });
   const g = S.createGame(lv()); g.rng = () => 0.5;
@@ -483,8 +494,8 @@ console.log('hidden: passed');
   assert.ok(g.hero.state !== 'caught' && g.events.includes('shot'), 'shooting, not catching');
   run(g, 2.5);
   assert.ok(g.events.includes('hit'), 'hit');
-  run(g, 0.6);
-  assert.ok(g.events.includes('down') && Math.abs(g.hero.x - 40) < 30, `out of heat: back on the last roof (x ${Math.round(g.hero.x)})`);
+  run(g, 1.4);   // (she heals a hair between hits, at full heat: a fifth hit)
+  assert.ok(g.events.includes('down') && Math.abs(g.hero.x - 40) < 30, `out of health: back on the last roof (x ${Math.round(g.hero.x)})`);
   const c = S.createGame(lv({ blocks: [{ x: 250, y: -170, w: 100, h: 44 }], cover: [{ x: 250, y: -170, w: 100, h: 44 }] }));
   put(c, { x: 300, y: -122, state: 'ground', crouch: true }); S.setPad(c, 0, 1);
   c.hero.spotted = 1; c.drones[0].lock = 0.6; c.drones[0].cool = 0;

@@ -255,7 +255,7 @@ function level4() {
   P_.push({ x: 36620, w: 300, top: -20, bottom: 40, kind: 'dock' });
   P_.push({ x: 36940, w: 170, top: -8, bottom: 40, kind: 'boat' });
   // The last find: out past the boat in the open water, seen only while swimming. There and back takes nearly all her heat.
-  collectibles.push({ x: 37500, y: 12, id: 'l4-out', swim: true });
+  collectibles.push({ x: 37465, y: 12, id: 'l4-out', swim: true });
 
   // Sections: [from x, name, where to start it (x, the top she stands on), dev checkpoint label]. The readout names
   // every section; the dev bar shows only the few with a label.
