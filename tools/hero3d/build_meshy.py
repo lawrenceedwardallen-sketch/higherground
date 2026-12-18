@@ -165,7 +165,9 @@ elif MODE == 'still':
     for i, (nm, f) in enumerate(ANIMS and [a.split(':') for a in ANIMS] or [('Idle_Loop', '0'), ('Jog_Fwd_Loop', '5'), ('Jump_Loop', '10')]):
         play(nm, float(f)); shot(f"{OUT}/still_{i}.png")
 else:
-    RATE = {'Idle_Loop': 12, 'Jump_Loop': 12}
+    # Frames per 24 of the library's frames: the runs are sampled at 48 (60 a
+    # second played back) so they don't judder on a 60 Hz screen.
+    RATE = {'Idle_Loop': 12, 'Jump_Loop': 12, 'Jog_Fwd_Loop': 48, 'Walk_Loop': 48}
     for nm in ANIMS:
         a, _src = find_action(nm); f0, f1 = a.frame_range
         fps = RATE.get(nm, 24); n = max(1, round((f1 - f0) / 24 * fps)); loop = nm.endswith('Loop')

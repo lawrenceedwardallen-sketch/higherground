@@ -22,13 +22,15 @@ ground = CH - GP - y0          # ground line inside the cropped cell
 idle = frames['Idle_Loop'][0][:, :, 3] > 8
 ys = np.nonzero(idle.any(1))[0]
 standH = int(ys.max() - ys.min() + 1)   # hood top to sole, standing
-out = {'w': w, 'h': h, 'ax': int(CW // 2 - x0), 'ground': int(ground), 'standH': standH, 'anims': {}}
+COLS = max(1, 4096 // w)   # rows of frames, at most 4096 px wide: safe on any phone GPU
+out = {'w': w, 'h': h, 'cols': COLS, 'ax': int(CW // 2 - x0), 'ground': int(ground), 'standH': standH, 'anims': {}}
 for nm, fr in frames.items():
     a = m['anims'][nm]
-    strip = Image.new('RGBA', (w * len(fr), h))
+    rows = (len(fr) + COLS - 1) // COLS
+    strip = Image.new('RGBA', (w * min(len(fr), COLS), h * rows))
     bottoms, feet = [], []
     for i, f in enumerate(fr):
-        strip.paste(Image.fromarray(f[y0:y1, x0:x1]), (i * w, 0))
+        strip.paste(Image.fromarray(f[y0:y1, x0:x1]), ((i % COLS) * w, (i // COLS) * h))
         al = f[:, :, 3] > 8
         rows = np.nonzero(al.any(1))[0]; b = int(rows.max())
         bottoms.append(int(b + 1 - y0))

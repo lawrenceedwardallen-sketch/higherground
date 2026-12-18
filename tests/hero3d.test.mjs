@@ -8,8 +8,10 @@ for (const n of names) {
   const a = m.anims[n]; assert.ok(a, n);
   const img = fs.readFileSync(new URL(`${n}.webp`, dir));   // VP8X: 24-bit width-1, height-1
   assert.strictEqual(img.toString('ascii', 12, 16), 'VP8X', `${n} is an extended WebP`);
-  assert.strictEqual(img.readUIntLE(24, 3) + 1, a.n * m.w, `${n} strip width`);
-  assert.strictEqual(img.readUIntLE(27, 3) + 1, m.h, `${n} strip height`);
+  const cols = Math.min(a.n, m.cols), rows = Math.ceil(a.n / m.cols);
+  assert.ok(cols * m.w <= 4096, `${n} sheet at most 4096 wide`);
+  assert.strictEqual(img.readUIntLE(24, 3) + 1, cols * m.w, `${n} sheet width`);
+  assert.strictEqual(img.readUIntLE(27, 3) + 1, rows * m.h, `${n} sheet height`);
   assert.strictEqual(a.bottom.length, a.n);
   assert.ok(a.fps > 0);
 }

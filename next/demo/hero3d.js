@@ -20,7 +20,8 @@ export function spriteSet(name, M_PER_STAND = 1.90) {
   // Draw at the current transform: origin at the feet, facing right, `height` world units tall.
   set.draw = (ctx, fr, height) => {
     const m = set.meta, k = height / m.standH;
-    ctx.drawImage(set.img[fr.name], fr.f * m.w, 0, m.w, m.h, -m.ax * k, -fr.anchorY * k, m.w * k, m.h * k);
+    const c = m.cols || 1e9;
+    ctx.drawImage(set.img[fr.name], (fr.f % c) * m.w, Math.floor(fr.f / c) * m.h, m.w, m.h, -m.ax * k, -fr.anchorY * k, m.w * k, m.h * k);
   };
   return set;
 }
