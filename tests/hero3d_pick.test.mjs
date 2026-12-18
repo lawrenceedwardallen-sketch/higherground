@@ -18,8 +18,8 @@ const cases = {
   wallDown: { state: 'climb', wall: { side: -1 }, vy: 77 }, mantle: { state: 'mantle', mantle: { t: 0.2, dur: 0.5, side: 1 } },
   boosted: { state: 'mantle', mantle: { t: 0.2, dur: 0.5, side: 1, boost: true }, boostLift: 0.5 },
   rope: { state: 'swing', rope: { x: 0, y: -200, len: 260 } }, zip: { state: 'air', zip: { x: 300, y: -100 } },
-  parasol: { state: 'air', parasol: true }, roll: { roll: { t: 0.2 } }, slide: { slide: { t: 0.1 }, vx: 200 },
-  slideOn: { slide: { t: 0.6 }, vx: 200 }, throw: { hook: { t: 0.05, dur: 0.3 } }, caught: { state: 'caught' }, perch: { state: 'perch' },
+  parasol: { state: 'air', parasol: true }, roll: { roll: { t: 0.2 } }, slide: { slide: { t: 0.1 }, vx: 200, crouch: true },
+  slideOn: { slide: { t: 0.6 }, vx: 200, crouch: true }, throw: { hook: { t: 0.05, dur: 0.3 } }, caught: { state: 'caught' }, perch: { state: 'perch' },
 };
 for (const [name, c] of Object.entries(cases)) {
   const st = H3.createState();
@@ -31,7 +31,8 @@ for (const [name, c] of Object.entries(cases)) {
   assert.ok(Number.isFinite(fr.anchorY) && (fr.ax === undefined || Number.isFinite(fr.ax)), `${name}: anchor`);
   if (fr.rot !== undefined) assert.ok(Number.isFinite(fr.rot), `${name}: rotation`);
 }
-assert.strictEqual(H3.pick(H3.createState(), { ...base, crouch: true }, g, 1 / 60, 60, P), null, 'the crawl falls back to the rig');
+{ const st = H3.createState(); const fr = H3.pick(st, { ...base, crouch: true, vx: 60 }, g, 1 / 60, 60, P); assert.strictEqual(fr.name, 'Crawl_Loop', 'the army crawl');
+  const up = H3.pick(st, { ...base }, g, 1 / 60, 60, P); assert.strictEqual(up.name, 'LayToIdle', 'getting up off her belly'); }
 // The rope turns her along it: hanging straight down, no turn; swung out, turned.
 const st = H3.createState();
 const down = H3.pick(st, { ...base, state: 'swing', rope: { x: 100, y: -200, len: 220 } }, g, 1 / 60, 60, P);

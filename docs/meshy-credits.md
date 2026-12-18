@@ -28,3 +28,7 @@ request_id so an unclear result never pays twice. Plan: Premium.
 Not used: Ladder Climb Finish (its root motion walks off the top; the pull-up clip covers the top of a ladder). 3 credits.
 | 2026-12-18 | Scientist anim: Climbing Down Wall (497) | 01a287d5-6b15-7389-8382-6792f020f143 | 3 | |
 | 2026-12-18 | Scientist anim: Fall from Bar (491) | 01a287d5-6d7c-76aa-b427-0ff239e4dbe4 | 3 | 3,127 |
+| 2026-12-18 | Motion from words: belly dive-slide | 01a287dd-26bc-77b8-b4dd-6d4958ae5768 | 10 | |
+| 2026-12-18 | Motion from words: army crawl | 01a287dd-2c41-7255-857a-1dcf1e7323ee | 10 | |
+| 2026-12-18 | Hero anim: belly slide applied | 01a287dd-f3dc-764e-936f-743a62d101e2 | 3 | |
+| 2026-12-18 | Hero anim: army crawl applied | 01a287de-3e11-75c9-b381-9302863a817a | 3 | 3,101 |

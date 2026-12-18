@@ -96,6 +96,7 @@ walk([b for b in arm.data.bones if not b.parent][0])
 
 DRIFT = {}
 CENTRE = {}
+PIN = set(os.environ.get('PIN', '').split(',')) - {''}
 INPLACE = set(os.environ.get('INPLACE', '').split(',')) - {''}
 def pelvis_at(a, f):
     ad = arm.animation_data or arm.animation_data_create()
@@ -115,6 +116,7 @@ def play(name, frame):
             mean = sum(ps, Vector()) / len(ps); CENTRE[name] = Vector((0, -mean.y, arm.data.bones['pelvis'].head_local.z - mean.z))
         p = pelvis_at(a, frame)
         loc = CENTRE[name].copy()
+        if name in PIN: loc.y = -p.y   # travel along the ground taken out frame by frame: the game moves her
         if name in DRIFT: loc -= DRIFT[name] * ((frame - f0) / max(1e-6, f1 - f0))
         arm.location = loc
         bpy.context.view_layer.update(); return

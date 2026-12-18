@@ -133,12 +133,26 @@ export function pick(st, h, g, dt, RIG_H, P) {
     return anchored(set, fr, 'hands', [h.x + (h.face || 1) * 3, h.y - P.handUp - 6]);
   }
   if (h.state === 'ground' && h.roll) { const fr = byProgress(set, st, 'Roll', h.roll.t / P.rollTime); return { ...fr, anchorY: set.meta.ground }; }
-  if (h.state === 'ground' && h.slide) {
-    const want = h.slide.t < 0.25 ? 'Slide_Start' : 'Slide_Loop';
-    const fr = want === 'Slide_Start' ? byProgress(set, st, want, h.slide.t / 0.25) : advance(set, st, want, dt, 1, 0);
-    return { name: fr.name, f: fr.f, anchorY: set.meta.ground };
+  if (h.state === 'ground' && h.slide && set.has('BellySlide')) {
+    // Running + ▼: a head-first dive onto her belly, sliding, coming to rest flat (at its own pace, held there).
+    const a = set.meta.anims.BellySlide;
+    st.anim = 'BellySlide'; st.prone = true;
+    const f = Math.min(Math.floor(h.slide.t * a.fps), Math.floor(a.n * 0.6));
+    return { name: 'BellySlide', f, anchorY: a.bottom[f] };   // (lowest point on the floor: the clip lies higher than it stands)
   }
-  if (h.state === 'ground' && h.crouch) return null;   // the army crawl: no clip for it yet
+  if (h.state === 'ground' && h.crouch && set.has('Crawl_Loop')) {
+    // Flat on her belly: the army crawl, as fast as she's going (held still when she stops).
+    st.prone = true;
+    const fr = advance(set, st, 'Crawl_Loop', dt, Math.min(2.2, Math.abs(h.vx) / 28), 0);
+    return { name: fr.name, f: fr.f, anchorY: Math.max(...fr.a.bottom) };   // one floor line for the whole cycle, so she doesn't bob
+  }
+  if (st.prone && h.state === 'ground' && !h.crouch) { st.prone = false; st.getUp = 0; }   // up off her belly
+  if (h.state !== 'ground') { st.prone = false; st.getUp = null; }
+  if (st.getUp != null && set.has('LayToIdle')) {
+    st.getUp += dt;
+    if (st.getUp > 0.45 || Math.abs(h.vx) > 60) st.getUp = null;
+    else { const fr = byProgress(set, st, 'LayToIdle', 0.35 + 0.65 * st.getUp / 0.45); return { ...fr, anchorY: set.meta.ground }; }
+  }
   if (h.state === 'ground' && h.hook && !h.rope) {    // throwing the hook from her feet
     const fr = byProgress(set, st, 'OverhandThrow', 0.35 + 0.45 * Math.min(1, h.hook.t / Math.max(1e-3, h.hook.dur)));
     return { ...fr, anchorY: set.meta.ground };
