@@ -539,7 +539,16 @@ function boat() {
     friend: { x: 230, y: -20 }, boat: { x: 480 }, boatTest: true, survivor: { x: 99999, y: 0 }, route: [[60, -40], [470, -40]] });
 }
 
-export const ROOMS = { level4, boat, tutorial, run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
+// The 3D-rendered hero (test): idle, walk, run, jump and land, with the old
+// cutout rig drawn a step behind her to compare.
+function hero3d() {
+  return base({ name: 'New hero (3D test)', hint: '◀ ▶ to walk and run, jump to jump', length: 2400,
+    start: { x: 200, y: -40 }, platforms: [roof(-240, 2900, -20, 'concrete'), { x: 900, w: 160, top: -90, bottom: -20, kind: 'shed' }, { x: 1400, w: 220, top: -130, bottom: -20, kind: 'shed' }],
+    zones: [{ x0: -1000, x1: 4000, y0: -2000, y1: 400, zoom: 2.4 }], water: { y: 200, surges: [] },
+    hero3d: true, survivor: { x: 99999, y: 0 }, route: [[200, -40], [2400, -40]] });
+}
+
+export const ROOMS = { level4, boat, hero3d, tutorial, run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
 // What the room bar offers. One thing at a time (Law): just the swing test.
 // The other rooms still open by name (?room=spacing and so on).
-export const ROOM_ORDER = ['level4', 'boat', 'tutorial', 'swing', 'parasol', 'first', 'drones', 'drones2', 'drones3', 'crawl', 'run'];
+export const ROOM_ORDER = ['level4', 'hero3d', 'boat', 'tutorial', 'swing', 'parasol', 'first', 'drones', 'drones2', 'drones3', 'crawl', 'run'];

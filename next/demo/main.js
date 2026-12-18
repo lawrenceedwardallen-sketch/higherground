@@ -6,6 +6,7 @@
 // dark blue-black is slick (the hook clinks off, no grip), brown is rotten
 // (holds one swing, then snaps).
 import { runEngine } from './engine.js';
+import * as H3 from './hero3d.js';
 import * as S from '../swing/swing.js';
 import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
@@ -37,6 +38,10 @@ for (const n of R.PIECES) {
 }
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
+// The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
+const BUILD = 'd80';
+let h3 = H3.createState(), h3loading = false;
+const hero3dOn = () => params.get('hero') === '3d' || (g && g.c && g.c.hero3d);
 
 // ---------- game ----------
 // ?room=<name> plays a test room (rooms.js); otherwise the demo level.
@@ -293,6 +298,17 @@ function drawHero(dt) {
   const sol = R.animate(anim, h, { dir: g.dir || 0, handUp: S.P.handUp, halfH: S.P.halfH, halfW: S.P.halfW }, Math.min(dt, 0.05));
   // Hidden: she's drawn dark. (Drawn into a small canvas and tinted there;
   // ctx.filter is far too slow on phones.)
+  let fr = null;
+  if (hero3dOn()) {
+    if (!h3loading) { h3loading = true; H3.load(BUILD); }
+    fr = H3.pick(h3, h, g, Math.min(dt, 0.05), R.RIG_H);
+    // The test room shows the old cutout rig beside her, a step behind.
+    if (fr && g.c.hero3d) {
+      ctx.save(); ctx.globalAlpha = 0.55; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.translate(sx(h.x - 48 * (anim.face || 1)), sy(h.y + S.P.halfH)); ctx.scale(s * anim.face, s); ctx.translate(0, -S.P.halfH);
+      R.draw(ctx, sol, rigImages); ctx.restore();
+    }
+  }
   const tgt = h.hidden ? heroBuf() : ctx;
   const ox = h.hidden ? sx(h.x) - HB / 2 : 0, oy = h.hidden ? sy(h.y) - HB / 2 : 0;
   if (h.hidden) { tgt.setTransform(DPR, 0, 0, DPR, 0, 0); tgt.clearRect(0, 0, HB, HB); }
@@ -302,8 +318,8 @@ function drawHero(dt) {
   tgt.translate(sx(h.x) - ox, sy(h.y + S.P.halfH) - oy);
   tgt.scale(s * anim.face, s);
   if (h.roll) { const c = -7; tgt.translate(0, c); tgt.rotate(Math.min(1, h.roll.t / S.P.rollTime) * Math.PI * 2); tgt.translate(0, -c); }   // the roll: once round her middle
-  tgt.translate(0, -S.P.halfH);
-  R.draw(tgt, sol, rigImages);
+  if (fr) H3.draw(tgt, fr, R.RIG_H);
+  else { tgt.translate(0, -S.P.halfH); R.draw(tgt, sol, rigImages); }
   tgt.restore();
   if (h.hidden) {
     tgt.save(); tgt.globalCompositeOperation = 'source-atop'; tgt.fillStyle = 'rgba(14,18,26,.68)'; tgt.fillRect(0, 0, HB, HB); tgt.restore();
@@ -980,7 +996,7 @@ function jumpTo(q) {
 function go(k) { room = k; history.replaceState(null, '', `?room=${k}${debug ? '&debug' : ''}`); restart(); roomBar(); $('hint').style.opacity = '1'; hideHint(); }
 $('restart').onclick = () => restart();
 $('again').onclick = () => restart();
-function restart() { talk = null; talkHint = null; talked.clear(); happened.clear(); parasolK = 0; const lvl = makeLevel(); baseP = baseP || { ...S.P }; Object.assign(S.P, baseP, lvl.tune || {}); g = S.createGame(lvl); anim = R.createAnimator(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
+function restart() { talk = null; talkHint = null; talked.clear(); happened.clear(); parasolK = 0; const lvl = makeLevel(); baseP = baseP || { ...S.P }; Object.assign(S.P, baseP, lvl.tune || {}); g = S.createGame(lvl); anim = R.createAnimator(); h3 = H3.createState(); marks.length = 0; padX = 0; padY = 0; keyX = 0; keyY = 0; $('card').style.display = 'none'; snapY = null; s = sBase; moveCamera(0, true); }
 // (No ▲ glow here: in front of a building she can almost always grab, so it said nothing.)
 
 // ---------- loop ----------
