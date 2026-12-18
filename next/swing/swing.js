@@ -737,12 +737,18 @@ export function step(g, dt) {
   const downPress = g.downPress; g.downPress = false;
   if (h.state !== 'ground') { h.slide = null; h.roll = null; }
   if (h.state === 'ground' && !h.rope && g.c.water) {
-    // ▼ standing at the top of a ladder: onto it, climbing down.
+    // ▼ standing by a ladder that goes down from here: onto it, climbing down.
     if (downPress && Math.abs(h.vx) < P.walk * 0.7) {
-      const lad = climbables(g).find((c) => c.post && c.box && !c.box.broken && c.box.block && c.box.block.kind === 'ladder' && Math.abs(c.top - (h.y + P.halfH)) < 24 && h.x > c.x0 - 34 && h.x < c.x1 + 34);
+      // (a ladder beside her that runs on down below her feet: its top at her feet, or up to a body's height above them, like the one leaning on the fire truck)
+      const feet = h.y + P.halfH;
+      const lad = climbables(g).find((c) => c.post && c.box && !c.box.broken && c.box.block && c.box.block.kind === 'ladder' && c.top <= feet + 24 && c.top >= feet - 80 && c.bottom > feet + 30 && h.x > c.x0 - 34 && h.x < c.x1 + 34);
       if (lad) {
-        const side = (lad.x0 + lad.x1) / 2 >= h.x ? 1 : -1;
-        h.crouch = false; h.vx = 0; h.y = lad.top + P.halfH + 8;
+        // Which side of it she climbs on: hers, unless that puts her in what she's standing on (then round the other side).
+        const y0 = Math.max(h.y, lad.top + P.halfH + 8), clear = (sd, y) => { const x = (sd > 0 ? lad.x0 : lad.x1) - sd * P.halfW;
+          return !g.boxes.some((b) => b.plat && !b.broken && b.y0 < feet + 30 && x + P.halfW > b.x0 && x - P.halfW < b.x1 && lad.bottom > b.y0 + 2 && y - P.halfH < b.y1); };   // (all the way down to the ground she'll step off onto)
+        let side = (lad.x0 + lad.x1) / 2 >= h.x ? 1 : -1, y = y0;
+        found: for (const sd of [side, -side]) for (let dy = 0; dy <= 40; dy += 4) if (clear(sd, y0 + dy)) { side = sd; y = y0 + dy; break found; }   // (a little lower, if that's what clears her head)
+        h.crouch = false; h.vx = 0; h.y = y; g.events.push('ladderon');
         startClimb(g, { x: side > 0 ? lad.x0 : lad.x1, side, top: lad.top, bottom: lad.bottom, ledge: null, post: true, x0: lad.x0, x1: lad.x1, ladder: true });
         return;
       }
@@ -1370,7 +1376,11 @@ function stepClimb(g, dt) {
     if (!blocked) h.y = ny;
   }
   else if (vd > 0) {                                        // down
+    const feet0 = h.y + P.halfH;
     h.y += P.climbSpeed * 1.4 * dt;
+    // Climbing down past something under her (the fire truck beside the ladder): she steps off onto it.
+    const under = w.post && g.boxes.find((b) => b.plat && !b.broken && h.x + P.halfW > b.x0 + 2 && h.x - P.halfW < b.x1 - 2 && feet0 <= b.y0 + 1 && h.y + P.halfH >= b.y0);
+    if (under) { h.y = under.y0 - P.halfH; h.state = 'ground'; h.wall = null; h.vx = 0; h.vy = 0; h.landT = 0.1; return; }
     if (h.y + P.halfH >= Math.min(w.bottom, g.waterY) - 1) {   // the bottom: let go (into the water, or onto a roof)
       h.state = 'air'; h.wall = null; h.vx = 0; h.vy = 40; h.kickT = 0.25; return;
     }

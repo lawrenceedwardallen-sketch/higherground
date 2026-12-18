@@ -74,7 +74,10 @@ for (const rel of [0.5, 1, 2, 3]) {
   const lad = g.boxes.find((b) => b.block && b.block.showIf === 'firetruck'); run(g, 1); assert.ok(!lad.broken && lad.y0 > -300, `still rising (${lad.y0})`); run(g, 2);
   assert.equal(Math.round(lad.y0), -320);
   Object.assign(h, { x: 9200, y: -342, state: 'ground', vx: 0 }); S.setPad(g, 0, 1); S.step(g, DT); assert.equal(h.state, 'climb', '▼ at the top of a ladder');
-  run(g, 8); S.setPad(g, 0, 0); assert.ok(h.y > -20, `down the ladder (${h.y})`); }
+  run(g, 8); S.setPad(g, 0, 0); assert.ok(h.state === 'ground' && Math.round(h.y) === -82, `down the ladder onto the truck (${h.y})`);
+  // and from the truck, ▼ by the ladder: round it and down into the garage (the street under the building).
+  const t = fresh(), th = t.hero; Object.assign(th, { x: 9160, y: -82, state: 'ground', vx: 0 }); S.setPad(t, 0, 1); S.step(t, DT); assert.equal(th.state, 'climb');
+  run(t, 3); S.setPad(t, 0, 0); run(t, 0.5); assert.ok(th.state === 'ground' && th.y > -20 && th.x > 9165, `into the garage, past the truck (${th.x}, ${th.y})`); }
 // A car alarm: walking across the roof is gentle; running across sets it off.
 { for (const [walk, want] of [[true, false], [false, true]]) { const g = fresh(), h = g.hero; Object.assign(h, { x: 12760, y: -46, state: 'ground', vx: 0 });
     S.setWalk(g, walk); S.setPad(g, 1, 0); let alarm = false; for (let i = 0; i < 90; i++) { S.step(g, DT); alarm ||= g.events.includes('alarm'); g.events.length = 0; }
