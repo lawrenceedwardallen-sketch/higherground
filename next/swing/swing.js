@@ -127,6 +127,7 @@ export const DRONE = {
   // and how well it finds her: cone (length), width (half-angle), spot (seconds to lock on), edge, hear (× noise range),
   // searchTime, sweepRate, speed. Table in docs/design.md.
   body: 44,            // px from its lamp back to the middle of its shell (the drone is 144 px long with its tail)
+  wakeR: 650,          // a drone locked on to her wakes sleepers this close to it (Law: an angry drone nearby wakes them)
   edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 
@@ -1627,6 +1628,16 @@ function stepDrones(g, dt) {
 // (locked on, following her). A hooked drone is stunned: no light.
 function stepDronesData(g, dt) {
   const h = g.hero;
+  // An angry drone (locked on to her) wakes any sleeper near it, and the sleeper comes to look where she is.
+  for (const a of g.drones) {
+    if (!(a.lock > 0) || a.scene || a.down > 0 || a.stun > 0 || a.asleep) continue;
+    for (const d of g.drones) {
+      if (!d.asleep || d === a || Math.hypot(d.x - a.x, d.y - a.y) > DRONE.wakeR) continue;
+      d.asleep = false; d.waiting = false;
+      d.search = (d.searchTime ?? DRONE.search) * 1.6; d.tx = h.x; d.ty = h.y; d.rush = 2.4;
+      g.events.push('woken'); d.heardT = 1;
+    }
+  }
   for (const d of g.drones) {
     const spd = d.speed ?? DRONE.speed, srch = d.searchTime ?? DRONE.search;
     if (d.stun > 0) {

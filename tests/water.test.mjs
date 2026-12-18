@@ -674,3 +674,14 @@ console.log('drone facing: passed');
   assert.ok(w.hero.heat > 0.3, `heat comes back in a drone's light (${w.hero.heat.toFixed(2)})`);
 }
 console.log('death resets the world; heat under a light: passed');
+// An angry drone (locked on) wakes sleepers near it; a far one sleeps on.
+{
+  const g = S.createGame(level({ drones: [{ x0: 300, x1: 301, y: -300 }, { x0: 700, x1: 701, y: -300, asleep: true }, { x0: 2500, x1: 2501, y: -300, asleep: true }] }));
+  g.drones[0].lock = 2;
+  S.step(g, DT);
+  assert.ok(!g.drones[1].asleep && g.drones[1].search > 0, 'the near sleeper wakes and comes looking');
+  assert.ok(g.drones[2].asleep, 'a far one sleeps on');
+  const q = S.createGame(level({ drones: [{ x0: 300, x1: 900, y: -300 }, { x0: 700, x1: 701, y: -300, asleep: true }] }));
+  S.step(q, DT); assert.ok(q.drones[1].asleep, 'a calm drone nearby wakes nobody');
+}
+console.log('angry drones wake sleepers: passed');
