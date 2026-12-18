@@ -232,6 +232,7 @@ function level4() {
   [30360, 30880, 31400, 31920].forEach((x) => awning(x - 75, 150, -90));          // the covered walkway: dry, and out of the light
   SPR.forEach((x) => B.push({ x: x - 40, y: -360, w: 80, h: 10, kind: 'branch' }));   // trees over the sprinklers
   drones.push({ x0: 30000, x1: 32300, y: -400, ...med });
+  drones.push({ x0: 30620, x1: 30621, y: -400, asleep: true }, { x0: 31660, x1: 31661, y: -400, asleep: true });   // two asleep in the trees: the sprinklers' hiss covers her, until they pause
   // The downed line: the grass is wet and live a long way. Across it: swing from a tree, land on a post, hook the next tree.
   const WX0 = 32800, WX1 = WIRE_END;
   const wires = [{ x0: WX0, x1: WX1, y: -90, back: { x: WX0 - 90, y: -112 } }];
@@ -519,7 +520,15 @@ function surfaces() {
     survivor: { x: 2060, y: -300 } });
 }
 
-export const ROOMS = { level4, tutorial, run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
+// The boat engine on its own, to tune it: he's by the boat; walk up to it with him and start it.
+// Started, step away and back to go again.
+function boat() {
+  return base({ name: 'Boat engine', hint: 'Walk to the boat with him. Started? Step away and back to go again.', length: 900,
+    start: { x: 60, y: -40 }, platforms: [{ x: -240, w: 620, top: -20, bottom: 40, kind: 'dock' }, { x: 400, w: 170, top: -8, bottom: 40, kind: 'boat' }],
+    friend: { x: 180, y: -20 }, boat: { x: 480 }, boatTest: true, survivor: { x: 99999, y: 0 }, route: [[60, -40], [470, -40]] });
+}
+
+export const ROOMS = { level4, boat, tutorial, run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };
 // What the room bar offers. One thing at a time (Law): just the swing test.
 // The other rooms still open by name (?room=spacing and so on).
-export const ROOM_ORDER = ['level4', 'tutorial', 'swing', 'parasol', 'first', 'drones', 'drones2', 'drones3', 'crawl', 'run'];
+export const ROOM_ORDER = ['level4', 'boat', 'tutorial', 'swing', 'parasol', 'first', 'drones', 'drones2', 'drones3', 'crawl', 'run'];

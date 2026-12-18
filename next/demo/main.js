@@ -536,7 +536,7 @@ function drawFriend(now) {
       return;
     }
     // Hanging (or dropping): body under his hands, arms up to the edge.
-    const handY = f.pose === 'hang' ? E : Math.min(Y - 52 * k, E);
+    const handY = f.pose === 'hang' ? E : Y - 56 * k;   // letting go: hands up over his head, not still on the edge
     ctx.fillStyle = '#b5873f'; ctx.fillRect(X - 7 * k, Y - 40 * k, 14 * k, 26 * k);
     ctx.fillStyle = '#e1c4a2'; ctx.beginPath(); ctx.arc(X + fc * 2 * k, Y - 46 * k, 6 * k, 0, 7); ctx.fill();
     ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X - 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k - 3 * k, handY); ctx.moveTo(X + 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k + 3 * k, handY); ctx.stroke();
@@ -568,7 +568,7 @@ function runMini() {
   const done = (n) => { dots.textContent = '● '.repeat(n) + '○ '.repeat(3 - n); };
   const finish = () => {
     buzz([60, 40, 60, 40, 200]); say.textContent = 'It catches.'; stage.innerHTML = '';
-    setTimeout(() => { el.style.display = 'none'; g.mini = null; g.rescued = true; g.events.push('rescued'); }, 1200);
+    setTimeout(() => { el.style.display = 'none'; g.mini = null; if (g.c.boatTest) { g.miniCool = true; return; } g.rescued = true; g.events.push('rescued'); }, 1200);
   };
   const pull = () => {
     done(2); say.textContent = 'Pull the cord'; stage.innerHTML = '<div class="cord"><div class="handle"></div></div>';

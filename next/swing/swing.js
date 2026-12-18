@@ -1193,7 +1193,8 @@ function stepFriend(g, dt) {
   }
   // The boat.
   const bt = c.boat;
-  if (bt && !g.mini && !g.rescued && h.state === 'ground' && Math.abs(h.x - bt.x) < 90 && Math.abs(f.x - h.x) < 220) { g.mini = { step: 0 }; g.events.push('mini'); }
+  if (g.miniCool && bt && Math.abs(h.x - bt.x) > 150) g.miniCool = false;   // (test room: step away to go again)
+  if (bt && !g.mini && !g.miniCool && !g.rescued && h.state === 'ground' && Math.abs(h.x - bt.x) < 90 && Math.abs(f.x - h.x) < 220) { g.mini = { step: 0 }; g.events.push('mini'); }
 }
 // Pieces that a lever shows (showIf) or hides (hideIf): hidden ones count as broken (not drawn, not solid, not hookable).
 export function applyLevers(g) {
@@ -1379,7 +1380,7 @@ export function collide(g, ox, oy, nx, ny) {
     if (b.broken || b.ghost) continue;
     const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
     const inX = nx + P.halfW > l && nx - P.halfW < r;
-    const wall = b.plat && (b.plat.wall || b.kind === 'lawn');   // ground and real walls: never passed in front of
+    const wall = b.plat && (b.plat.wall || SOLID_KINDS.has(b.kind));   // ground and real walls: never passed in front of
     if (roped && b.plat && !wall) { if (inX && oy + P.halfH <= t + 1 && out.y + P.halfH >= t) { out.y = t - P.halfH; out.landed = true; out.box = b; out.platform = b.plat; } continue; }
     // Landing: feet cross the top from above.
     const feetOld = oy + P.halfH, feetNew = out.y + P.halfH;
@@ -1453,6 +1454,9 @@ function stepShots(g, dt) {
   });
 }
 // Sprinklers on a timer (on, off seconds; phase): running, their spray soaks her within reach, unless something's over her.
+// Ground-level pieces she can't be in front of (flying, swinging): the ground, rubble, posts, sheds, a plinth.
+const SOLID_KINDS = new Set(['lawn', 'rubble', 'post', 'shed', 'plinth']);
+
 export function sprayOn(g, q) { const c = q.on + q.off; return ((g.t + (q.phase || 0)) % c + c) % c < q.on; }
 function soaked(g) {
   const h = g.hero;
