@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d91 (2026-12-18)
+## Latest: d92 (2026-12-18)
+
+Level 4 runs with the 3D hero, scientist and drones (d92; `?hero=rig` for the old figure). Law is playing it through.
+
+### d91
 
 The drone is 3D (d91): Meshy model task 01a289be-6cb5-7700-9993-46ba12d0231a (re-downloadable), rendered by `tools/hero3d/build_drone.py MODEL.glb OUTDIR` and packed by `tools/hero3d/pack_drone.py OUTDIR next/art/drone3d`; game side `next/demo/drone3d.js`. Level 4's art breakdown for ChatGPT is a Claude doc: https://claude.ai/artifact/NFsKnFtAyhUu1C9oQVsBub (matches `level4-part01..13` map shots).
 

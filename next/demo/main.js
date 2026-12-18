@@ -41,13 +41,13 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd91';
+const BUILD = 'd92';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
 const sci = { st: H3.createState(), x: null, sp: 0 };
 const SCI_H = 64;   // the scientist stands a little taller than her
-const hero3dOn = () => params.get('hero') === '3d' || (g && g.c && g.c.hero3d);
+const hero3dOn = () => params.get('hero') !== 'rig' && (params.get('hero') === '3d' || (g && g.c && g.c.hero3d));   // ?hero=rig: the old figure
 
 // ---------- game ----------
 // ?room=<name> plays a test room (rooms.js); otherwise the demo level.
