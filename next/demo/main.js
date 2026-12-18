@@ -40,7 +40,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd89';
+const BUILD = 'd90';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);
 let h3 = H3.createState(), h3loading = false;
 const sci = { st: H3.createState(), x: null, sp: 0 };
