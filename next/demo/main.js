@@ -39,7 +39,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd86';
+const BUILD = 'd87';
 let h3 = H3.createState(), h3loading = false;
 const sci = { st: H3.createState(), x: null, sp: 0 };
 const SCI_H = 64;   // the scientist stands a little taller than her
@@ -85,6 +85,7 @@ let zoneOutT = 0;   // after a zone's big view: ease back in slowly
 // the space and only moves up or down when she's standing, climbing,
 // perched or floating (platform snapping), never with every swing.
 function moveCamera(dt, snap) {
+  if (debug && window.__demoView) { const v = window.__demoView; cam.x = v.x; cam.y = v.y; s = v.s; return; }   // (debug: a fixed view, for map shots)
   const h = g.hero, z = zoneAt(h);
   const k = (r) => (snap ? 1 : Math.min(1, dt * r));
   const supported = ['ground', 'climb', 'perch', 'swim', 'mantle'].includes(h.state);
@@ -305,6 +306,7 @@ function drawHero(dt) {
     if (!h3loading) { h3loading = true; H3.hero.load(BUILD); H3.scientist.load(BUILD); }
     g.talking = !!talk;
     fr = H3.pick(h3, h, g, Math.min(dt, 0.05), R.RIG_H, S.P);
+    if (fr && !H3.hero.loadedImg(fr.name)) fr = null;   // that clip's art still on its way
   }
   const tgt = h.hidden ? heroBuf() : ctx;
   const ox = h.hidden ? sx(h.x) - HB / 2 : 0, oy = h.hidden ? sy(h.y) - HB / 2 : 0;
@@ -564,7 +566,7 @@ function drawScientist(f, now, dt) {
     const idle = talk ? 'Idle_Talking_Loop' : f.state === 'waiting' ? 'Wave_Loop' : 'Idle_Loop';
     fr = H3.pickWalker(set, sci.st, sci.sp, d, SCI_H, idle, !!f.can);
   }
-  if (!fr) return false;
+  if (!fr || !set.loadedImg(fr.name)) return false;
   const face = fr.face || f.face || 1, k = SCI_H / set.meta.standH;
   const ox = fr.at ? fr.at[0] : f.x, oy = fr.at ? fr.at[1] : f.y;
   ctx.save(); ctx.translate(sx(ox), sy(oy)); ctx.scale(s * face, s);

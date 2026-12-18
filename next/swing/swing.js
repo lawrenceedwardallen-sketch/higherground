@@ -94,7 +94,10 @@ export const P = {
   boostUp: 720,        // (old: the friend's boost as a launch speed)
   boostTime: 1.35,
   ladderLower: 1.2,
-  friendClimb: 60,     // px/s: the scientist up a ladder or rope (was 120: she looked to float up)    // she lowers the ladder: this long before he starts up it     // the friend's boost: into his hands, heaved up the wall, pull up over the edge (seconds)
+  friendClimb: 60,
+  friendWalk: 62,      // px/s: the scientist's walk (her walk clip at its own stride)
+  friendRun: 185,      // px/s: her run, when she's fallen well behind
+  friendHurryGap: 230, // px behind her that sets the scientist running (she walks again at 40% of it)     // px/s: the scientist up a ladder or rope (was 120: she looked to float up)    // she lowers the ladder: this long before he starts up it     // the friend's boost: into his hands, heaved up the wall, pull up over the edge (seconds)
   climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
@@ -1200,7 +1203,10 @@ function stepFriend(g, dt) {
   // Following: keep a little behind her, on the ground.
   const want = h.x - (h.face || 1) * 55, dx = want - f.x;
   if (Math.abs(dx) > 8) {
-    const nx = f.x + Math.sign(dx) * Math.min(Math.abs(dx), 150 * dt), gnd = groundAt(g, nx, f.y);
+    // She walks; left well behind she runs to catch up (a walk and a run, never a slow-motion run).
+    if (Math.abs(dx) > P.friendHurryGap) f.hurry = true; else if (Math.abs(dx) < P.friendHurryGap * 0.4) f.hurry = false;
+    const pace = f.hurry ? P.friendRun : P.friendWalk;
+    const nx = f.x + Math.sign(dx) * Math.min(Math.abs(dx), pace * dt), gnd = groundAt(g, nx, f.y);
     if (gnd !== null && gnd - f.y > 30 && gnd - f.y <= 250) {
       // A drop: climb down it (see 'lowering'), from the edge he's at.
       const dir = Math.sign(dx), edge = g.boxes.find((b) => b.plat && !b.broken && !b.plat.float && Math.abs(b.y0 - f.y) < 2 && f.x >= b.x0 - 3 && f.x <= b.x1 + 3);

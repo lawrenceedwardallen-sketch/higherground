@@ -28,6 +28,7 @@ for o in list(bpy.data.objects):
 arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
 body = [o for o in bpy.data.objects if o.type == 'MESH'][0]
 TONE = float(os.environ.get('TONE', '0.62'))
+DOTS = []   # the shading's light direction, turned with the camera
 def painted(mat):
     """Her own painted texture, lit flat and soft: a lit side and a shade
     side with a soft edge between, so she sits with the painted world."""
@@ -36,7 +37,7 @@ def painted(mat):
     src = bsdf.inputs['Base Color'].links[0].from_socket if bsdf.inputs['Base Color'].links else None
     out = [x for x in n if x.type == 'OUTPUT_MATERIAL'][0]
     em = n.new('ShaderNodeEmission'); geo = n.new('ShaderNodeNewGeometry')
-    dot = n.new('ShaderNodeVectorMath'); dot.operation = 'DOT_PRODUCT'; dot.inputs[1].default_value = LIGHT
+    dot = n.new('ShaderNodeVectorMath'); dot.operation = 'DOT_PRODUCT'; dot.inputs[1].default_value = LIGHT; DOTS.append(dot)
     ramp = n.new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements
     e[0].position = 0.30; e[0].color = (TONE, TONE, TONE, 1); e[1].position = 0.62; e[1].color = (1, 1, 1, 1)
     mapr = n.new('ShaderNodeMapRange'); mapr.inputs[1].default_value = -1; mapr.inputs[2].default_value = 1
@@ -179,7 +180,17 @@ cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'
 cam.ortho_scale = CELL_H / PX_PER_M
 co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co); sc.camera = co
 cz = (CELL_H / 2 - GROUND_PX) / PX_PER_M
-co.location = (-10, 0, cz); co.rotation_euler = (math.radians(90), 0, math.radians(-90))
+def view(which):
+    """side: her right profile, facing screen right. back: from behind (a
+    ladder, rungs toward us): her back to us, her right on the right."""
+    if which == 'back':
+        co.location = (0, 10, cz); co.rotation_euler = (math.radians(90), 0, math.radians(180)); L = Vector((-0.35, 0.6, 0.7)).normalized()
+    else:
+        co.location = (-10, 0, cz); co.rotation_euler = (math.radians(90), 0, math.radians(-90)); L = LIGHT
+    for d in DOTS: d.inputs[1].default_value = L
+    return which
+VIEW = {}
+view('side')
 r = sc.render; r.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 12
 sc.cycles.use_denoising = False; r.film_transparent = True; r.filter_size = 1.0
 r.resolution_x, r.resolution_y, r.resolution_percentage = CELL_W, CELL_H, 100
@@ -212,16 +223,21 @@ elif MODE == 'still':
         play(nm, float(f)); shot(f"{OUT}/still_{i}.png")
 else:
     # A point's pixel in the cell: the camera looks along +X, her front (-Y) to the right.
-    px = lambda v: [round(CELL_W / 2 - v.y * PX_PER_M, 1), round(CELL_H - GROUND_PX - v.z * PX_PER_M, 1)]
+    px = lambda v: [round(CELL_W / 2 - (v.x if CUR[0] == 'back' else v.y) * PX_PER_M, 1), round(CELL_H - GROUND_PX - v.z * PX_PER_M, 1)]
+    CUR = ['side']
     for i, nm in enumerate(ANIMS):
-        if '=' in nm: name, path = nm.split('=', 1); native(name, path); ANIMS[i] = name
+        if '=' in nm: name, path = nm.split('=', 1); native(name.split('@')[0], path); ANIMS[i] = name
+    for i, nm in enumerate(ANIMS):   # Name@back: seen from behind
+        nm = nm.split('=')[0]
+        if '@' in nm: base_, v = nm.split('@'); VIEW[base_] = v; ANIMS[i] = base_
+        else: ANIMS[i] = nm
     print('FPS', sc.render.fps, flush=True)
     # Frames per 24 of the library's frames: the runs are sampled at 48 (60 a
     # second played back) so they don't judder on a 60 Hz screen.
-    RATE = {'Idle_Loop': 12, 'Jump_Loop': 24, 'Jog_Fwd_Loop': 48, 'Walk_Loop': 48, 'Jump_Start': 48, 'Jump_Land': 48, 'Swim_Idle_Loop': 12}
+    RATE = {}   # every clip at 48 per 24 of the library's: 60 frames a second (Law: everything 60 fps)
     for nm in ANIMS:
         a = NATIVE[nm] if nm in NATIVE else find_action(nm)[0]; f0, f1 = a.frame_range
-        fps = RATE.get(nm, 24); n = max(1, round((f1 - f0) / 24 * fps)); loop = nm.endswith('Loop')
+        fps = RATE.get(nm, 48); CUR[0] = view(VIEW.get(nm, 'side')); n = max(1, round((f1 - f0) / 24 * fps)); loop = nm.endswith('Loop')
         frames = [f0 + (f1 - f0) * i / (n if loop else max(1, n - 1)) for i in range(n)]
         os.makedirs(f"{OUT}/{nm}", exist_ok=True)
         feet = []; pts = {'pelvis': [], 'hands': [], 'head': []}

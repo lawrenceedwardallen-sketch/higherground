@@ -6,6 +6,7 @@ import * as H3 from '../next/demo/hero3d.js';
 const load = (set, dir) => {
   set.meta = JSON.parse(fs.readFileSync(new URL(`../next/art/${dir}/hero3d.json`, import.meta.url)));
   set.wanted = set.loaded = 1;
+  for (const n of Object.keys(set.meta.anims)) set.img[n] = { complete: true, naturalWidth: 1 };
 };
 load(H3.hero, 'hero3d'); load(H3.scientist, 'scientist');
 const P = { climbSpeed: 55, handUp: 26, rollTime: 0.42, halfH: 22 };

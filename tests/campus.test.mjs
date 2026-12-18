@@ -50,7 +50,7 @@ for (const rel of [0.5, 1, 2, 3]) {
   Object.assign(h, { x: c.friend.x - 40, y: -112, state: 'ground' }); S.setPad(g, 1, 0); run(g, 0.3);
   assert.equal(g.friend.state, 'following');
   g.hold = true; S.setPad(g, 0, 0); const fx = g.friend.x; run(g, 1); assert.equal(g.friend.x, fx, 'talking: he stays put'); g.hold = false;
-  S.setPad(g, 1, 0); for (let i = 0; i < 1200 && h.x < c.boost.x + 20; i++) S.step(g, DT); S.setPad(g, 0, 0); run(g, 0.6);
+  S.setPad(g, 1, 0); for (let i = 0; i < 1200 && h.x < c.boost.x + 20; i++) S.step(g, DT); S.setPad(g, 0, 0); run(g, 3);   // (she walks, so wait for her)
   S.setPad(g, 0, -1); run(g, 0.05); S.setPad(g, 0, 0); run(g, 2); assert.equal(h.state, 'climb', 'lifted onto the ladder');
   S.setPad(g, 0, -1); run(g, 6); S.setPad(g, 0, 0); run(g, 0.5); assert.ok(h.y < c.ropeDown.top - 10, `up top: ${h.y}`);
   run(g, 10); assert.ok(g.friend.y <= c.ropeDown.top + 1, `he climbed the lowered ladder: ${g.friend.y}`);   // (her own pace: P.friendClimb)

@@ -16,7 +16,7 @@ export function spriteSet(name, M_PER_STAND = 1.90) {
       }
     });
   };
-  set.ready = () => !!set.meta && set.wanted > 0 && set.loaded === set.wanted;
+  set.ready = () => !!set.meta && ['Idle_Loop', 'Walk_Loop'].every((n) => set.loadedImg(n));   // the rest fill in as they arrive (the old drawing covers them till then)
   // Draw at the current transform: origin at the feet, facing right, `height` world units tall.
   // fr.ax/fr.anchorY: the sprite pixel that goes on the origin (default: her centre line, at her feet).
   set.draw = (ctx, fr, height) => {
@@ -25,6 +25,7 @@ export function spriteSet(name, M_PER_STAND = 1.90) {
     ctx.drawImage(set.img[fr.name], (fr.f % c) * m.w, Math.floor(fr.f / c) * m.h, m.w, m.h, -ax * k, -fr.anchorY * k, m.w * k, m.h * k);
   };
   set.has = (n) => !!(set.meta && set.meta.anims[n]);
+  set.loadedImg = (n) => !!(set.img[n] && set.img[n].complete && set.img[n].naturalWidth);
   set.pt = (n, f, which) => { const p = set.meta.anims[n].pts && set.meta.anims[n].pts[which]; return p ? p[Math.min(p.length - 1, f)] : null; };
   return set;
 }
@@ -108,6 +109,10 @@ export function pick(st, h, g, dt, RIG_H, P) {
     const want = h.wall.ladder ? 'LadderClimb_Loop' : (down ? 'WallDown_Loop' : 'WallUp_Loop');
     const speed = h.wall.ladder ? -st.cv : Math.abs(st.cv);   // down a ladder: the climb played backwards
     const fr = climbFrame(set, st, want, Math.abs(st.cv) < 3 ? 0 : speed, dt, RIG_H);
+    if (h.wall.ladder) {   // on a ladder she's seen from behind, centred on it
+      const lx = h.wall.x0 != null && h.wall.x1 != null ? (h.wall.x0 + h.wall.x1) / 2 : h.wall.x;
+      return anchored(set, fr, 'pelvis', [lx, h.y], { face: 1 });
+    }
     return anchored(set, fr, 'pelvis', centre);
   }
   if (h.state === 'mantle' && h.mantle) {
@@ -190,7 +195,7 @@ export function pickWalker(set, st, speed, dt, height, idle = 'Idle_Loop', carry
   if (!set.ready()) return null;
   let want = idle, rate = 1;
   if (speed > 10) {
-    want = carry ? 'Walk_Carry_Loop' : speed < 70 ? 'Walk_Loop' : 'Jog_Fwd_Loop';
+    want = carry ? 'Walk_Carry_Loop' : speed < 110 ? 'Walk_Loop' : 'Jog_Fwd_Loop';
     rate = carry ? Math.min(1.8, speed / 60) : strideRate(set, want, speed, height, want === 'Walk_Loop' ? 1.8 : 1.3);
   } else if (carry) { want = 'Walk_Carry_Loop'; rate = 0; }
   if (!set.has(want)) want = 'Idle_Loop';
@@ -207,7 +212,7 @@ export function pickFriend(set, st, f, dt, ctx) {
     const L = f.lower || {}, wall = Math.sign((L.ex ?? f.x) - f.x) || -(f.face || 1);
     const vy = st.cy != null && dt > 0 ? (st.cy - f.y) / dt : 0; st.cy = f.y;
     if (f.pose === 'sit') return anchored(set, advance(set, st, 'Sitting_Idle_Loop', dt, 1, 0), 'pelvis', [f.x, ctx.edgeY]);
-    if (f.pose === 'hang') return anchored(set, climbFrame(set, st, 'WallDown_Loop', -vy, dt, ctx.height), 'pelvis', [f.x, f.y - ctx.height * 0.45], { face: wall });
+    if (f.pose === 'hang') return anchored(set, advance(set, st, 'WallDown_Loop', dt, 1.3, 0), 'pelvis', [f.x, f.y - ctx.height * 0.45], { face: wall });   // (her own pace: the drop is short, matching it froze her)
     const fr = byProgress(set, st, 'FallFromBar', Math.min(1, Math.max(0, (f.poseK - 0.75) / 0.25)) * 0.85);
     return { name: fr.name, f: fr.f, anchorY: fr.a.bottom[fr.f], face: wall };
   }
@@ -219,9 +224,8 @@ export function pickFriend(set, st, f, dt, ctx) {
   if (f.state === 'climbing') {
     const vy = st.cy != null && dt > 0 ? (st.cy - f.y) / dt : 0; st.cy = f.y;
     const fr = climbFrame(set, st, 'LadderClimb_Loop', vy, dt, ctx.height);
-    // Her hands on the ladder's line (f.x), her hips at her height on it, facing the building.
-    const hp = set.pt(fr.name, fr.f, 'hands'), pv = set.pt(fr.name, fr.f, 'pelvis');
-    return { name: fr.name, f: fr.f, ax: hp[0], anchorY: pv[1], at: [f.x, f.y - ctx.height * 0.52], face: ctx.side || 1 };
+    // From behind, centred on the ladder (f.x), her hips at her height on it.
+    return anchored(set, fr, 'pelvis', [f.x, f.y - ctx.height * 0.52], { face: 1 });
   }
   st.cy = null;
   return null;
