@@ -134,7 +134,7 @@ function level4() {
   // Street buildings behind (not solid): the street's walls, for scale.
   let bx = -200, k = 7;
   while (bx < LEN) { k = (k * 9301 + 49297) % 233280; const w = 220 + (k % 5) * 70, h = 280 + (k % 7) * 70; backs.push({ x: bx, y: ROAD - h, w, h, street: true }); bx += w + 30 + (k % 3) * 40; }
-  backs.unshift({ x: -760, y: -1500, w: 520, h: 1500 + ROAD, street: true });   // the tower
+  backs.unshift({ x: -760, y: -1500, w: 520, h: 1500 + ROAD, street: true, art: 'tower' });   // the tower
 
   // A (0): out of the tower, along the street (quiet).
   P_.push({ x: -300, w: 440, top: -40, kind: 'concrete' });
@@ -151,7 +151,7 @@ function level4() {
   // control needs the key. The road runs on under the building and ends in rubble; the key is in the last
   // car there (with the first collectible). Back to the truck, raise the ladder, up (▲ or hook its top),
   // across the roof, down the steps on the far side.
-  bld(9180, 1300, -320, 'brick', -70); P_[P_.length - 1].wall = true; cover.push({ x: 9180, y: -320, w: 1300, h: 250, shade: true });   // over a parking garage: the road runs into it (the drones can't see in); a real wall, no jumping in front of it
+  bld(9180, 1300, -320, 'brick', -70); Object.assign(P_[P_.length - 1], { wall: true, art: 'garage-building' }); cover.push({ x: 9180, y: -320, w: 1300, h: 250, shade: true });   // over a parking garage: the road runs into it (the drones can't see in); a real wall, no jumping in front of it
   B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
   P_.push({ x: 8920, w: 245, top: -60, bottom: ROAD, kind: 'firetruck' });   // parked nose-in to the building
   B.push({ ...post(9174, -110, 12), kind: 'ladder', noHook: true, hideIf: 'firetruck' });       // the ladder lying down on the truck
@@ -276,6 +276,7 @@ function level4() {
       { x0: 8700, x1: 9180, at: [9060, -180], until: 'ladderon', delay: 30, lines: ['▼ beside the ladder to climb down it'] }],   // (the ladder hint: only after 30 s of looking round here)
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     hero3d: true,   // the 3D-rendered hero and scientist (the drones are 3D everywhere)
+    kit: '../art/level4/kit',   // Law's painted street kit over the blockout
     backdrop: { src: '../art/level4/street-petrol.jpg', par: 0.06, until: 27100, fade: 1400, fog: 'rgb(24,60,66)' },   // Law's petrol painting: the city behind the street (gone by the campus wall)
     length: LEN, start: { x: 140, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
     trees: [{ x: 27200, top: -560, limb: [26960, -465] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],

@@ -1,0 +1,156 @@
+{
+"awning": {
+"w": 640,
+"h": 164,
+"kind": "sprite"
+},
+"boxtruck": {
+"w": 1120,
+"h": 406,
+"kind": "sprite"
+},
+"brick-roof": {
+"w": 1040,
+"h": 130,
+"kind": "tile",
+"roofTop": 0.762
+},
+"brick-street": {
+"w": 1040,
+"h": 260,
+"kind": "tile"
+},
+"brick-wall": {
+"w": 260,
+"h": 260,
+"kind": "tile"
+},
+"bus": {
+"w": 1520,
+"h": 350,
+"kind": "sprite"
+},
+"car-1": {
+"w": 480,
+"h": 171,
+"kind": "sprite"
+},
+"car-2": {
+"w": 480,
+"h": 175,
+"kind": "sprite"
+},
+"car-3": {
+"w": 480,
+"h": 145,
+"kind": "sprite"
+},
+"concrete-roof": {
+"w": 1040,
+"h": 130,
+"kind": "tile",
+"roofTop": 0.754
+},
+"concrete-street": {
+"w": 1040,
+"h": 260,
+"kind": "tile"
+},
+"concrete-wall": {
+"w": 260,
+"h": 260,
+"kind": "tile"
+},
+"firetruck-ladder": {
+"w": 1600,
+"h": 73,
+"kind": "sprite"
+},
+"firetruck": {
+"w": 980,
+"h": 288,
+"kind": "sprite"
+},
+"garage-building": {
+"w": 1420,
+"h": 476,
+"kind": "sprite"
+},
+"glass-roof": {
+"w": 1040,
+"h": 130,
+"kind": "tile",
+"roofTop": 0.454
+},
+"glass-street": {
+"w": 1040,
+"h": 260,
+"kind": "tile"
+},
+"glass-wall": {
+"w": 260,
+"h": 260,
+"kind": "tile"
+},
+"glass": {
+"w": 560,
+"h": 23,
+"kind": "sprite"
+},
+"ladder": {
+"w": 88,
+"h": 386,
+"kind": "sprite"
+},
+"lamp": {
+"w": 128,
+"h": 1263,
+"kind": "sprite"
+},
+"landing-busroof": {
+"w": 960,
+"h": 134,
+"kind": "sprite"
+},
+"overpass": {
+"w": 419,
+"h": 1229,
+"kind": "sprite"
+},
+"plaster-roof": {
+"w": 1040,
+"h": 130,
+"kind": "tile",
+"roofTop": 0.754
+},
+"plaster-street": {
+"w": 1040,
+"h": 260,
+"kind": "tile"
+},
+"plaster-wall": {
+"w": 260,
+"h": 260,
+"kind": "tile"
+},
+"rubble": {
+"w": 320,
+"h": 804,
+"kind": "sprite"
+},
+"shelter": {
+"w": 680,
+"h": 370,
+"kind": "sprite"
+},
+"tower": {
+"w": 470,
+"h": 1471,
+"kind": "sprite"
+},
+"van-1": {
+"w": 600,
+"h": 223,
+"kind": "sprite"
+}
+}

@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d93 (2026-12-18)
+## Latest: d94 (2026-12-18)
+
+Level 4's street uses Law's painted kit (d94): pieces in `next/art/level4/kit/` (from `next/art/concept/level4/street-kit/` via `tools/art/pack_kit.py`), drawn by `drawArt` in main.js over the blockout boxes. Batch 2 prompts (square, campus, boathouse) are with Law. Open: overpass redo.
+
+### d93
 
 Level 4 street has Law's petrol painting as its backdrop (d93). Level art plan: layers + a kit of cut-out pieces placed on the collision boxes (see DECISIONS d93). Next: Law generates the street kit from the prompts doc, then cut and place.
 

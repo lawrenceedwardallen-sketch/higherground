@@ -9,6 +9,7 @@ import { runEngine } from './engine.js';
 import * as H3 from './hero3d.js';
 import * as DR from './drone.js';
 import * as D3 from './drone3d.js';
+import * as KIT from './kit.js';
 import * as S from '../swing/swing.js';
 import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
@@ -41,7 +42,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd93';
+const BUILD = 'd94';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
@@ -230,7 +231,10 @@ function drawBacks() {
   }
   // The stairwell's inside wall, so the rooms read as rooms.
   const ba = backdropAlpha() && backdropImg(g.c.backdrop.src) ? backdropAlpha() : 0;   // (over a painted backdrop the blockout's street buildings fade right down)
-  for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, b.street ? `rgba(58,68,80,${0.28 - 0.2 * ba})` : COL.back);   // street buildings: a haze behind
+  for (const b of g.c.backs || []) {
+    if (b.art && g.c.kit && KIT.img(b.art)) { fitSprite(b.art, b.x, b.y, b.x + b.w, b.y + b.h, { stretch: true }); continue; }   // the tower, painted
+    rect(b.x, b.y, b.w, b.h, b.street ? `rgba(58,68,80,${0.28 - 0.2 * ba})` : COL.back);   // street buildings: a haze behind
+  }
 }
 function drawPennant(b, now) {
   // A red pennant on a pole: sling up here, then open the parasol.
@@ -242,8 +246,100 @@ function drawPennant(b, now) {
   ctx.fillStyle = '#a8473a';
   ctx.beginPath(); ctx.moveTo(X, Y - 34 * k); ctx.quadraticCurveTo(X + 16 * k, Y - 30 * k + f * 0.5, X + 30 * k, Y - 26 * k + f); ctx.quadraticCurveTo(X + 16 * k, Y - 22 * k + f * 0.5, X, Y - 18 * k); ctx.closePath(); ctx.fill();
 }
+// ---- The level's painted kit (Law's art) over the blockout's boxes ----
+const MATERIALS = new Set(['brick', 'plaster', 'concrete', 'glass']);
+const STREET_Y = 14;   // the road under the water
+// A piece fitted to a box: as wide as the box, its top on the box's top, its height by its own shape
+// (at least down to the water, so nothing floats); stretch: fill the box exactly.
+function fitSprite(n, x0, y0, x1, y1, o = {}) {
+  const im = KIT.img(n); if (!im) return false;
+  const w = x1 - x0;
+  let h = o.stretch ? y1 - y0 : (w * im.height) / im.width;
+  if (o.toWater) h = Math.max(h, g.waterY + 8 - y0);
+  ctx.save();
+  if (o.flip) { ctx.translate(sx(x0) + w * s, 0); ctx.scale(-1, 1); ctx.drawImage(im, 0, sy(y0), w * s, h * s); }
+  else ctx.drawImage(im, sx(x0), sy(y0), w * s, h * s);
+  ctx.restore();
+  return true;
+}
+// Fill a world rect with a tile, pinned to the world so it doesn't slide; tw: world px one tile spans.
+function fillTile(n, x, y, w, h, tw, ox = 0, oy = 0, rep = 'repeat') {
+  const m = KIT.info(n), pat = m && KIT.pattern(ctx, n, rep); if (!pat) return false;
+  const k = (tw / m.w) * s;
+  pat.setTransform(new DOMMatrix([k, 0, 0, k, sx(ox), sy(oy)]));
+  ctx.fillStyle = pat; ctx.fillRect(sx(x), sy(y), w * s, h * s);
+  return true;
+}
+// A building's front, rendered once at the current zoom (walls, ground floor, roof edge) and reused
+// every frame: filling big walls with tiles each frame cost the phone ~10 fps.
+const facades = new Map();
+let frameNo = 0;
+function renderFacade(b, mat, q, x, w, top0, y, yb) {
+  const r = KIT.info(`${mat}-roof`), names = [`${mat}-wall`, `${mat}-street`, `${mat}-roof`];
+  if (!names.every((n) => KIT.img(n))) return null;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.ceil(w * q)); cv.height = Math.max(1, Math.ceil((yb - top0) * q));
+  const c = cv.getContext('2d');
+  const fill = (n, X, Y, Wd, Hd, tw, rep) => {   // world rect, tile pinned at (X, Y)
+    const m = KIT.info(n), pat = c.createPattern(KIT.img(n), rep), k = (tw / m.w) * q;
+    pat.setTransform(new DOMMatrix([k, 0, 0, k, (X - x) * q, (Y - top0) * q]));
+    c.fillStyle = pat; c.fillRect((X - x) * q, (Y - top0) * q, Wd * q, Hd * q);
+  };
+  const h = yb - y;
+  fill(`${mat}-wall`, x, y, w, h, 100, 'repeat');
+  if (b.y1 >= g.waterY - 10 && h > 150) fill(`${mat}-street`, x, STREET_Y - 100, w, Math.min(100, h), 400, 'repeat-x');
+  const rh = (400 * r.h) / r.w; fill(`${mat}-roof`, x, y - rh * r.roofTop, w, rh, 400, 'repeat-x');
+  c.fillStyle = 'rgba(10,16,20,.35)'; const e = Math.max(1, 1.5 * q); c.fillRect(0, (y - top0) * q, e, h * q); c.fillRect(cv.width - e, (y - top0) * q, e, h * q);   // its corners
+  return { cv, q, yb };
+}
+function drawBuilding(b, mat) {
+  const x = b.x0, w = b.x1 - b.x0, y = b.y0, yb = Math.min(b.y1, g.waterY + 60);
+  const r = KIT.info(`${mat}-roof`); if (!r) return false;
+  const top0 = y - ((400 * r.h) / r.w) * r.roofTop;
+  const q = Math.min(4, Math.pow(2, Math.round(Math.log2(s * DPR) * 4) / 4));   // the zoom, in quarter-octave steps
+  let f = facades.get(b);
+  if (!f || f.q !== q || f.yb !== yb) { f = renderFacade(b, mat, q, x, w, top0, y, yb); if (!f) return false; facades.set(b, f); }
+  f.used = frameNo;
+  ctx.drawImage(f.cv, sx(x), sy(top0), w * s, (yb - top0) * s);
+  return true;
+}
+function drawLadderArt(b) {
+  const x0 = b.x0 - 5, x1 = b.x1 + 5, y0 = b.y0, y1 = Math.min(b.y1, g.waterY + 40);
+  if (b.block && (b.block.raiseFrom || b.block.hideIf)) {
+    // The fire truck's ladder: one long steel ladder, standing up the wall as far as it's raised.
+    const im = KIT.img('firetruck-ladder'); if (!im) return false;
+    const wd = 18, len = (im.width * wd) / im.height;
+    ctx.save(); ctx.beginPath(); ctx.rect(sx(x0 - 10), sy(y0), (x1 - x0 + 20) * s, (y1 - y0) * s); ctx.clip();
+    ctx.translate(sx((x0 + x1) / 2), sy(y0)); ctx.rotate(Math.PI / 2);
+    ctx.drawImage(im, 0, -wd / 2 * s, len * s, wd * s); ctx.restore();
+    return true;
+  }
+  return fillTile('ladder', x0, y0, x1 - x0, y1 - y0, x1 - x0, x0, y0, 'repeat-y');
+}
+function drawArt(b) {
+  const k = b.kind, p = b.plat, bl = b.block;
+  if (sx(b.x1) < -40 || sx(b.x0) > W + 40) return false;
+  if (p && p.art) return fitSprite(p.art, b.x0, b.y0, b.x1, STREET_Y, { stretch: true });
+  if (MATERIALS.has(k)) return drawBuilding(b, k);
+  if (k === 'car') {
+    const w = b.x1 - b.x0;
+    const n = w >= 230 ? 'landing-busroof' : w >= 145 ? 'van-1' : ['car-1', 'car-2', 'car-3'][Math.floor(b.x0 / 10) % 3];
+    return fitSprite(n, b.x0, b.y0, b.x1, b.y1, { toWater: true });
+  }
+  if (k === 'bus' && b.x1 - b.x0 >= 300) return fitSprite('bus', b.x0, b.y0, b.x1, b.y1, { toWater: true });
+  if (k === 'firetruck') return fitSprite('firetruck', b.x0, b.y0, b.x1, b.y1, { toWater: true });
+  if (k === 'shelter') return fitSprite('shelter', b.x0, b.y0, b.x1, b.y1, { toWater: true });
+  if (k === 'truck') return fitSprite('boxtruck', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  if (k === 'overpass') return fitSprite('overpass', b.x0, b.y0, b.x1, b.y1, { stretch: true });   // (redo coming: this slab leaves gaps in its block)
+  if (k === 'rubble' && bl) return fitSprite('rubble', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  if (k === 'awning') return fitSprite('awning', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  if (k === 'ladder') return drawLadderArt(b);
+  if (k === 'pole' && b.x1 - b.x0 <= 12) { const c = (b.x0 + b.x1) / 2; return fitSprite('lamp', c - 16, b.y0 - 6, c + 16, STREET_Y, { stretch: true }); }
+  return false;
+}
 function drawBox(b) {
   if (b.broken) return;
+  if (g.c.kit && drawArt(b)) return;
   if (b.kind === 'campuswall') {
     // The campus wall: brick, an iron fence on top, the locked gate, and the drain grate at the water.
     const x = b.x0, w = b.x1 - b.x0;
@@ -762,6 +858,7 @@ function drawStreet(now) {
       ctx.stroke();
     }
   }
+  if (g.c.kit) for (const q of g.c.glass || []) fillTile('glass', q.x0, 2, q.x1 - q.x0, 6, 140, q.x0, 2, 'repeat-x');
   ctx.fillStyle = 'rgba(220,235,245,.75)';
   for (const q of g.c.glass || []) for (let x = q.x0 + 6; x < q.x1; x += 17) { const tw = Math.sin(now * 2 + x) > 0.6; ctx.fillRect(sx(x), sy(6 + (x % 3)), (tw ? 4 : 2) * s, (tw ? 2 : 1.5) * s); }
 }
@@ -823,6 +920,9 @@ function drawHeat(now) {
   if ((g.finds || []).length) { ctx.fillStyle = 'rgba(255,236,190,.95)'; ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x + w + 10, y + hh - 1); }
 }
 function draw(now, dt) {
+  if (g.c.kit) KIT.load(g.c.kit, BUILD);   // the level's painted pieces (each box keeps its blockout look until its piece arrives)
+  frameNo += 1;
+  if (frameNo % 90 === 0) for (const [k, f] of facades) if (frameNo - f.used > 180) facades.delete(k);   // forget fronts long off screen
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawSky(now);
   drawBacks();
