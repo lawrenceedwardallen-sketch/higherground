@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d92 (2026-12-18)
+## Latest: d93 (2026-12-18)
+
+Level 4 street has Law's petrol painting as its backdrop (d93). Level art plan: layers + a kit of cut-out pieces placed on the collision boxes (see DECISIONS d93). Next: Law generates the street kit from the prompts doc, then cut and place.
+
+### d92
 
 Level 4 runs with the 3D hero, scientist and drones (d92; `?hero=rig` for the old figure). Law is playing it through.
 

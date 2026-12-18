@@ -41,7 +41,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd92';
+const BUILD = 'd93';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
@@ -173,10 +173,40 @@ const COL = {
   float: '#8a8170', back: '#3e4650', water: 'rgba(52,78,96,.72)', waterTop: 'rgba(196,220,232,.75)',
 };
 function rect(x, y, w, h, fill) { ctx.fillStyle = fill; ctx.fillRect(sx(x), sy(y), w * s, h * s); }
+// A painted backdrop behind a stretch of a level (Law's art): sky and skyline in one picture, far away,
+// so it ignores the zoom. It scrolls slowly (par: screen px per world px the camera moves), repeats
+// mirrored side to side (so the joins match), and fades out over fade px before until (world x).
+const backdrops = {};
+function backdropImg(src) {
+  if (!(src in backdrops)) { backdrops[src] = null; const im = new Image(); im.onload = () => { backdrops[src] = im; }; im.src = `${src}?v=${BUILD}`; }
+  return backdrops[src];
+}
+function backdropAlpha() {
+  const bd = g.c.backdrop; if (!bd) return 0;
+  return Math.max(0, Math.min(1, (bd.until - cam.x) / bd.fade));
+}
+function drawBackdrop(bd, a) {
+  const im = backdropImg(bd.src); if (!im || a <= 0) return false;
+  const hd = H * 1.04, wd = im.width * hd / im.height;
+  const y0 = Math.max(-H * 0.12, Math.min(H * 0.04, -H * 0.04 - (cam.y - (bd.camY ?? -150)) * 0.06));
+  const off = ((cam.x * bd.par) % (2 * wd) + 2 * wd) % (2 * wd);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = bd.fog; ctx.fillRect(0, y0 + hd - 2, W, H);   // below the picture: the haze at street level
+  for (let i = -1; -off + i * wd < W; i += 1) {
+    const x = -off + i * wd;
+    if (x + wd < 0) continue;
+    if (((i % 2) + 2) % 2) { ctx.save(); ctx.translate(x + wd, y0); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, wd, hd); ctx.restore(); }
+    else ctx.drawImage(im, x, y0, wd, hd);
+  }
+  ctx.restore();
+  return true;
+}
 function drawSky(now) {
   const gr = ctx.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, COL.sky0); gr.addColorStop(1, COL.sky1);
   ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  const ba = backdropAlpha();
+  if (ba >= 1 && drawBackdrop(g.c.backdrop, 1)) return;
   // Far town: flat silhouettes at a slower scroll, for a sense of depth.
   ctx.fillStyle = 'rgba(88,104,126,.2)';
   const base = H / 2 + (0 - cam.y) * s * 0.3, k = s * 0.6;
@@ -185,6 +215,7 @@ function drawSky(now) {
     if (X > W || X + 110 * k < 0) continue;
     ctx.fillRect(X, base - hgt, 110 * k, H);
   }
+  if (ba > 0) drawBackdrop(g.c.backdrop, ba);
 }
 function drawBacks() {
   // The campus clock tower, behind the lab hall.
@@ -198,7 +229,8 @@ function drawBacks() {
     for (const [dx, dy, r] of [[0, 60, 90], [-70, 110, 70], [70, 110, 70], [0, 140, 80]]) { ctx.beginPath(); ctx.arc(sx(t.x + dx), sy(t.top + dy), r * s, 0, 7); ctx.fill(); }
   }
   // The stairwell's inside wall, so the rooms read as rooms.
-  for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, b.street ? 'rgba(58,68,80,.28)' : COL.back);   // street buildings: a haze behind
+  const ba = backdropAlpha() && backdropImg(g.c.backdrop.src) ? backdropAlpha() : 0;   // (over a painted backdrop the blockout's street buildings fade right down)
+  for (const b of g.c.backs || []) rect(b.x, b.y, b.w, b.h, b.street ? `rgba(58,68,80,${0.28 - 0.2 * ba})` : COL.back);   // street buildings: a haze behind
 }
 function drawPennant(b, now) {
   // A red pennant on a pole: sling up here, then open the parasol.
