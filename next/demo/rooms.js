@@ -271,7 +271,7 @@ function level4() {
     // Control hints, projected onto the background like the talk lines; gone once the move's been done.
     hints: [{ x0: 3250, x1: 3900, at: [3640, -200], until: 'attach', lines: ['Touch the pole and hold to swing', 'lift your finger to let go'] }],
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
-    length: LEN, start: { x: 60, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
+    length: LEN, start: { x: 140, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
     trees: [{ x: 27200, top: -560, limb: [26990, -425] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
     sprinklers, wires,
     // Spoken lines, projected onto the walls behind them (Law writes every line: these are empty slots for his words).
@@ -279,9 +279,11 @@ function level4() {
     //   boost: the first time they're at the boathouse wall together (a new move, so he says it; then a control hint).
     talks: [
       { id: 'meet', on: 'friend', lock: true, zoom: 2.6, lines: [{ who: 'friend', text: null }, { who: 'hero', text: null }, { who: 'friend', text: null }, { who: 'hero', text: null }] },
+      { id: 'engine', lock: true, zoom: 2.2, then: 'engine1', lines: [{ who: 'friend', text: null }, { who: 'friend', text: null }] },   // the plug, then the primer
+      { id: 'pull', lock: true, zoom: 2.2, then: 'engine2', lines: [{ who: 'friend', text: null }] },                                    // the cord
       { id: 'boost', near: 36000, lines: [{ who: 'friend', text: null }], hint: '▲ beside him for a boost', hintUntil: 'boost' },
     ],
-    friend: { x: 35580, y: -90 }, boost: { x: 36000, dir: 1, ladder: 'bhladder' }, ropeDown: { x: 36065, top: -520, bottom: -90, ladder: 'bhladder' }, boat: { x: 37020 },
+    friend: { x: 35580, y: -90 }, boost: { x: 36000, dir: 1, ladder: 'bhladder' }, ropeDown: { x: 36065, top: -520, bottom: -90, ladder: 'bhladder' }, boat: { x: 37020 }, gasCan: { x: 36650, y: -20, pourX: 36895 },
     survivor: { x: 999999, y: 0 } });   // (the level ends when the boat's engine catches)
 }
 
@@ -524,8 +526,13 @@ function surfaces() {
 // Started, step away and back to go again.
 function boat() {
   return base({ name: 'Boat engine', hint: 'Walk to the boat with him. Started? Step away and back to go again.', length: 900,
-    start: { x: 60, y: -40 }, platforms: [{ x: -240, w: 620, top: -20, bottom: 40, kind: 'dock' }, { x: 400, w: 170, top: -8, bottom: 40, kind: 'boat' }],
-    friend: { x: 180, y: -20 }, boat: { x: 480 }, boatTest: true, survivor: { x: 99999, y: 0 }, route: [[60, -40], [470, -40]] });
+    start: { x: 140, y: -40 }, platforms: [{ x: -240, w: 620, top: -20, bottom: 40, kind: 'dock' }, { x: 400, w: 170, top: -8, bottom: 40, kind: 'boat' }, { x: -60, w: 110, top: -140, bottom: -20, kind: 'shed' }],
+    gasCan: { x: 70, y: -20, pourX: 370 },
+    talks: [
+      { id: 'engine', lock: true, zoom: 2.2, then: 'engine1', lines: [{ who: 'friend', text: null }, { who: 'friend', text: null }] },
+      { id: 'pull', lock: true, zoom: 2.2, then: 'engine2', lines: [{ who: 'friend', text: null }] },
+    ],
+    friend: { x: 230, y: -20 }, boat: { x: 480 }, boatTest: true, survivor: { x: 99999, y: 0 }, route: [[60, -40], [470, -40]] });
 }
 
 export const ROOMS = { level4, boat, tutorial, run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };

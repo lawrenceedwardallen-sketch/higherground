@@ -5,6 +5,7 @@
 // Colours are the rule the art will have to keep: grey hooks and climbs,
 // dark blue-black is slick (the hook clinks off, no grip), brown is rotten
 // (holds one swing, then snaps).
+import { runEngine } from './engine.js';
 import * as S from '../swing/swing.js';
 import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
@@ -524,8 +525,39 @@ function drawFinds(now) {
   }
 }
 // The friend: a plain figure (placeholder) in a warm coat, waving until found, then walking behind her.
+// A red jerry can: on the dock until he picks it up, then in his hand; tipped while he pours.
+function drawCan(X, Y, k, tilt = 0) {
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(tilt);
+  ctx.fillStyle = '#b3241b'; ctx.beginPath(); ctx.roundRect(-9 * k, -22 * k, 18 * k, 22 * k, 2.5 * k); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(-7 * k, -19 * k, 3 * k, 16 * k);
+  ctx.strokeStyle = '#7a160f'; ctx.lineWidth = 1.2 * k; ctx.beginPath(); ctx.moveTo(-9 * k, -11 * k); ctx.lineTo(9 * k, -11 * k); ctx.stroke();
+  ctx.fillStyle = '#8a8f94'; ctx.fillRect(4 * k, -28 * k, 5 * k, 7 * k);                  // the spout
+  ctx.strokeStyle = '#7a160f'; ctx.lineWidth = 2.4 * k; ctx.beginPath(); ctx.moveTo(-6 * k, -22 * k); ctx.lineTo(-6 * k, -27 * k); ctx.lineTo(1 * k, -27 * k); ctx.lineTo(1 * k, -22 * k); ctx.stroke();   // the handle
+  ctx.restore();
+}
 function drawFriend(now) {
-  const f = g.friend; if (!f) return;
+  const f = g.friend;
+  const can = g.c.gasCan;
+  if (can && !g.canTaken) drawCan(sx(can.x), sy(can.y), s);
+  if (!f) return;
+  if (f.can || f.pose === 'stoop') {
+    // Fetching the gas: stooping for the can, carrying it, pouring it into the boat's tank.
+    const X = sx(f.x), Y = sy(f.y), k = s, fc = f.face || 1, st = f.pose === 'stoop' ? Math.sin(Math.min(1, f.poseK / 0.7) * Math.PI) : 0;
+    const walk = f.state === 'fetch' && !f.pose ? Math.sin(now * 9) * 3 : 0;
+    ctx.fillStyle = '#3a4048'; ctx.fillRect(X - 5 * k, Y - 14 * k, 4 * k, 14 * k + walk * k * 0.3); ctx.fillRect(X + 1 * k, Y - 14 * k, 4 * k, 14 * k - walk * k * 0.3);
+    ctx.save(); ctx.translate(X, Y - 14 * k); ctx.rotate(fc * st * 0.6);
+    ctx.fillStyle = '#b5873f'; ctx.fillRect(-7 * k, -26 * k, 14 * k, 26 * k);
+    ctx.fillStyle = '#e1c4a2'; ctx.beginPath(); ctx.arc(fc * 2 * k, -32 * k, 6 * k, 0, 7); ctx.fill();
+    ctx.restore();
+    if (f.can) {
+      const pour = f.pose === 'pour' ? Math.min(1, f.poseK / 0.4) : 0;
+      const hx = X + fc * (8 + 10 * pour) * k, hy = Y - (20 + 16 * pour) * k;
+      ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X + fc * 3 * k, Y - 36 * k); ctx.lineTo(hx, hy - 6 * k); ctx.stroke();
+      drawCan(hx, hy + 18 * k, k, fc * pour * 1.6);
+      if (pour > 0.9) { ctx.strokeStyle = 'rgba(214,150,40,.8)'; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.moveTo(hx + fc * 22 * k, hy + 2 * k); ctx.quadraticCurveTo(hx + fc * 30 * k, hy + 14 * k, hx + fc * 30 * k, Y + 4 * k); ctx.stroke(); }
+    }
+    return;
+  }
   if (f.state === 'lowering') {
     // Sitting on the edge, hanging by his hands, dropping the last bit.
     const X = sx(f.x), Y = sy(f.y), k = s, E = sy(f.edgeY), fc = f.face || 1;
@@ -562,45 +594,6 @@ function drawFriend(now) {
 }
 // The engine: three steps, each one tactile. Wipe the spark plug clean (swipe), prime the fuel bulb
 // (four squeezes), pull the starter cord (a fast pull down; it coughs twice, then catches).
-function runMini() {
-  const el = $('mini'), say = el.querySelector('.say'), stage = el.querySelector('.stage'), dots = el.querySelector('.dots');
-  el.style.display = 'grid';
-  const done = (n) => { dots.textContent = '● '.repeat(n) + '○ '.repeat(3 - n); };
-  const finish = () => {
-    buzz([60, 40, 60, 40, 200]); say.textContent = 'It catches.'; stage.innerHTML = '';
-    setTimeout(() => { el.style.display = 'none'; g.mini = null; if (g.c.boatTest) { g.miniCool = true; return; } g.rescued = true; g.events.push('rescued'); }, 1200);
-  };
-  const pull = () => {
-    done(2); say.textContent = 'Pull the cord'; stage.innerHTML = '<div class="cord"><div class="handle"></div></div>';
-    const hd = stage.querySelector('.handle'); let y0 = null, t0 = 0, tries = 0;
-    hd.onpointerdown = (e) => { y0 = e.clientY; t0 = performance.now(); hd.setPointerCapture(e.pointerId); };
-    hd.onpointermove = (e) => { if (y0 !== null) hd.style.top = Math.max(0, Math.min(108, e.clientY - y0)) + 'px'; };
-    hd.onpointerup = (e) => {
-      if (y0 === null) return;
-      const d = e.clientY - y0, fast = performance.now() - t0 < 450; y0 = null; hd.style.top = '0px';
-      if (d > 70 && fast) { tries += 1; if (tries < 3) { buzz([40, 30, 25]); say.textContent = 'It coughs. Again.'; } else finish(); }
-      else say.textContent = 'Harder: one quick pull down.';
-    };
-  };
-  const prime = () => {
-    done(1); say.textContent = 'Prime the fuel bulb'; stage.innerHTML = '<div class="bulb"></div>';
-    const b = stage.querySelector('.bulb'); let n = 0;
-    b.onpointerdown = () => { b.classList.add('sq'); buzz(15); n += 1; if (n >= 4) setTimeout(pull, 250); };
-    b.onpointerup = () => b.classList.remove('sq');
-  };
-  const wipe = () => {
-    done(0); say.textContent = 'Wipe the spark plug'; stage.innerHTML = '<div class="plug"><div class="grime"></div></div>';
-    const p = stage.querySelector('.plug'), gr = stage.querySelector('.grime'); let dirt = 1, last = null;
-    p.onpointerdown = (e) => { last = [e.clientX, e.clientY]; p.setPointerCapture(e.pointerId); };
-    p.onpointermove = (e) => {
-      if (!last) return;
-      dirt = Math.max(0, dirt - Math.hypot(e.clientX - last[0], e.clientY - last[1]) / 900); last = [e.clientX, e.clientY];
-      gr.style.opacity = dirt; if (dirt <= 0.02) { last = null; buzz(20); setTimeout(prime, 250); }
-    };
-    p.onpointerup = () => { last = null; };
-  };
-  wipe();
-}
 // Things she needs (the truck's key): a small cool-coloured glint; taken, it rises and fades.
 function drawItems(now) {
   for (const q of g.items || []) {
@@ -768,7 +761,8 @@ function handleEvents(now) {
     if (ev === 'boost') { buzz(30); talkHint = null; if (talk && talk.def.hintUntil === 'boost') talk.def = { ...talk.def, hint: null }; }
     if (ev === 'ladderdown') marks.push({ type: 'found', text: 'you lower the ladder', x: h.x, y: h.y - 70, t: now, life: 1.6 });
     if (ev === 'rope') marks.push({ type: 'found', text: 'you drop a rope', x: h.x, y: h.y - 70, t: now, life: 1.6 });
-    if (ev === 'mini') runMini();
+    if (ev === 'engine') { const t = (g.c.talks || []).find((q) => q.id === 'engine'); if (t && !talked.has('engine')) startTalk(t); else afterTalk('engine1'); }
+    if (ev === 'cantaken') buzz(10);
     if (ev === 'alarm') { buzz([60, 60, 60]); marks.push({ type: 'found', text: 'car alarm!', x: h.x, y: h.y - 70, t: now, life: 1.6 }); }
     if (ev === 'item') { buzz([15, 30]); marks.push({ type: 'found', text: 'the truck key', x: h.x, y: h.y - 60, t: now, life: 1.6 }); }
     if (ev === 'locked') marks.push({ type: 'found', text: g.lockedMsg || 'locked', x: h.x, y: h.y - 60, t: now, life: 1.6 });
@@ -808,7 +802,7 @@ function nextLine() {
   const txt = lineText(talk.def, talk.i);
   if (talk.lineT < lineShown(txt)) { talk.lineT = lineShown(txt); return; }
   talk.i += 1; talk.lineT = 0;
-  if (talk.i >= talk.def.lines.length) { if (talk.def.hint && !happened.has(talk.def.hintUntil)) talkHint = talk.def.hint; talk = null; }
+  if (talk.i >= talk.def.lines.length) { if (talk.def.hint && !happened.has(talk.def.hintUntil)) talkHint = talk.def.hint; const then = talk.def.then; talk = null; if (then) afterTalk(then); }
 }
 function stepTalk(dt) {
   if (!talk) {
@@ -824,6 +818,20 @@ function stepTalk(dt) {
   g.hold = talkLocked();
 }
 const talkLocked = () => !!(talk && talk.def.lock);
+// The boat's engine, close up (engine.js): after his first lines the plug and the primer; after his next, the cord.
+const ENGINE_HINTS = { plug: 'rub the grime off', prime: 'press the bulb until it fills', pull: 'grab the handle: one long, hard pull' };
+function startEngine(stages, after) {
+  g.mini = { stages };
+  runEngine($('mini'), stages, { buzz, hint: ENGINE_HINTS, onDone: () => { g.mini = null; after(); } });
+}
+function afterTalk(then) {
+  const talkOr = (id, fallback) => { const t = (g.c.talks || []).find((q) => q.id === id); if (t && !talked.has(id)) startTalk(t); else fallback(); };
+  if (then === 'engine1') startEngine(['plug', 'prime'], () => talkOr('pull', () => afterTalk('engine2')));
+  else if (then === 'engine2') startEngine(['pull'], () => {
+    if (g.c.boatTest) { g.miniCool = true; g.engineOn = false; talked.delete('engine'); talked.delete('pull'); return; }   // (test room: go again)
+    g.rescued = true; g.events.push('rescued'); handleEvents(performance.now() / 1000);   // (handled now: the world was held while the engine ran)
+  });
+}
 function drawTalk(now) {
   const words = [];
   if (talk) {

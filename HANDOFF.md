@@ -69,6 +69,7 @@ Law's answers so far: rising water 24 px/s; pole spacing 540 (roof to roof, one 
 
 ## Demo rooms now (d32)
 
+d74: engine close-up in next/demo/engine.js (runEngine), talks 'engine'/'pull' with `then`, c.gasCan; friend 'fetch' state.
 d70: clock tower now x 35800 w110 top -700, flagpole post 35855 (-800..-700), view zone onY -715; no hall/tower ladders; bhladder bottom -200; boost lift phases in stepMantle (m.ladder), rig pose for h.boostLift.
 d68: lab door lever (press, door) at 35740; clock tower plat 35600 w110 top -820 + ladders 35490 (hall) and 35586 (tower), view zone; boathouse top -520 with hanging ladder 'bhladder'; sheds 36440/36530; dock 36620; boat 36940.
 d67: `c.talks` (rooms.js level4: meet ×4 slots, boost ×1, text null = placeholder) drawn by main.js drawTalk; staged boost in stepMantle (`m.boost`), friend state 'boosting'.

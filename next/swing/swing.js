@@ -1133,6 +1133,22 @@ function stepFriend(g, dt) {
     if (k >= 1) { f.state = 'following'; f.x = L.tx; f.y = L.ty; f.pose = null; }
     return;
   }
+  if (f.state === 'fetch') {
+    // To the gas can by the shed, pick it up, back to the boat, pour it into the tank.
+    const q = f.fetch, can = c.gasCan, bt = c.boat, walk = (tx) => {
+      const d = tx - f.x; if (Math.abs(d) < 3) return true;
+      f.face = Math.sign(d); f.x += f.face * Math.min(Math.abs(d), 120 * dt);
+      const gy = groundAt(g, f.x, f.y - 1); if (gy !== null && Math.abs(gy - f.y) < 40) f.y = gy;
+      return false;
+    };
+    q.t += dt;
+    if (q.phase === 'go' && walk(can.x + 14)) { q.phase = 'pick'; q.t = 0; f.face = -1; }
+    else if (q.phase === 'pick' && q.t > 0.7) { q.phase = 'back'; f.can = true; g.canTaken = true; g.events.push('cantaken'); }
+    else if (q.phase === 'back' && walk(c.gasCan.pourX ?? bt.x - 90)) { q.phase = 'pour'; q.t = 0; f.face = 1; g.events.push('pour'); }
+    else if (q.phase === 'pour' && q.t > 1.6) { f.can = false; f.state = 'following'; f.fetch = null; g.fueled = true; g.events.push('fueled'); }
+    f.pose = q.phase === 'pick' ? 'stoop' : q.phase === 'pour' ? 'pour' : null; f.poseK = q.t;
+    return;
+  }
   if (g.hold && f.state !== 'climbing') { f.face = Math.sign(h.x - f.x) || 1; return; }   // talking: he stands and faces her
   if (f.state === 'boosting') { f.boostT += dt; if (f.boostX != null) f.x += Math.sign(f.boostX - f.x) * Math.min(Math.abs(f.boostX - f.x), 260 * dt); if (f.boostT > 0.3 && !(h.state === 'mantle' && h.mantle && h.mantle.boost && h.boostLift != null)) f.state = 'following'; return; }
   if (f.state === 'climbing') {
@@ -1194,7 +1210,10 @@ function stepFriend(g, dt) {
   // The boat.
   const bt = c.boat;
   if (g.miniCool && bt && Math.abs(h.x - bt.x) > 150) g.miniCool = false;   // (test room: step away to go again)
-  if (bt && !g.mini && !g.miniCool && !g.rescued && h.state === 'ground' && Math.abs(h.x - bt.x) < 90 && Math.abs(f.x - h.x) < 220) { g.mini = { step: 0 }; g.events.push('mini'); }
+  if (bt && !g.engineOn && !g.miniCool && !g.rescued && f.state === 'following' && h.state === 'ground' && Math.abs(h.x - bt.x) < 90 && Math.abs(f.x - h.x) < 220) {
+    if (c.gasCan && !g.fueled) { f.state = 'fetch'; f.fetch = { phase: 'go', t: 0 }; g.events.push('fetch'); }   // first he fetches the gas
+    else { g.engineOn = true; g.events.push('engine'); }                                                        // then the engine (main.js runs it)
+  }
 }
 // Pieces that a lever shows (showIf) or hides (hideIf): hidden ones count as broken (not drawn, not solid, not hookable).
 export function applyLevers(g) {
