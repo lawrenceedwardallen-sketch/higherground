@@ -636,3 +636,19 @@ console.log('sound rules, hook limits, ladders only: passed');
   assert.ok(g.hero.y < -240 && g.friend.y <= -239, `boosted up, and he climbed the rope after her (her y ${Math.round(g.hero.y)}, his ${Math.round(g.friend.y)})`);
 }
 console.log('friend: passed');
+// Drones face the way they fly (or where their beam points), and the hook
+// catches the middle of the shell behind the lamp, not just the lamp.
+{
+  const g = S.createGame(level({ drones: [{ x0: 200, x1: 900, y: -400 }] }));
+  run(g, 0.8);
+  const d = g.drones[0];
+  assert.equal(d.face, 1, `flying right, faces right (${d.face})`);
+  const b = S.droneBody(d);
+  assert.ok(b.x < d.x, 'its body trails behind (left of) the lamp');
+  const hit = S.pickAt(g, b.x, b.y);
+  assert.ok(hit && hit.drone === d, 'a touch on the middle of the shell hooks it');
+  d.dir = -1; run(g, 0.8);
+  assert.equal(d.face, -1, `turned back, faces left (${d.face})`);
+  assert.ok(S.droneBody(d).x > d.x, 'body now trails to the right');
+}
+console.log('drone facing: passed');

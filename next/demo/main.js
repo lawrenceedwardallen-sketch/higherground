@@ -7,6 +7,7 @@
 // (holds one swing, then snaps).
 import { runEngine } from './engine.js';
 import * as H3 from './hero3d.js';
+import * as DR from './drone.js';
 import * as S from '../swing/swing.js';
 import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
@@ -39,7 +40,8 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd87';
+const BUILD = 'd88';
+DR.load(`../art/drone/drone.webp?v=${BUILD}`);
 let h3 = H3.createState(), h3loading = false;
 const sci = { st: H3.createState(), x: null, sp: 0 };
 const SCI_H = 64;   // the scientist stands a little taller than her
@@ -371,34 +373,58 @@ function drawParasol(dt) {
   ctx.beginPath(); ctx.moveTo(-w * 0.7, -32); ctx.quadraticCurveTo(-w * 0.5, top + 3, 0, top + 1); ctx.lineTo(0, -31); ctx.closePath(); ctx.fill();   // light on one side
   ctx.restore();
 }
+// How each drone looks right now (which way it faces, how far through a turn, its lean).
+const droneLook = new WeakMap();
+function lookOf(d, now) {
+  let v = droneLook.get(d);
+  if (!v) { v = { x: d.x, vx: 0, face: d.face || d.dir || 1, flip: -(d.face || d.dir || 1), rot: 0, t: Math.random() * 6, last: now, seed: Math.random() * 6 }; droneLook.set(d, v); }
+  const dt = Math.min(0.05, Math.max(0, now - v.last)); v.last = now;
+  if (dt > 0) { v.vx += ((d.x - v.x) / dt - v.vx) * Math.min(1, dt * 6); v.x = d.x; }
+  return [v, dt];
+}
+// Its art faces left; flip = 1 left, -1 right. It turns about its lamp (where the beam starts) over half a second.
+function steerLook(v, d, dt, live) {
+  if (live) {
+    if (d.face) v.face = d.face;   // the physics decides (the hook catches the body where it's drawn)
+  }
+  v.flip += Math.max(-4 * dt, Math.min(4 * dt, -v.face - v.flip));
+  const lean = live ? 0.1 * Math.max(-1.5, Math.min(1.5, v.vx / 60)) : 0;
+  v.rot += (lean - v.rot) * Math.min(1, dt * 4);
+}
+const MOOD_LAMP = { alert: '255,120,90', suspect: '255,214,110' };
 function drawDrones(now) {
   for (const d of g.drones) {
+    const [v, dt] = lookOf(d, now);
     if (d.down > 0) {
-      // Yanked: sinking into the water, tilted, fading.
+      // Yanked: sinking into the water, tilted, fading, lights out.
       const y = Math.min(d.fallY, g.waterY + 20), a = Math.max(0.25, Math.min(1, d.down / S.DRONE.respawn));
-      ctx.save(); ctx.globalAlpha = a; ctx.translate(sx(d.x), sy(y)); ctx.rotate(0.6);
-      ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s);
-      ctx.restore();
+      steerLook(v, d, dt, false); v.t += dt * 2;
+      if (!DR.draw(ctx, sx(d.x), sy(y + 20), s, { flip: v.flip, rot: 0.6 * Math.sign(v.flip || 1), t: v.t, legAmp: 0.05, dark: true, alpha: a })) {
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(sx(d.x), sy(y)); ctx.rotate(0.6);
+        ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s); ctx.restore();
+      }
       continue;
     }
     const ox = sx(d.x), oy = sy(d.y + 20);
     if (d.asleep) {
-      // Parked, light off: a dim drone and a slow z.
-      ctx.fillStyle = '#23292f'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
-      ctx.fillStyle = '#4a4f55'; ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
+      // Parked, lights out, legs still: a dark shell and a slow z.
+      steerLook(v, d, dt, false); v.t += dt * 0.6;
+      if (!DR.draw(ctx, ox, oy + 3 * s, s, { flip: v.flip, rot: 0, t: v.t, legAmp: 0.025, dark: true, eye: 0.12 + 0.08 * Math.sin(now * 1.5) })) {
+        ctx.fillStyle = '#23292f'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
+      }
       ctx.fillStyle = `rgba(220,230,240,${0.35 + 0.3 * Math.sin(now * 1.5)})`; ctx.font = `600 ${Math.round(14 * Math.max(0.8, s))}px system-ui, sans-serif`;
-      ctx.fillText('z', ox + 22 * s, oy - 30 * s - 4 * Math.sin(now * 1.5));
+      ctx.fillText('z', ox + 80 * s * v.flip, oy - 34 * s - 4 * Math.sin(now * 1.5));
       continue;
     }
     if (d.stun > 0) {
-      // Hooked: light out, wobbling, a spark now and then.
+      // Hooked: lamp out, wobbling, legs thrashing, the eye flickering, a spark now and then.
+      steerLook(v, d, dt, false); v.t += dt * 26;
       const w = Math.sin(now * 18) * 0.25 * Math.min(1, d.stun);
-      ctx.save(); ctx.translate(ox, oy - 18 * s); ctx.rotate(w);
-      ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s);
-      ctx.fillStyle = 'rgba(40,46,52,.6)'; ctx.fillRect(-40 * s, -12 * s, 80 * s, 3 * s);
-      ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(0, 10 * s, 4 * s, 0, 7); ctx.fill();
-      if (Math.sin(now * 23) > 0.7) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(10 * s, 6 * s, 3 * s, 3 * s); }
-      ctx.restore();
+      if (!DR.draw(ctx, ox, oy, s, { flip: v.flip, rot: w, t: v.t, legAmp: 0.32, eye: Math.sin(now * 31) > 0.2 ? 0.8 : 0 })) {
+        ctx.save(); ctx.translate(ox, oy - 18 * s); ctx.rotate(w);
+        ctx.fillStyle = '#2a3036'; ctx.fillRect(-26 * s, -8 * s, 52 * s, 16 * s); ctx.restore();
+      }
+      if (Math.sin(now * 23) > 0.7) { ctx.fillStyle = '#fff3a0'; ctx.fillRect(ox + 6 * s, oy - 6 * s, 3 * s, 3 * s); }
       continue;
     }
     const a = S.beamAngle(d), hw = d.width ?? S.DRONE.coneHalf, len = d.cone ?? S.DRONE.coneLen;
@@ -424,15 +450,19 @@ function drawDrones(now) {
       ctx.lineTo(ox + dx * len * s, oy + dy * len * s);
     }
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#2a3036'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
-    ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : d.mood === 'suspect' ? '#ffd35a' : '#ffe8b0';
-    ctx.beginPath(); ctx.arc(ox, oy - 8 * s, 4 * s, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(40,46,52,.6)'; ctx.fillRect(ox - 40 * s, oy - 30 * s, 80 * s, 3 * s);
+    steerLook(v, d, dt, true);
+    v.t += dt * (d.mood === 'alert' ? 15 : d.mood === 'suspect' ? 10 : 6);
+    const bob = Math.sin(now * 2.1 + v.seed) * 1.6 * s;
+    const ant = 0.05 * Math.sin(now * 2.7 + v.seed) - 0.1 * Math.min(1, Math.abs(v.vx) / 80);
+    if (!DR.draw(ctx, ox, oy + bob, s, { flip: v.flip, rot: v.rot, t: v.t, legAmp: d.mood === 'alert' ? 0.2 : 0.12, ant,
+      eye: d.mood === 'alert' ? 1 : 0.55 + 0.2 * Math.sin(now * 3 + v.seed), lamp: 1, lampCol: MOOD_LAMP[d.mood] })) {
+      ctx.fillStyle = '#2a3036'; ctx.fillRect(ox - 26 * s, oy - 26 * s, 52 * s, 16 * s);
+    }
     if (oy - 30 * s < 50 && ox > -60 && ox < W + 60) {
       // Above the screen: a marker at the top edge (its light's colour) so you know it's there.
       const mx = Math.max(24, Math.min(W - 24, ox)), my = 74;
       ctx.fillStyle = 'rgba(24,30,38,.6)'; ctx.beginPath(); ctx.arc(mx, my, 13, 0, 7); ctx.fill();
-      ctx.fillStyle = '#2a3036'; ctx.fillRect(mx - 9, my - 4, 18, 6);
+      if (!DR.drawIcon(ctx, mx, my - 1, 22)) { ctx.fillStyle = '#2a3036'; ctx.fillRect(mx - 9, my - 4, 18, 6); }
       ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : d.mood === 'suspect' ? '#ffd35a' : '#ffe8b0';
       ctx.beginPath(); ctx.arc(mx, my + 4, 3, 0, 7); ctx.fill();
       ctx.beginPath(); ctx.moveTo(mx - 5, my - 9); ctx.lineTo(mx, my - 15); ctx.lineTo(mx + 5, my - 9); ctx.fill();
@@ -441,7 +471,7 @@ function drawDrones(now) {
       // ? searching, ! locked on.
       ctx.fillStyle = d.mood === 'alert' ? '#ff6a50' : '#ffd35a';
       ctx.font = `bold ${Math.round(22 * Math.max(0.8, s))}px system-ui, sans-serif`; ctx.textAlign = 'center';
-      ctx.fillText(d.mood === 'alert' ? '!' : '?', ox, oy - 38 * s); ctx.textAlign = 'left';
+      ctx.fillText(d.mood === 'alert' ? '!' : '?', ox + 41 * s * v.flip, oy - 50 * s); ctx.textAlign = 'left';
     }
   }
 }

@@ -1,5 +1,9 @@
 # Handoff
 
+## Latest: d88 (2026-12-18)
+
+The drones are Law's new design: his side view cut out and animated in code (`next/demo/drone.js`, art in `next/art/drone/`). Lamp = beam origin, shell trails 40 px behind; `d.face` and `droneBody()` in swing.js keep hook targeting on the drawn body. Next: Law checks it on his phone. Note: at 4x CPU throttle and phone pixel density level 4 runs about 30 fps with or without the new drones (the drones cost nothing measurable); the general frame rate needs a look.
+
 ## Where we are (2026-12-16)
 
 Higher Ground was rebuilt from scratch. It is now a side-view grappling-hook platformer in a flooded, emptied world, with a tower home base (`docs/design.md`). The falling-sand construction game, its levels, villagers, raids, Build Lab and homeworld are gone from `main`; they live in git history at commit `709a00e` (pushing a separate archive tag or branch was refused by this environment).

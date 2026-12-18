@@ -126,6 +126,7 @@ export const DRONE = {
   // A level can set any drone's every, damage, aim2 (0–1: how far it leads her) and spread to make it harder,
   // and how well it finds her: cone (length), width (half-angle), spot (seconds to lock on), edge, hear (× noise range),
   // searchTime, sweepRate, speed. Table in docs/design.md.
+  body: 40,            // px from its lamp back to the middle of its shell (the art is 130 px long)
   edge: 0.7,           // the outer part of the beam (this fraction of its half-angle, or past 85% of its length) only glimpses her
 };
 
@@ -255,9 +256,11 @@ export function raycast(g, ox, oy, dx, dy, len) {
   }
   for (const d of g.drones) {
     if (d.down > 0 || d.stun > 0) continue;
-    const fx = d.x - ox, fy = d.y - oy, t = fx * dx + fy * dy;
-    if (t < 0 || t > len) continue;
-    if (Math.hypot(fx - dx * t, fy - dy * t) < 30 && (!best || t < best.t)) best = { t, x: d.x, y: d.y, drone: d };
+    for (const q of [d, droneBody(d)]) {
+      const fx = q.x - ox, fy = q.y - oy, t = fx * dx + fy * dy;
+      if (t < 0 || t > len) continue;
+      if (Math.hypot(fx - dx * t, fy - dy * t) < 30 && (!best || t < best.t)) best = { t, x: d.x, y: d.y, drone: d };
+    }
   }
   return best;
 }
@@ -418,7 +421,7 @@ export function pickAt(g, wx, wy) {
   let best = null;
   for (const d of g.drones) {
     if (d.down > 0 || d.stun > 0) continue;
-    const dist = Math.hypot(wx - d.x, wy - d.y);
+    const dist = nearDrone(d, wx, wy);
     if (dist < 40 && (!best || dist < best.dist)) best = { x: d.x, y: d.y, dist, drone: d };
   }
   if (g.mask) {
@@ -655,6 +658,7 @@ export function step(g, dt) {
   const h = g.hero;
   if (h.parasol && (h.state !== 'air' || h.rope)) h.parasol = false;   // landed, climbing, swimming or hooked: it folds
   stepDrones(g, dt);
+  faceDrones(g, dt);
   if (g.rescued) return;
   if (g.c.water) { stepShots(g, dt); stepSounds(g, dt); }
   stepWater(g, dt);
@@ -1573,6 +1577,21 @@ function stepSounds(g, dt) {
     }
   }
 }
+// Which way each drone faces: the way it's moving, or else the way its beam points.
+// Its lamp (where the beam starts) is at (x, y + 20), at the front; the body
+// trails behind it (DRONE.body px), so the hook catches it there too.
+function faceDrones(g, dt) {
+  for (const d of g.drones) {
+    let vx = dt > 0 ? (d.x - (d.lastX ?? d.x)) / dt : 0; d.lastX = d.x;
+    if (Math.abs(vx) > 1500) vx = 0;   // put back where it started (a reset), not flying
+    d.vxs = (d.vxs ?? 0) + (vx - (d.vxs ?? 0)) * Math.min(1, dt * 6);
+    if (Math.abs(d.vxs) > 12) d.face = Math.sign(d.vxs);
+    else if (Math.abs(d.aim ?? 0) > 0.22) d.face = Math.sign(d.aim);
+    else d.face ??= d.dir || 1;
+  }
+}
+export function droneBody(d) { return { x: d.x - (d.face || d.dir || 1) * DRONE.body, y: d.y + 6 }; }
+function nearDrone(d, x, y) { const b = droneBody(d); return Math.min(Math.hypot(x - d.x, y - d.y), Math.hypot(x - b.x, y - b.y)); }
 function stepDrones(g, dt) {
   if (g.c.water) return stepDronesData(g, dt);
   for (const d of g.drones) {
