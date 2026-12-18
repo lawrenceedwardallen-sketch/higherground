@@ -545,7 +545,7 @@ function hero3d() {
   return base({ name: 'New hero (3D test)', hint: '◀ ▶ to walk and run, jump to jump', length: 2400,
     start: { x: 200, y: -40 }, platforms: [roof(-240, 2900, -20, 'concrete'), { x: 900, w: 160, top: -90, bottom: -20, kind: 'shed' }, { x: 1400, w: 220, top: -130, bottom: -20, kind: 'shed' }],
     zones: [{ x0: -1000, x1: 4000, y0: -2000, y1: 400, zoom: 2.4 }], water: { y: 200, surges: [] },
-    hero3d: true, survivor: { x: 99999, y: 0 }, route: [[200, -40], [2400, -40]] });
+    friend: { x: 640, y: -20 }, hero3d: true, survivor: { x: 99999, y: 0 }, route: [[200, -40], [2400, -40]] });
 }
 
 export const ROOMS = { level4, boat, hero3d, tutorial, run, crawl, drones, drones2: () => drones('medium'), drones3: () => drones('hard'), first, parasol, swing, spacing, height, chain, climb, rising, surfaces };

@@ -39,8 +39,10 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd81';
+const BUILD = 'd82';
 let h3 = H3.createState(), h3loading = false;
+const sci = { st: H3.createState(), x: null, sp: 0 };
+const SCI_H = 64;   // the scientist stands a little taller than her
 const hero3dOn = () => params.get('hero') === '3d' || (g && g.c && g.c.hero3d);
 
 // ---------- game ----------
@@ -300,7 +302,7 @@ function drawHero(dt) {
   // ctx.filter is far too slow on phones.)
   let fr = null;
   if (hero3dOn()) {
-    if (!h3loading) { h3loading = true; H3.load(BUILD); }
+    if (!h3loading) { h3loading = true; H3.hero.load(BUILD); H3.scientist.load(BUILD); }
     fr = H3.pick(h3, h, g, Math.min(dt, 0.05), R.RIG_H);
   }
   const tgt = h.hidden ? heroBuf() : ctx;
@@ -312,7 +314,7 @@ function drawHero(dt) {
   tgt.translate(sx(h.x) - ox, sy(h.y + S.P.halfH) - oy);
   tgt.scale(s * anim.face, s);
   if (h.roll) { const c = -7; tgt.translate(0, c); tgt.rotate(Math.min(1, h.roll.t / S.P.rollTime) * Math.PI * 2); tgt.translate(0, -c); }   // the roll: once round her middle
-  if (fr) H3.draw(tgt, fr, R.RIG_H);
+  if (fr) H3.hero.draw(tgt, fr, R.RIG_H);
   else { tgt.translate(0, -S.P.halfH); R.draw(tgt, sol, rigImages); }
   tgt.restore();
   if (h.hidden) {
@@ -546,7 +548,7 @@ function drawCan(X, Y, k, tilt = 0) {
   ctx.strokeStyle = '#7a160f'; ctx.lineWidth = 2.4 * k; ctx.beginPath(); ctx.moveTo(-6 * k, -22 * k); ctx.lineTo(-6 * k, -27 * k); ctx.lineTo(1 * k, -27 * k); ctx.lineTo(1 * k, -22 * k); ctx.stroke();   // the handle
   ctx.restore();
 }
-function drawFriend(now) {
+function drawFriend(now, dt = 0) {
   const f = g.friend;
   const can = g.c.gasCan;
   if (can && !g.canTaken) drawCan(sx(can.x), sy(can.y), s);
@@ -585,6 +587,18 @@ function drawFriend(now) {
     ctx.strokeStyle = '#b5873f'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(X - 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k - 3 * k, handY); ctx.moveTo(X + 4 * k, Y - 38 * k); ctx.lineTo(X + fc * 6 * k + 3 * k, handY); ctx.stroke();
     ctx.fillStyle = '#3a4048'; ctx.fillRect(X - 5 * k, Y - 14 * k, 4 * k, 14 * k); ctx.fillRect(X + 1 * k, Y - 14 * k, 4 * k, 14 * k);
     return;
+  }
+  if (hero3dOn() && (f.state === 'following' || f.state === 'waiting' || f.state === 'fetch')) {
+    // The scientist's rendered frames: standing, walking, hurrying (speed from how far she moved).
+    const d = Math.min(dt, 0.05);
+    if (sci.x !== null && d > 0) sci.sp += (Math.abs(f.x - sci.x) / d - sci.sp) * Math.min(1, d * 10);
+    sci.x = f.x;
+    const fr = H3.pickWalker(H3.scientist, sci.st, sci.sp, d, SCI_H);
+    if (fr) {
+      ctx.save(); ctx.translate(sx(f.x), sy(f.y)); ctx.scale(s * (f.face || 1), s);
+      H3.scientist.draw(ctx, fr, SCI_H); ctx.restore();
+      return;
+    }
   }
   const X = sx(f.x), Y = sy(f.y), k = s, walk = f.state === 'following' ? Math.sin(now * 9) * 3 : 0;
   ctx.fillStyle = '#b5873f'; ctx.fillRect(X - 7 * k, Y - 40 * k, 14 * k, 26 * k);
@@ -727,7 +741,7 @@ function draw(now, dt) {
   drawSurvivor(now);
   drawScenes(now);
   drawFinds(now);
-  drawFriend(now);
+  drawFriend(now, dt);
   drawItems(now);
   drawLevers();
   drawStreet(now);
@@ -773,7 +787,7 @@ function handleEvents(now) {
     if (ev === 'yank') { Snd.splash(0.9); buzz([20, 30, 20]); }
     if (ev === 'surge' || ev === 'drown' || ev === 'caught') buzz(ev === 'surge' ? [30, 60, 30] : 80);
     if (ev === 'slide') Snd.splash(0.25);
-    if (ev === 'friend') { buzz([20, 40, 20]); const t = (g.c.talks || []).find((q) => q.on === 'friend'); if (t) startTalk(t); else marks.push({ type: 'found', text: 'he follows you', x: h.x, y: h.y - 70, t: now, life: 1.8 }); }
+    if (ev === 'friend') { buzz([20, 40, 20]); const t = (g.c.talks || []).find((q) => q.on === 'friend'); if (t) startTalk(t); else marks.push({ type: 'found', text: 'she follows you', x: h.x, y: h.y - 70, t: now, life: 1.8 }); }
     if (ev === 'boost') { buzz(30); talkHint = null; if (talk && talk.def.hintUntil === 'boost') talk.def = { ...talk.def, hint: null }; }
     if (ev === 'ladderdown') marks.push({ type: 'found', text: 'you lower the ladder', x: h.x, y: h.y - 70, t: now, life: 1.6 });
     if (ev === 'rope') marks.push({ type: 'found', text: 'you drop a rope', x: h.x, y: h.y - 70, t: now, life: 1.6 });
