@@ -652,3 +652,25 @@ console.log('friend: passed');
   assert.ok(S.droneBody(d).x > d.x, 'body now trails to the right');
 }
 console.log('drone facing: passed');
+// Dying puts the world back: the drones where they started (asleep ones asleep), a wailing car alarm
+// silent and armed again. Heat comes back on a roof even with a drone's light on her.
+{
+  const lv = level({ platforms: [{ x: -100, w: 1500, top: 14, bottom: 40, kind: 'road' }, { x: 600, w: 120, top: -24, bottom: 14, kind: 'car', alarm: true }],
+    drones: [{ x0: 300, x1: 900, y: -300 }, { x0: 1200, x1: 1201, y: -300, asleep: true }] });
+  const g = S.createGame(lv);
+  put(g, { x: 640, y: -24 - S.P.halfH, state: 'ground', vx: S.P.walk }); S.setPad(g, 1, 0); run(g, 0.3); S.setPad(g, 0, 0);
+  run(g, 1.5);
+  const car = g.boxes.find((b) => b.plat && b.plat.alarm).plat;
+  assert.ok(car.alarmT > 0, 'the alarm is going');
+  g.drones[1].asleep = false; g.drones[1].x = 700;
+  S.respawn(g);
+  assert.equal(car.alarmT, 0, 'after dying: the alarm is armed and quiet');
+  assert.equal(g.drones[0].x, 300); assert.equal(g.drones[0].mood, 'patrol');
+  assert.ok(g.drones[1].asleep && g.drones[1].x === 1200, 'the sleeper asleep again, where it was');
+  run(g, 2); assert.ok(g.drones.every((d) => d.search <= 0 && !(d.lock > 0)), 'nothing calls them back');
+  const w = S.createGame(level({ platforms: [{ x: -100, w: 900, top: -100, kind: 'block' }] }));
+  put(w, { x: 200, y: -100 - S.P.halfH, state: 'ground', heat: 0.3 });
+  for (let i = 0; i < 60; i++) { w.hero.lit = true; S.step(w, DT); }
+  assert.ok(w.hero.heat > 0.3, `heat comes back in a drone's light (${w.hero.heat.toFixed(2)})`);
+}
+console.log('death resets the world; heat under a light: passed');

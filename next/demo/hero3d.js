@@ -20,8 +20,16 @@ export function spriteSet(name, M_PER_STAND = 1.90) {
   // Draw at the current transform: origin at the feet, facing right, `height` world units tall.
   // fr.ax/fr.anchorY: the sprite pixel that goes on the origin (default: her centre line, at her feet).
   set.draw = (ctx, fr, height) => {
-    const m = set.meta, k = height / m.standH;
-    const c = m.cols || 1e9, ax = fr.ax ?? m.ax;
+    const m = set.meta, k = height / m.standH, ax = fr.ax ?? m.ax;
+    const a = m.anims[fr.name];
+    if (m.perClip) {
+      // Each clip has its own frame box (bx, by in the cell's px; bw x bh in the sheet, scaled by sc):
+      // a phone keeps every sheet unpacked on its graphics chip, so no empty margins (repack_sprites.py).
+      const c = a.cols, sc = m.sc;
+      ctx.drawImage(set.img[fr.name], (fr.f % c) * a.bw, Math.floor(fr.f / c) * a.bh, a.bw, a.bh, (a.bx - ax) * k, (a.by - fr.anchorY) * k, (a.bw / sc) * k, (a.bh / sc) * k);
+      return;
+    }
+    const c = m.cols || 1e9;
     ctx.drawImage(set.img[fr.name], (fr.f % c) * m.w, Math.floor(fr.f / c) * m.h, m.w, m.h, -ax * k, -fr.anchorY * k, m.w * k, m.h * k);
   };
   set.has = (n) => !!(set.meta && set.meta.anims[n]);

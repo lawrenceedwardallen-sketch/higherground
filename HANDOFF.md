@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d94 (2026-12-18)
+## Latest: d95 (2026-12-18)
+
+Memory budget: Level 4's pictures must stay under ~260 MB unpacked (test in tests/hero3d.test.mjs); character sheets are per-clip boxes at 0.75 (`tools/hero3d/repack_sprites.py`, run once on fresh packs). Death resets alarms and drones; heat regen ignores drones.
+
+### d94
 
 Level 4's street uses Law's painted kit (d94): pieces in `next/art/level4/kit/` (from `next/art/concept/level4/street-kit/` via `tools/art/pack_kit.py`), drawn by `drawArt` in main.js over the blockout boxes. Batch 2 prompts (square, campus, boathouse) are with Law. Open: overpass redo.
 

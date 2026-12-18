@@ -674,7 +674,7 @@ export function step(g, dt) {
     else if (wading(g)) h.heat -= dt / (P.coldTime * P.wadeCold);   // freezing water over the road
     else if ((h.soaked = soaked(g))) h.heat -= dt / (P.coldTime * P.sprayCold);   // a sprinkler's cold spray
     else if (h.warmWait > 0) h.warmWait -= dt;   // just hit: no warming up for a moment
-    else if (!h.lit && ['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);
+    else if (['ground', 'climb', 'perch', 'mantle'].includes(h.state)) h.heat = Math.min(1, h.heat + dt / P.warmTime);   // (a drone on her doesn't stop it: Law)
     // Health: empty heat eats it; it only comes back, slowly, at full heat while she's calm (never running, swimming, swinging).
     if (h.heat <= 0) { h.heat = 0; h.health -= dt / P.numbTime; h.freezing = true; } else h.freezing = false;
     const calm = (h.state === 'ground' && !h.slide && !h.roll && (h.crouch || Math.abs(h.vx) <= P.walk * P.walkSlow + 5)) || h.state === 'climb' || h.state === 'perch';
@@ -1429,12 +1429,14 @@ export function respawn(g) {
   applyLevers(g);   // (levers stay pulled)
   Object.assign(h, { x: h.checkpoint.x, y: h.checkpoint.y, vx: 0, vy: 0, state: 'ground', rope: null, hook: null, zip: null, swimT: 0, spotted: 0, held: false, wall: null, mantle: null, perch: null, air: P.breath, under: false, heat: 1, health: 1, hurtT: 0, warmWait: 0, peakY: h.checkpoint.y, spent: false, crouch: false, slide: null, roll: null });
   if (g.shots) g.shots.length = 0;
+  // Car alarms: any that went off are armed again and silent (a wailing one would call the drones straight back).
+  for (const b of g.boxes) if (b.plat && b.plat.alarm) { b.plat.alarmT = 0; b.plat.pulse = 0; }
   // The drones calm down: back to how they started (asleep ones asleep again).
   for (const d of g.drones) {
     d.lock = 0; d.search = 0; d.stun = 0; d.cool = undefined; d.mood = 'patrol'; d.rush = 0; d.heardT = 0;
     if (d.sceneDrone) d.x = d.waiting ? (d.startX ?? d.x0) : Math.max(d.x0, Math.min(d.x1, d.x));   // (the scene's drone: as it was)
     else { d.asleep = d.orig.asleep; d.x = d.orig.x; d.dir = 1; d.down = 0; }   // every other drone: back where it started, asleep if it was
-    d.phase = 0; d.aim = 0;
+    d.phase = 0; d.aim = 0; d.tx = 0; d.ty = 0; d.edgeHit = false; d.lastX = d.x; d.vxs = 0; d.face = d.dir;
   }
   g.dir = 0;
   g.events.push('respawn');
