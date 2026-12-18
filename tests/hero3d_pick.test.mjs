@@ -38,8 +38,8 @@ const down = H3.pick(st, { ...base, state: 'swing', rope: { x: 100, y: -200, len
 assert.ok(Math.abs(down.rot) < 0.35, 'straight down: nearly upright');
 const out = H3.pick(st, { ...base, x: 300, y: -60, state: 'swing', rope: { x: 100, y: -200, len: 220 } }, g, 1 / 60, 60, P);
 assert.ok(Math.abs(out.rot - down.rot) > 0.5, 'swung out: turned along the rope');
-for (const [name, f, ctx] of [['sit', { state: 'lowering', pose: 'sit', x: 0, y: 0, edgeY: -40 }, { edgeY: -40 }], ['hang', { state: 'lowering', pose: 'hang', x: 0, y: 0 }, { edgeY: -40 }],
-  ['drop', { state: 'lowering', pose: 'drop', x: 0, y: 0 }, {}], ['boost', { state: 'boosting', x: 0, y: 0 }, { boostU: 0.5 }], ['climb', { state: 'climbing', x: 0, y: 0 }, { height: 64 }],
+for (const [name, f, ctx] of [['sit', { state: 'lowering', pose: 'sit', x: 0, y: 0, edgeY: -40 }, { edgeY: -40 }], ['hang', { state: 'lowering', pose: 'hang', x: 0, y: 0, lower: { ex: 20 } }, { edgeY: -40, height: 64 }],
+  ['drop', { state: 'lowering', pose: 'drop', poseK: 0.9, x: 0, y: 0, lower: { ex: 20 } }, { height: 64 }], ['boost', { state: 'boosting', x: 0, y: 0 }, { boostU: 0.5 }], ['climb', { state: 'climbing', x: 0, y: 0 }, { height: 64 }],
   ['stoop', { state: 'fetch', pose: 'stoop', poseK: 0.3 }, {}], ['pour', { state: 'fetch', pose: 'pour', poseK: 0.3 }, {}]]) {
   const fr = H3.pickFriend(H3.scientist, H3.createState(), f, 1 / 60, ctx);
   assert.ok(fr && fr.f < H3.scientist.meta.anims[fr.name].n, `scientist ${name}`);

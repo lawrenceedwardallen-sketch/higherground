@@ -93,7 +93,8 @@ export const P = {
   ledgeCatch: true,
   boostUp: 720,        // (old: the friend's boost as a launch speed)
   boostTime: 1.35,
-  ladderLower: 1.2,    // she lowers the ladder: this long before he starts up it     // the friend's boost: into his hands, heaved up the wall, pull up over the edge (seconds)
+  ladderLower: 1.2,
+  friendClimb: 60,     // px/s: the scientist up a ladder or rope (was 120: she looked to float up)    // she lowers the ladder: this long before he starts up it     // the friend's boost: into his hands, heaved up the wall, pull up over the edge (seconds)
   climbFronts: true,   // data levels: building fronts are climbing faces (a level can say ladders and fire escapes only)    // a jump that comes up just short: her hands catch the roof edge and she pulls up
   oneHook: false,      // the first hook (a level can turn this on): after a swing she must touch something before it fires again; the second hook lifts it
   wadeSpeed: 105,      // walking through water over the road (her feet under the surface)
@@ -1191,7 +1192,7 @@ function stepFriend(g, dt) {
       const u = Math.max(0, Math.min(1, (f.climbT + P.ladderLower) / 0.8)), e = 1 - (1 - u) * (1 - u), b = f.lad.box;
       b.y1 = f.lad.from + (r.bottom - f.lad.from) * e; b.block.h = b.y1 - b.block.y;
     }
-    const k = Math.max(0, Math.min(1, f.climbT / Math.max(2.2, (r.bottom - r.top) / 120)));
+    const k = Math.max(0, Math.min(1, f.climbT / Math.max(2.2, (r.bottom - r.top) / P.friendClimb)));   // she climbs at her own (unheroic) pace
     f.x = r.ladder ? r.x - 30 : r.x - 12; f.y = r.bottom + (r.top - r.bottom) * k;
     if (k >= 1) { f.state = 'following'; f.x = r.x + 20; f.y = r.top; }
     return;

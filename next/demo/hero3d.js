@@ -34,6 +34,18 @@ export const scientist = spriteSet('scientist');
 
 // The speed each cycle was animated at (metres a second), so planted feet don't slide.
 const CYCLE_MPS = { Walk_Loop: 0.99, Jog_Fwd_Loop: 6.0 };
+// How far each climbing cycle goes (metres), measured from the clips, so her
+// hands and feet keep pace with how fast she actually climbs.
+const RISE = { LadderClimb_Loop: 0.536, WallUp_Loop: 1.158, WallDown_Loop: 0.962, RopeClimb_Loop: 0.531 };   // (the scientist's: within a few % of hers)
+// Run a climbing loop at the speed she's moving (world px/s, + up, - down).
+function climbFrame(set, st, want, speed, dt, height) {
+  const a = set.meta.anims[want], dur = a.n / a.fps;
+  const perCycle = (RISE[want] || 0.5) * height / set.mPerStand;
+  if (st.anim !== want) { st.anim = want; st.t = 0; }
+  st.t += dt * (speed / perCycle) * dur;
+  st.t = ((st.t % dur) + dur) % dur;
+  return { name: want, f: Math.floor(st.t * a.fps) % a.n, a };
+}
 
 export function createState() { return { anim: 'Idle_Loop', t: 0, prev: 'ground', air: 0, land: -1 }; }
 
@@ -75,6 +87,7 @@ export function pick(st, h, g, dt, RIG_H, P) {
   if (!set.ready()) return null;
   const centre = [h.x, h.y];
   const was = st.prev; st.prev = h.state;
+  if (h.state !== 'climb') st.cy = null;
   // Hit by a drone: a flinch, on her feet.
   if (h.hurtT > 0 && !(st.hurt > 0) && h.state === 'ground') st.hit = 0;
   st.hurt = h.hurtT;
@@ -88,13 +101,14 @@ export function pick(st, h, g, dt, RIG_H, P) {
   }
   if (h.state === 'climb' && h.wall) {
     // Up or down a wall or ladder: the cycle runs as fast as she climbs, and stops when she does.
-    const want = h.wall.ladder ? 'LadderClimb_Loop' : (h.vy > 1 ? 'WallDown_Loop' : 'WallUp_Loop');
-    const rate = Math.abs(h.vy) / P.climbSpeed * (h.vy > 1 && h.wall.ladder ? -1 : 1);
-    const a = set.meta.anims[want];
-    if (st.anim !== want) { st.anim = want; st.t = 0; } else st.t += dt * rate;
-    st.t = ((st.t % (a.n / a.fps)) + a.n / a.fps) % (a.n / a.fps);
-    const f = Math.floor(st.t * a.fps) % a.n;
-    return anchored(set, { name: want, f }, 'pelvis', centre);
+    // (The climb moves her by position, not velocity, so her speed comes from how far she moved.)
+    const vy = st.cy != null && dt > 0 ? (h.y - st.cy) / dt : 0; st.cy = h.y;
+    st.cv = st.cv == null ? vy : st.cv + (vy - st.cv) * Math.min(1, dt * 12);
+    const down = st.cv > 5;
+    const want = h.wall.ladder ? 'LadderClimb_Loop' : (down ? 'WallDown_Loop' : 'WallUp_Loop');
+    const speed = h.wall.ladder ? -st.cv : Math.abs(st.cv);   // down a ladder: the climb played backwards
+    const fr = climbFrame(set, st, want, Math.abs(st.cv) < 3 ? 0 : speed, dt, RIG_H);
+    return anchored(set, fr, 'pelvis', centre);
   }
   if (h.state === 'mantle' && h.mantle) {
     const m = h.mantle, u = Math.min(1, m.t / Math.max(1e-3, m.dur));
@@ -105,9 +119,9 @@ export function pick(st, h, g, dt, RIG_H, P) {
   if (h.rope || h.zip) {
     // On the rope: hands on it, hanging away from where it's tied, turned along it.
     const an = h.rope || h.zip, climbing = h.rope && st.ropeLen != null && Math.abs(h.rope.len - st.ropeLen) > 0.5;
-    st.ropeLen = h.rope ? h.rope.len : null;
+    st.ropeLenWas = st.ropeLen ?? (h.rope ? h.rope.len : 0); st.ropeLen = h.rope ? h.rope.len : null;
     const want = climbing ? 'RopeClimb_Loop' : 'RopeHang_Loop';
-    const fr = advance(set, st, want, dt, 1, 0);
+    const fr = climbing ? climbFrame(set, st, want, (st.ropeLenWas - h.rope.len) / Math.max(dt, 1e-3), dt, RIG_H) : advance(set, st, want, dt, 1, 0);
     const hands = [h.x, h.y - P.handUp];
     const hp = set.pt(want, fr.f, 'hands'), pv = set.pt(want, fr.f, 'pelvis');
     const face = h.face || 1, sprite = Math.atan2((pv[0] - hp[0]) * face, pv[1] - hp[1]);
@@ -175,10 +189,13 @@ export function pickFriend(set, st, f, dt, ctx) {
   if (f.pose === 'stoop') { const fr = byProgress(set, st, 'PickUp_Table', Math.min(1, f.poseK / 0.7) * 0.6); return { ...fr, anchorY: set.meta.ground }; }
   if (f.pose === 'pour') { const fr = byProgress(set, st, 'Interact', Math.min(1, f.poseK / 0.4) * 0.5); return { ...fr, anchorY: set.meta.ground }; }
   if (f.state === 'lowering') {
+    // Sat on the edge, then turned to the wall and climbing down it as she lowers, then dropping the last bit.
+    const L = f.lower || {}, wall = Math.sign((L.ex ?? f.x) - f.x) || -(f.face || 1);
+    const vy = st.cy != null && dt > 0 ? (st.cy - f.y) / dt : 0; st.cy = f.y;
     if (f.pose === 'sit') return anchored(set, advance(set, st, 'Sitting_Idle_Loop', dt, 1, 0), 'pelvis', [f.x, ctx.edgeY]);
-    if (f.pose === 'hang') return anchored(set, advance(set, st, 'BarHang_Loop', dt, 1, 0), 'hands', [f.x + (f.face || 1) * 6, ctx.edgeY]);
-    const fr = advance(set, st, 'Jump_Loop', dt, 1, 0);
-    return { name: fr.name, f: fr.f, anchorY: fr.a.bottom[fr.f] };
+    if (f.pose === 'hang') return anchored(set, climbFrame(set, st, 'WallDown_Loop', -vy, dt, ctx.height), 'pelvis', [f.x, f.y - ctx.height * 0.45], { face: wall });
+    const fr = byProgress(set, st, 'FallFromBar', Math.min(1, Math.max(0, (f.poseK - 0.75) / 0.25)) * 0.85);
+    return { name: fr.name, f: fr.f, anchorY: fr.a.bottom[fr.f], face: wall };
   }
   if (f.state === 'boosting') {
     // Hands cupped low, then the heave: the pick-up clip run by how far the boost has got.
@@ -186,8 +203,12 @@ export function pickFriend(set, st, f, dt, ctx) {
     return { ...fr, anchorY: set.meta.ground };
   }
   if (f.state === 'climbing') {
-    const fr = advance(set, st, 'LadderClimb_Loop', dt, ctx.climbRate ?? 1, 0);
-    return anchored(set, fr, 'pelvis', [f.x, f.y - ctx.height * 0.52]);
+    const vy = st.cy != null && dt > 0 ? (st.cy - f.y) / dt : 0; st.cy = f.y;
+    const fr = climbFrame(set, st, 'LadderClimb_Loop', vy, dt, ctx.height);
+    // Her hands on the ladder's line (f.x), her hips at her height on it, facing the building.
+    const hp = set.pt(fr.name, fr.f, 'hands'), pv = set.pt(fr.name, fr.f, 'pelvis');
+    return { name: fr.name, f: fr.f, ax: hp[0], anchorY: pv[1], at: [f.x, f.y - ctx.height * 0.52], face: ctx.side || 1 };
   }
+  st.cy = null;
   return null;
 }

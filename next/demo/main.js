@@ -39,7 +39,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd84';
+const BUILD = 'd85';
 let h3 = H3.createState(), h3loading = false;
 const sci = { st: H3.createState(), x: null, sp: 0 };
 const SCI_H = 64;   // the scientist stands a little taller than her
@@ -559,13 +559,13 @@ function drawScientist(f, now, dt) {
   if (sci.x !== null && d > 0) sci.sp += (Math.abs(f.x - sci.x) / d - sci.sp) * Math.min(1, d * 10);
   sci.x = f.x;
   const hh = g.hero, boostU = hh.mantle && hh.mantle.boost ? hh.mantle.t / Math.max(1e-3, hh.mantle.dur) : 0;
-  let fr = H3.pickFriend(set, sci.st, f, d, { edgeY: f.edgeY, boostU, height: SCI_H });
+  let fr = H3.pickFriend(set, sci.st, f, d, { edgeY: f.edgeY, boostU, height: SCI_H, side: (g.c.boost && g.c.boost.dir) || 1 });
   if (!fr && (f.state === 'following' || f.state === 'waiting' || f.state === 'fetch')) {
     const idle = talk ? 'Idle_Talking_Loop' : f.state === 'waiting' ? 'Wave_Loop' : 'Idle_Loop';
     fr = H3.pickWalker(set, sci.st, sci.sp, d, SCI_H, idle, !!f.can);
   }
   if (!fr) return false;
-  const face = f.face || 1, k = SCI_H / set.meta.standH;
+  const face = fr.face || f.face || 1, k = SCI_H / set.meta.standH;
   const ox = fr.at ? fr.at[0] : f.x, oy = fr.at ? fr.at[1] : f.y;
   ctx.save(); ctx.translate(sx(ox), sy(oy)); ctx.scale(s * face, s);
   set.draw(ctx, fr, SCI_H); ctx.restore();

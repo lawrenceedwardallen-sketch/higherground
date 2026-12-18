@@ -26,3 +26,5 @@ request_id so an unclear result never pays twice. Plan: Premium.
 | 2026-12-18 | Scientist anim: Wave One Hand (290) | 01a287bd-2b74-7746-85a8-7447383a7ecd | 3 | 3,133 |
 
 Not used: Ladder Climb Finish (its root motion walks off the top; the pull-up clip covers the top of a ladder). 3 credits.
+| 2026-12-18 | Scientist anim: Climbing Down Wall (497) | 01a287d5-6b15-7389-8382-6792f020f143 | 3 | |
+| 2026-12-18 | Scientist anim: Fall from Bar (491) | 01a287d5-6d7c-76aa-b427-0ff239e4dbe4 | 3 | 3,127 |
