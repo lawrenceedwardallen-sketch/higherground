@@ -42,7 +42,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd96';
+const BUILD = 'd97';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
@@ -186,6 +186,10 @@ function backdropAlpha() {
   const bd = g.c.backdrop; if (!bd) return 0;
   return Math.max(0, Math.min(1, (bd.until - cam.x) / bd.fade));
 }
+function backdrop2Alpha() {   // a second painting that takes over (from: world x where it starts fading in)
+  const bd = g.c.backdrop2; if (!bd || !backdropImg(bd.src)) return 0;
+  return Math.max(0, Math.min(1, (cam.x - bd.from) / bd.fade));
+}
 function drawBackdrop(bd, a) {
   const im = backdropImg(bd.src); if (!im || a <= 0) return false;
   const hd = H * 1.04, wd = im.width * hd / im.height;
@@ -206,8 +210,9 @@ function drawSky(now) {
   const gr = ctx.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, COL.sky0); gr.addColorStop(1, COL.sky1);
   ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-  const ba = backdropAlpha();
+  const ba = backdropAlpha(), bb = backdrop2Alpha();
   if (ba >= 1 && drawBackdrop(g.c.backdrop, 1)) return;
+  if (bb >= 1 && drawBackdrop(g.c.backdrop2, 1)) return;
   // Far town: flat silhouettes at a slower scroll, for a sense of depth.
   ctx.fillStyle = 'rgba(88,104,126,.2)';
   const base = H / 2 + (0 - cam.y) * s * 0.3, k = s * 0.6;
@@ -217,20 +222,21 @@ function drawSky(now) {
     ctx.fillRect(X, base - hgt, 110 * k, H);
   }
   if (ba > 0) drawBackdrop(g.c.backdrop, ba);
+  if (bb > 0) drawBackdrop(g.c.backdrop2, bb);
 }
 function drawBacks() {
   // The campus clock tower, behind the lab hall.
   const ck = g.c.clock;
   if (ck && false) { rect(ck.x - 50, ck.top, 100, 420 + ck.top * -1 - 420, '#7d6152'); ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.arc(sx(ck.x), sy(ck.top + 70), 26 * s, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x), sy(ck.top + 52)); ctx.moveTo(sx(ck.x), sy(ck.top + 70)); ctx.lineTo(sx(ck.x + 12), sy(ck.top + 74)); ctx.stroke(); }
   // Trees: a trunk and a dark canopy (their branches are separate, hookable pieces).
-  for (const t of g.c.trees || []) {
+  for (const t of (g.c.kit && drawTreesArt() ? [] : g.c.trees || [])) {
     rect(t.x - 9, t.top + 80, 18, -t.top - 80 - 90, '#4b3a2c');
     if (t.limb) { ctx.strokeStyle = '#5a4532'; ctx.lineWidth = Math.max(4, 9 * s); ctx.beginPath(); ctx.moveTo(sx(t.x), sy(t.top + 140)); ctx.quadraticCurveTo(sx((t.x + t.limb[0]) / 2), sy(t.limb[1] - 40), sx(t.limb[0]), sy(t.limb[1])); ctx.stroke(); }   // the limb out over the wall
     ctx.fillStyle = 'rgba(52,70,52,.72)';
     for (const [dx, dy, r] of [[0, 60, 90], [-70, 110, 70], [70, 110, 70], [0, 140, 80]]) { ctx.beginPath(); ctx.arc(sx(t.x + dx), sy(t.top + dy), r * s, 0, 7); ctx.fill(); }
   }
   // The stairwell's inside wall, so the rooms read as rooms.
-  const ba = backdropAlpha() && backdropImg(g.c.backdrop.src) ? backdropAlpha() : 0;   // (over a painted backdrop the blockout's street buildings fade right down)
+  const ba = Math.max(backdropAlpha() && backdropImg(g.c.backdrop.src) ? backdropAlpha() : 0, backdrop2Alpha());   // (over a painted backdrop the blockout's street buildings fade right down)
   for (const b of g.c.backs || []) {
     if (b.art && g.c.kit && KIT.img(b.art)) { fitSprite(b.art, b.x, b.y, b.x + b.w, b.y + b.h, { stretch: true }); continue; }   // the tower, painted
     rect(b.x, b.y, b.w, b.h, b.street ? `rgba(58,68,80,${0.28 - 0.2 * ba})` : COL.back);   // street buildings: a haze behind
@@ -287,7 +293,9 @@ function renderFacade(b, mat, q, x, w, top0, y, yb) {
   };
   const h = yb - y;
   fill(`${mat}-wall`, x, y, w, h, 100, 'repeat');
-  if (b.y1 >= g.waterY - 10 && h > 150) fill(`${mat}-street`, x, STREET_Y - 100, w, Math.min(100, h), 400, 'repeat-x');
+  const sq = b.x0 >= 21550 && b.x1 <= 22800 && KIT.img('square-arcade');   // the cold square: arcades over the water (she swims under them)
+  if (sq) fill('square-arcade', x, g.waterY - 110, w, 120, 480, 'repeat-x');
+  else if (b.y1 >= g.waterY - 10 && h > 150) fill(`${mat}-street`, x, STREET_Y - 100, w, Math.min(100, h), 400, 'repeat-x');
   const rh = (400 * r.h) / r.w; fill(`${mat}-roof`, x, y - rh * r.roofTop, w, rh, 400, 'repeat-x');
   c.fillStyle = 'rgba(10,16,20,.35)'; const e = Math.max(1, 1.5 * q); c.fillRect(0, (y - top0) * q, e, h * q); c.fillRect(cv.width - e, (y - top0) * q, e, h * q);   // its corners
   return { cv, q, yb };
@@ -305,6 +313,7 @@ function drawBuilding(b, mat) {
 }
 function drawLadderArt(b) {
   const x0 = b.x0 - 5, x1 = b.x1 + 5, y0 = b.y0, y1 = Math.min(b.y1, g.waterY + 40);
+  if (b.block && b.block.id === 'bhladder') return fitSprite('boathouse-ladder', b.x0 - 7, b.y0, b.x1 + 7, b.y1, { stretch: true });
   if (b.block && (b.block.raiseFrom || b.block.hideIf)) {
     // The fire truck's ladder: one long steel ladder, standing up the wall as far as it's raised.
     const im = KIT.img('firetruck-ladder'); if (!im) return false;
@@ -332,10 +341,83 @@ function drawArt(b) {
   if (k === 'truck') return fitSprite('boxtruck', b.x0, b.y0, b.x1, b.y1, { stretch: true });
   if (k === 'overpass') return fitSprite('overpass', b.x0, b.y0, b.x1, b.y1, { stretch: true });   // (redo coming: this slab leaves gaps in its block)
   if (k === 'rubble' && bl) return fitSprite('rubble', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  if (k === 'awning' && b.x0 > 29000) return fitSprite('walkway', b.x0 - 4, b.y0, b.x1 + 4, -90, { stretch: true });   // the campus's covered walkway
   if (k === 'awning') return fitSprite('awning', b.x0, b.y0, b.x1, b.y1, { stretch: true });
   if (k === 'ladder') return drawLadderArt(b);
   if (k === 'pole' && b.x1 - b.x0 <= 12) { const c = (b.x0 + b.x1) / 2; return fitSprite('lamp', c - 16, b.y0 - 6, c + 16, STREET_Y, { stretch: true }); }
+  // ---- the cold square, the campus, the lab, the boathouse (batch 2) ----
+  if (k === 'bench') return fitSprite('bench', b.x0, b.y0 - 6, b.x1, b.y1);
+  if (k === 'bus' && b.x1 - b.x0 < 300) return drawShuttle(b);
+  if (k === 'campuswall') {   // the locked gate, its top where she walks
+    const im = KIT.img('campus-gate'); if (!im) return false;
+    const hh = 172, ww = (hh * im.width) / im.height, cx = (b.x0 + b.x1) / 2;
+    ctx.drawImage(im, sx(cx - ww / 2), sy(b.y0 - 6), ww * s, hh * s);
+    return true;
+  }
+  if (k === 'branch') return !!KIT.img('tree-1');   // (the trees' own branches show it: drawn with the trees)
+  if (k === 'lawn') return drawLawn(b);
+  if (k === 'plinth') {
+    if (!KIT.img('plinth')) return false;
+    const st = KIT.img('statue');
+    if (st) { const hh = 150, ww = (hh * st.width) / st.height, cx = (b.x0 + b.x1) / 2; ctx.drawImage(st, sx(cx - ww / 2), sy(b.y0 - hh + 4), ww * s, hh * s); }
+    return fitSprite('plinth', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  }
+  if (k === 'post') return fitSprite('plinth', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  if (k === 'rubble' && !bl) {
+    const n = { 34600: 'rubble-3', 34730: 'rubble-4', 34850: 'rubble-5', 35000: 'rubble-2', 35110: 'rubble-1' }[Math.round(b.x0)] || 'rubble-2';
+    return fitSprite(n, b.x0 - 6, b.y0 - 4, b.x1 + 6, b.y1 + 4, { stretch: true });
+  }
+  if (k === 'hall') return fitSprite('lab-hall', b.x0, b.y0, b.x1, -90, { stretch: true });
+  if (k === 'clocktower') return fitSprite('clock-tower', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  if (k === 'boathouse') return fitSprite('boathouse', b.x0, b.y0, b.x1, g.waterY + 20, { stretch: true });
+  if (k === 'shed') return drawTall(b.x0 < 36500 ? 'shed-2' : 'shed-1', b.x0 - 4, b.y0 - 4, b.x1 + 4, b.y1, 0.85);
+  if (k === 'dock') { const m = KIT.info('dock'); if (!m) return false; const hh = (300 * m.h) / m.w; return fillTile('dock', b.x0, b.y0 - 4, b.x1 - b.x0, hh, 300, b.x0, b.y0 - 4, 'repeat-x'); }
+  if (k === 'boat') return fitSprite('boat', b.x0 - 6, b.y0 - 18, b.x1 + 6, b.y1);
   return false;
+}
+// A piece that's taller than its picture: drawn at its own shape at the top, the slice below `cut`
+// (0..1 down the picture: plain planks or trunk) stretched down to the bottom.
+function drawTall(n, x0, y0, x1, y1, cut) {
+  const im = KIT.img(n); if (!im) return false;
+  const w = x1 - x0, h = (w * im.height) / im.width;
+  if (y0 + h >= y1) { ctx.drawImage(im, sx(x0), sy(y0), w * s, (y1 - y0) * s); return true; }
+  const cy = Math.floor(im.height * cut);
+  ctx.drawImage(im, 0, 0, im.width, cy, sx(x0), sy(y0), w * s, h * cut * s);
+  ctx.drawImage(im, 0, cy, im.width, im.height - cy, sx(x0), sy(y0 + h * cut) - 0.5, w * s, (y1 - y0 - h * cut) * s + 0.5);
+  return true;
+}
+// The campus shuttle, crashed nose-up against the wall: one picture over its two boxes, tilted.
+function drawShuttle(b) {
+  if (b.x0 > 26700) return !!KIT.img('shuttle');   // (drawn once, with the first box)
+  const im = KIT.img('shuttle'); if (!im) return false;
+  const ww = 320, hh = (ww * im.height) / im.width;
+  ctx.save(); ctx.translate(sx(26760), sy(-90)); ctx.rotate(-0.45); ctx.scale(-1, 1);   // nose up to the right; its roof on the two boxes she stands on
+  ctx.drawImage(im, (-ww / 2) * s, (-hh / 2) * s, ww * s, hh * s); ctx.restore();
+  return true;
+}
+// Lawn: the grass edge along the top, earth below.
+function drawLawn(b) {
+  const m = KIT.info('lawn'); if (!m || !KIT.img('lawn')) return false;
+  const hh = (400 * m.h) / m.w, y1 = Math.min(b.y1, g.waterY + 60);
+  ctx.fillStyle = '#2f2c24'; ctx.fillRect(sx(b.x0), sy(b.y0 + hh * 0.5), (b.x1 - b.x0) * s, (y1 - b.y0 - hh * 0.5) * s);
+  return fillTile('lawn', b.x0, b.y0 - hh * 0.32, b.x1 - b.x0, hh, 400, b.x0, b.y0 - hh * 0.32, 'repeat-x');
+}
+// The campus trees, each drawn so its own side branch lies on the hookable branch (the hook point),
+// the trunk stretched down to the grass. Where on the picture the branch is: bx, by (0..1).
+const TREES = { 'tree-1': [0.75, 0.69], 'tree-2': [0.72, 0.675], 'tree-3': [0.75, 0.7], 'tree-limb': [0.08, 0.725] };
+function drawTreesArt() {
+  if (!KIT.img('tree-1') || !KIT.img('tree-limb')) return false;
+  g._branches ||= g.boxes.filter((b) => b.kind === 'branch');
+  let i = 0;
+  for (const b of g._branches) {
+    const n = b.x1 - b.x0 < 70 ? 'tree-limb' : `tree-${(i++ % 3) + 1}`, im = KIT.img(n);
+    if (!im) continue;
+    const [bx, by] = TREES[n], tw = n === 'tree-limb' ? 380 : 300, th = (tw * im.height) / im.width;
+    const cx = (b.x0 + b.x1) / 2, cy = b.y0 + 5, left = cx - bx * tw, top = cy - by * th;
+    if (sx(left + tw) < -20 || sx(left) > W + 20) continue;
+    drawTall(n, left, top, left + tw, Math.max(top + th, -84), 0.9);
+  }
+  return true;
 }
 function drawBox(b) {
   if (b.broken) return;
@@ -711,6 +793,8 @@ function drawFinds(now) {
 // A red jerry can: on the dock until he picks it up, then in his hand; tipped while he pours.
 function drawCan(X, Y, k, tilt = 0) {
   ctx.save(); ctx.translate(X, Y); ctx.rotate(tilt);
+  const im = g.c.kit && KIT.img('gascan');
+  if (im) { const hh = 26 * k, ww = (hh * im.width) / im.height; ctx.drawImage(im, -ww / 2, -hh, ww, hh); ctx.restore(); return; }
   ctx.fillStyle = '#b3241b'; ctx.beginPath(); ctx.roundRect(-9 * k, -22 * k, 18 * k, 22 * k, 2.5 * k); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(-7 * k, -19 * k, 3 * k, 16 * k);
   ctx.strokeStyle = '#7a160f'; ctx.lineWidth = 1.2 * k; ctx.beginPath(); ctx.moveTo(-9 * k, -11 * k); ctx.lineTo(9 * k, -11 * k); ctx.stroke();
@@ -831,7 +915,9 @@ function drawStreet(now) {
   }
   // Sprinklers: a head in the grass; running, arcs of spray either side.
   for (const q of g.c.sprinklers || []) {
-    ctx.fillStyle = '#3a3f44'; ctx.fillRect(sx(q.x - 4), sy(q.y - 8), 8 * s, 8 * s);
+    const sp = g.c.kit && KIT.img('sprinkler');
+    if (sp) ctx.drawImage(sp, sx(q.x - 10), sy(q.y - 12), 20 * s, (20 * sp.height / sp.width) * s);
+    else { ctx.fillStyle = '#3a3f44'; ctx.fillRect(sx(q.x - 4), sy(q.y - 8), 8 * s, 8 * s); }
     if (!S.sprayOn(g, q)) continue;
     ctx.fillStyle = 'rgba(225,240,250,.85)';
     for (let i = 0; i < 44; i++) {
@@ -842,7 +928,9 @@ function drawStreet(now) {
   }
   // A downed power line: the fallen pole, the cable on the grass, sparks.
   for (const w of g.c.wires || []) {
-    ctx.strokeStyle = '#4a4f55'; ctx.lineWidth = 7 * s; ctx.beginPath(); ctx.moveTo(sx(w.x0 - 150), sy(w.y - 4)); ctx.lineTo(sx(w.x0 + 20), sy(w.y - 30)); ctx.stroke();
+    const pole = g.c.kit && KIT.img('powerline-pole');
+    if (pole) { const hh = 300, ww = (hh * pole.width) / pole.height; ctx.drawImage(pole, sx(w.x0 - 70), sy(w.y - hh + 6), ww * s, hh * s); }
+    else { ctx.strokeStyle = '#4a4f55'; ctx.lineWidth = 7 * s; ctx.beginPath(); ctx.moveTo(sx(w.x0 - 150), sy(w.y - 4)); ctx.lineTo(sx(w.x0 + 20), sy(w.y - 30)); ctx.stroke(); }
     ctx.strokeStyle = '#151a1f'; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.moveTo(sx(w.x0 + 20), sy(w.y - 30));
     for (let x = w.x0 + 40; x <= w.x1; x += 30) ctx.lineTo(sx(x), sy(w.y - 2 - 3 * Math.sin(x * 0.05)));
     ctx.stroke();
@@ -865,6 +953,7 @@ function drawStreet(now) {
 function drawLevers() {
   for (const q of g.levers || []) {
     const X = sx(q.x), Y = sy(q.y + 22), k = Math.max(0.8, s);
+    if (q.kind === 'door' && g.c.kit && KIT.img('lab-doors')) { const im = KIT.img('lab-doors'), hh = 88, ww = (hh * im.width) / im.height; ctx.drawImage(im, X - (ww / 2) * s, Y - hh * s, ww * s, hh * s); continue; }
     if (q.kind === 'door') {
       const k = s;   // (true size: it's part of the building)
       // Double doors, chained shut, a padlock on the chain.

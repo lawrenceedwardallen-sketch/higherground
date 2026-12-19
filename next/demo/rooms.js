@@ -276,8 +276,9 @@ function level4() {
       { x0: 8700, x1: 9180, at: [9060, -180], until: 'ladderon', delay: 30, lines: ['▼ beside the ladder to climb down it'] }],   // (the ladder hint: only after 30 s of looking round here)
     tune: { climbFronts: false, maxRope: 380, swingAssist: 120, pump: 380, launch: 280, releaseBoost: 0.98, releaseForward: 40, releaseLift: 40, maxSpeed: 750, oneHook: true, parasolOn: false, hookBuildings: false },
     hero3d: true,   // the 3D-rendered hero and scientist (the drones are 3D everywhere)
-    kit: '../art/level4/kit',   // Law's painted street kit over the blockout
+    kit: '../art/level4/kit',   // Law's painted kit over the blockout (street, square, campus, lab, boathouse)
     backdrop: { src: '../art/level4/street-petrol.jpg', par: 0.06, until: 27100, fade: 1400, fog: 'rgb(24,60,66)' },   // Law's petrol painting: the city behind the street (gone by the campus wall)
+    backdrop2: { src: '../art/level4/campus-backdrop.jpg', par: 0.05, from: 25900, fade: 1300, fog: 'rgb(43,103,113)' },   // Law's campus painting, from the campus wall on
     length: LEN, start: { x: 140, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
     trees: [{ x: 27200, top: -560, limb: [26960, -465] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
     sprinklers, wires,

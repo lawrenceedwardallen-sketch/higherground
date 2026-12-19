@@ -1,12 +1,12 @@
 {
 "awning": {
-"w": 640,
-"h": 164,
+"w": 416,
+"h": 107,
 "kind": "sprite"
 },
 "boxtruck": {
-"w": 1120,
-"h": 406,
+"w": 728,
+"h": 264,
 "kind": "sprite"
 },
 "brick-roof": {
@@ -26,23 +26,23 @@
 "kind": "tile"
 },
 "bus": {
-"w": 1520,
-"h": 350,
+"w": 988,
+"h": 228,
 "kind": "sprite"
 },
 "car-1": {
-"w": 480,
-"h": 171,
+"w": 312,
+"h": 111,
 "kind": "sprite"
 },
 "car-2": {
-"w": 480,
-"h": 175,
+"w": 312,
+"h": 114,
 "kind": "sprite"
 },
 "car-3": {
-"w": 480,
-"h": 145,
+"w": 312,
+"h": 94,
 "kind": "sprite"
 },
 "concrete-roof": {
@@ -62,13 +62,13 @@
 "kind": "tile"
 },
 "firetruck-ladder": {
-"w": 1600,
-"h": 73,
+"w": 1040,
+"h": 47,
 "kind": "sprite"
 },
 "firetruck": {
-"w": 980,
-"h": 288,
+"w": 637,
+"h": 187,
 "kind": "sprite"
 },
 "garage-building": {
@@ -93,23 +93,23 @@
 "kind": "tile"
 },
 "glass": {
-"w": 560,
-"h": 23,
+"w": 364,
+"h": 15,
 "kind": "sprite"
 },
 "ladder": {
-"w": 88,
-"h": 386,
+"w": 57,
+"h": 251,
 "kind": "sprite"
 },
 "lamp": {
-"w": 128,
-"h": 1263,
+"w": 83,
+"h": 821,
 "kind": "sprite"
 },
 "landing-busroof": {
-"w": 960,
-"h": 134,
+"w": 624,
+"h": 87,
 "kind": "sprite"
 },
 "overpass": {
@@ -134,13 +134,13 @@
 "kind": "tile"
 },
 "rubble": {
-"w": 320,
-"h": 804,
+"w": 208,
+"h": 523,
 "kind": "sprite"
 },
 "shelter": {
-"w": 680,
-"h": 370,
+"w": 442,
+"h": 240,
 "kind": "sprite"
 },
 "tower": {
@@ -149,8 +149,163 @@
 "kind": "sprite"
 },
 "van-1": {
-"w": 600,
-"h": 223,
+"w": 390,
+"h": 145,
+"kind": "sprite"
+},
+"bench": {
+"w": 260,
+"h": 101,
+"kind": "sprite"
+},
+"boat": {
+"w": 442,
+"h": 134,
+"kind": "sprite"
+},
+"boathouse-ladder": {
+"w": 62,
+"h": 472,
+"kind": "sprite"
+},
+"boathouse": {
+"w": 897,
+"h": 1244,
+"kind": "sprite"
+},
+"campus-gate": {
+"w": 520,
+"h": 594,
+"kind": "sprite"
+},
+"campus-wall": {
+"w": 1040,
+"h": 491,
+"kind": "sprite"
+},
+"clock-tower": {
+"w": 228,
+"h": 1436,
+"kind": "sprite"
+},
+"dock": {
+"w": 780,
+"h": 130,
+"kind": "tile"
+},
+"gascan": {
+"w": 104,
+"h": 139,
+"kind": "sprite"
+},
+"lab-doors": {
+"w": 208,
+"h": 273,
+"kind": "sprite"
+},
+"lab-hall": {
+"w": 1050,
+"h": 1147,
+"kind": "sprite"
+},
+"lawn": {
+"w": 1040,
+"h": 130,
+"kind": "tile"
+},
+"plinth": {
+"w": 234,
+"h": 79,
+"kind": "sprite"
+},
+"post": {
+"w": 156,
+"h": 449,
+"kind": "sprite"
+},
+"powerline-pole": {
+"w": 130,
+"h": 557,
+"kind": "sprite"
+},
+"rubble-1": {
+"w": 390,
+"h": 147,
+"kind": "sprite"
+},
+"rubble-2": {
+"w": 390,
+"h": 344,
+"kind": "sprite"
+},
+"rubble-3": {
+"w": 390,
+"h": 340,
+"kind": "sprite"
+},
+"rubble-4": {
+"w": 390,
+"h": 496,
+"kind": "sprite"
+},
+"rubble-5": {
+"w": 390,
+"h": 502,
+"kind": "sprite"
+},
+"shed-1": {
+"w": 312,
+"h": 149,
+"kind": "sprite"
+},
+"shed-2": {
+"w": 312,
+"h": 356,
+"kind": "sprite"
+},
+"shuttle": {
+"w": 858,
+"h": 444,
+"kind": "sprite"
+},
+"sprinkler": {
+"w": 104,
+"h": 50,
+"kind": "sprite"
+},
+"square-arcade": {
+"w": 1040,
+"h": 260,
+"kind": "tile"
+},
+"statue": {
+"w": 182,
+"h": 708,
+"kind": "sprite"
+},
+"tree-1": {
+"w": 780,
+"h": 891,
+"kind": "sprite"
+},
+"tree-2": {
+"w": 780,
+"h": 1013,
+"kind": "sprite"
+},
+"tree-3": {
+"w": 780,
+"h": 1016,
+"kind": "sprite"
+},
+"tree-limb": {
+"w": 988,
+"h": 611,
+"kind": "sprite"
+},
+"walkway": {
+"w": 416,
+"h": 70,
 "kind": "sprite"
 }
 }

@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d95 (2026-12-18)
+## Latest: d97 (2026-12-19)
+
+Level 4 has both of Law's kits (street; square/campus/lab/boathouse) and both backdrops. Kit pieces: `tools/art/pack_kit.py <concept dir> next/art/level4/kit` (adds to kit.json; PPW 2.6 to stay in the 260 MB budget). Angry drones wake sleepers (d96). Open: overpass redo from Law.
+
+### d95
 
 Memory budget: Level 4's pictures must stay under ~260 MB unpacked (test in tests/hero3d.test.mjs); character sheets are per-clip boxes at 0.75 (`tools/hero3d/repack_sprites.py`, run once on fresh packs). Death resets alarms and drones; heat regen ignores drones.
 
