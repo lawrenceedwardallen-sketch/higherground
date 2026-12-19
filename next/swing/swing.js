@@ -221,7 +221,7 @@ export function solidsOf(c) {
 function blocksOf(c) {
   // Poles (block.post) are for hooking and climbing only: she swings past
   // them, never into them.
-  return (c.blocks || []).filter((b) => !b.deco).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: !b.post, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, ghost: !!b.post, block: b }));
+  return (c.blocks || []).filter((b) => !b.deco).map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h, ledge: !b.post && !b.canopy, surf: b.surf, kind: b.kind || 'block', opaque: !!b.opaque, ghost: !!b.post || !!b.canopy, block: b }));   // (canopy: a tree's leaves, hooked anywhere, passed through)
 }
 // Does the line from her hand to a spot pass through anything opaque?
 // (Touching the spot's own surface is fine; going through its body isn't.)
@@ -440,9 +440,10 @@ export function pickAt(g, wx, wy) {
     // counts (not its underside).
     const ledge = r.ledge && cy - r.y0 < Math.min(P.pick, (r.y1 - r.y0) / 2) ? r : null;
     if (dist > P.pick) continue;
-    const cand = { x: cx, y: cy, dist, ledge, solid: r, nohook: r.surf === 'nohook' };
+    // (a tree's leaves are big: a drone, pole or roof near the touch still wins over them)
+    const cand = { x: cx, y: cy, dist: dist + (r.block && r.block.canopy ? 36 : 0), ledge, solid: r, nohook: r.surf === 'nohook' };
     // Something hookable near the touch beats something slick nearer to it.
-    if (!best || (best.nohook && !cand.nohook) || (best.nohook === cand.nohook && dist < best.dist - 0.5)) best = cand;
+    if (!best || (best.nohook && !cand.nohook) || (best.nohook === cand.nohook && cand.dist < best.dist - 0.5)) best = cand;
   }
   return best;
 }
@@ -473,7 +474,12 @@ export function shootAt(g, wx, wy) {
     g.events.push('clink');
     return false;
   }
-  if (hit && !hit.drone && !(g.c.water && isBuilding(hit.solid) && hit.solid.plat)) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
+  const leaves = hit && hit.solid && hit.solid.block && hit.solid.block.canopy;
+  if (hit && !hit.drone && !leaves && !(g.c.water && isBuilding(hit.solid) && hit.solid.plat)) { const f = onNearFace(g, hit.x, hit.y, ox, oy); if (f) { hit.x = f.x; hit.y = f.y; hit.ledge = null; } }
+  if (leaves) {   // leaves out of reach: the hook takes the furthest leaves it reaches, on the line to the touch
+    const r = hit.solid, dd = Math.hypot(hit.x - ox, hit.y - oy), L = P.maxRope - 4;
+    if (dd > L) { const px = ox + ((hit.x - ox) * L) / dd, py = oy + ((hit.y - oy) * L) / dd; if (px >= r.x0 && px <= r.x1 && py >= r.y0 && py <= r.y1) { hit.x = px; hit.y = py; } }
+  }
   const d = hit ? Math.hypot(hit.x - ox, hit.y - oy) : Infinity;
   if (!hit || d > P.maxRope) {
     const a = Math.atan2(wy - oy, wx - ox), L = Math.min(P.maxRope, Math.hypot(wx - ox, wy - oy));
@@ -1458,7 +1464,7 @@ export function collide(g, ox, oy, nx, ny) {
     if (b.broken || b.ghost) continue;
     const l = b.x0, r = b.x1, t = b.y0, bt = b.y1;
     const inX = nx + P.halfW > l && nx - P.halfW < r;
-    const wall = b.plat && (b.plat.wall || SOLID_KINDS.has(b.kind));   // ground and real walls: never passed in front of
+    const wall = b.plat && (b.plat.wall || SOLID_KINDS.has(b.kind)) && !(roped && b.plat.ropePass);   // ground and real walls: never passed in front of (ropePass: except swinging)
     if (roped && b.plat && !wall && g.hero.rope.from === b && !g.hero.rope.leftFrom) { if (!inX) g.hero.rope.leftFrom = true; continue; }
     if (roped && b.plat && !wall) { if (inX && oy + P.halfH <= t + 1 && out.y + P.halfH >= t) { out.y = t - P.halfH; out.landed = true; out.box = b; out.platform = b.plat; } continue; }
     // Landing: feet cross the top from above.
@@ -1468,6 +1474,9 @@ export function collide(g, ox, oy, nx, ny) {
       out.landed = true; out.box = b; out.platform = b.plat || b;
       continue;
     }
+    // A wall she swung in front of (ropePass), let go of the rope still in front of it below its top: she was on the
+    // street side of it, so that's where she is (never inside it).
+    if (wall && b.plat.ropePass && inX && out.y + P.halfH > t + 2 && out.y - P.halfH < bt - 2 && ox + P.halfW > l + 1 && ox - P.halfW < r - 1) { out.x = l - P.halfW; out.hitX = true; continue; }
     // Head: crossing the underside from below.
     const headOld = oy - P.halfH, headNew = out.y - P.halfH;
     if (inX && headOld >= bt - 1 && headNew < bt) { out.y = bt + P.halfH; out.ceiling = true; continue; }

@@ -43,7 +43,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd99';
+const BUILD = 'd100';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
@@ -367,7 +367,7 @@ function drawArt(b) {
     const w = b.x1 - b.x0 + 8, h = (w * im.height) / im.width;
     return drawTall('campus-gate', b.x0 - 4, b.y0 - 0.072 * h + 2, b.x1 + 4, Math.min(b.y1, g.waterY + 30), 0.8);
   }
-  if (k === 'branch') return !!KIT.img('tree-1');   // (the trees' own branches show it: drawn with the trees)
+  if (k === 'branch' || k === 'canopy') return !!KIT.img('tree-1');   // (the trees' own branches show it: drawn with the trees)
   if (k === 'lawn') return drawLawn(b);
   if (k === 'plinth') {
     if (!KIT.img('plinth')) return false;
@@ -422,20 +422,15 @@ function drawLawn(b) {
   ctx.fillStyle = '#2f2c24'; ctx.fillRect(sx(b.x0), sy(b.y0 + hh * 0.5), (b.x1 - b.x0) * s, (y1 - b.y0 - hh * 0.5) * s);
   return fillTile('lawn', b.x0, b.y0 - hh * 0.32, b.x1 - b.x0, hh, 400, b.x0, b.y0 - hh * 0.32, 'repeat-x');
 }
-// The campus trees, each drawn so its own side branch lies on the hookable branch (the hook point),
-// the trunk stretched down to the grass. Where on the picture the branch is: bx, by (0..1).
-const TREES = { 'tree-1': [0.75, 0.69], 'tree-2': [0.72, 0.675], 'tree-3': [0.75, 0.7], 'tree-limb': [0.08, 0.725] };
+// The campus trees: each kit picture at its own shape, standing on the grass (rooms.js tree(): its leaves are the hook box).
 function drawTreesArt() {
-  if (!KIT.img('tree-1') || !KIT.img('tree-limb')) return false;
-  g._branches ||= g.boxes.filter((b) => b.kind === 'branch');
-  let i = 0;
-  for (const b of g._branches) {
-    const n = b.x1 - b.x0 < 70 ? 'tree-limb' : `tree-${(i++ % 3) + 1}`, im = KIT.img(n);
-    if (!im) continue;
-    const [bx, by] = TREES[n], tw = n === 'tree-limb' ? 380 : 300, th = (tw * im.height) / im.width;
-    const cx = (b.x0 + b.x1) / 2, cy = b.y0 + 5, left = cx - bx * tw, top = cy - by * th;
-    if (sx(left + tw) < -20 || sx(left) > W + 20) continue;
-    drawTall(n, left, top, left + tw, Math.max(top + th, -84), 0.9);
+  if (!KIT.img('tree-1')) return false;
+  g._trees ||= g.boxes.filter((b) => b.block && b.block.tree).map((b) => b.block.tree);
+  for (const t of g._trees) {
+    const im = KIT.img(t.n); if (!im) continue;
+    if (sx(t.x + t.w) < -20 || sx(t.x) > W + 20) continue;
+    if (!t.flip) { ctx.drawImage(im, sx(t.x), sy(t.y), t.w * s, t.h * s); continue; }
+    ctx.save(); ctx.translate(sx(t.x + t.w), sy(t.y)); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, t.w * s, t.h * s); ctx.restore();
   }
   return true;
 }
@@ -451,6 +446,7 @@ function drawBox(b) {
     ctx.strokeStyle = 'rgba(30,32,36,.8)'; ctx.beginPath(); for (let bx = x + 6; bx < x + w; bx += 9) { ctx.moveTo(sx(bx), sy(b.y1 - 26)); ctx.lineTo(sx(bx), sy(b.y1 + 2)); } ctx.stroke();   // the grate
     return;
   }
+  if (b.kind === 'canopy') return;   // (a tree's leaves: the tree's drawn with the trees)
   if (b.kind === 'branch') {
     ctx.strokeStyle = '#8a6a4c'; ctx.lineWidth = Math.max(3, 6 * s); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(sx(b.x0), sy(b.y0 + 5)); ctx.lineTo(sx(b.x1), sy(b.y0 + 3)); ctx.stroke(); ctx.lineCap = 'butt';
@@ -1035,7 +1031,7 @@ function drawBoxOutlines() {
   for (const b of g.boxes) {
     if (b.broken || sx(b.x1) < 0 || sx(b.x0) > W) continue;
     const y1 = Math.min(b.y1, g.waterY + 40);
-    ctx.strokeStyle = b.kind === 'ladder' ? '#3f6' : b.kind === 'branch' || b.kind === 'pole' || b.kind === 'flagpole' ? '#ff0' : b.plat ? 'rgba(255,70,70,.9)' : 'rgba(80,220,255,.9)';
+    ctx.strokeStyle = b.kind === 'ladder' ? '#3f6' : b.kind === 'branch' || b.kind === 'canopy' || b.kind === 'pole' || b.kind === 'flagpole' ? '#ff0' : b.plat ? 'rgba(255,70,70,.9)' : 'rgba(80,220,255,.9)';
     ctx.strokeRect(sx(b.x0), sy(b.y0), (b.x1 - b.x0) * s, (y1 - b.y0) * s);
     if (b.plat) { ctx.strokeStyle = '#ff3'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx(b.x0), sy(b.y0)); ctx.lineTo(sx(b.x1), sy(b.y0)); ctx.stroke(); ctx.lineWidth = 1.5; }
   }

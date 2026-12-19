@@ -18,22 +18,29 @@ for (const jx of [W.x0 - 120, W.x0 - 40, W.x0 - 15]) {
   for (let t = 0; t < 4 && !shocked; t += DT) { if (!jumped && h.x >= jx) { S.jump(g); jumped = true; } S.step(g, DT); shocked = g.events.includes('shock'); g.events.length = 0; }
   assert.ok(shocked, `jumped the wire from ${jx}`); assert.equal(h.x, W.back.x);
 }
-// The swing course across it: tree, post, tree, post, tree, ground. Each hop has a window of release times.
+// The swing course across it: tree, post, tree, post, tree, ground. The trees are hooked anywhere on their leaves, so each
+// hop is tried from nine touches across the middle of the leaves, letting go at 0.6-1.6 s: most touches (6 of 9) must
+// have at least 3 release times that land on the next post (the last: over the wire).
 { const c = ROOMS.level4();
-  const br = c.blocks.filter((b) => b.kind === 'branch' && b.x > W.x0 - 300 && b.x < W.x1).map((b) => [b.x + 40, b.y + 3]);
+  const can = c.blocks.filter((b) => b.canopy && b.x + b.w / 2 > W.x0 - 300 && b.x < W.x1);
   const posts = c.platforms.filter((p) => p.kind === 'post');
   const starts = [[W.x0 - 60, -90], ...posts.map((p) => [p.x + p.w / 2, p.top])];
-  assert.equal(br.length, 3);
-  for (let i = 0; i < br.length; i++) {
-    let good = 0;
-    for (let rel = 0.6; rel <= 1.61; rel += 0.1) {
-      const g = fresh(), h = g.hero; Object.assign(h, { x: starts[i][0], y: starts[i][1] - 22, state: 'ground' }); S.shootAt(g, br[i][0], br[i][1]);
-      let shocked = false;
-      for (let t = 0; t < 4; t += DT) { if (Math.abs(t - rel) < DT / 2) S.hookUp(g); S.step(g, DT); shocked ||= g.events.includes('shock'); g.events.length = 0; if (shocked || (h.state === 'ground' && t > rel + 0.05)) break; }
-      const next = posts[i];
-      if (!shocked && (next ? h.x >= next.x && h.x <= next.x + next.w && Math.abs(h.y + 22 - next.top) < 3 : h.x > W.x1)) good++;
+  assert.equal(can.length, 3);
+  for (let i = 0; i < can.length; i++) {
+    const b = can[i]; let okTouches = 0; const row = [];
+    for (const fy of [0.3, 0.5, 0.7]) for (const fx of [0.3, 0.5, 0.7]) {
+      let good = 0;
+      for (let rel = 0.6; rel <= 1.61; rel += 0.1) {
+        const g = fresh(), h = g.hero; Object.assign(h, { x: starts[i][0], y: starts[i][1] - 22, state: 'ground' });
+        if (!S.shootAt(g, b.x + b.w * fx, b.y + b.h * fy)) continue;
+        let shocked = false;
+        for (let t = 0; t < 4; t += DT) { if (Math.abs(t - rel) < DT / 2) S.hookUp(g); S.step(g, DT); shocked ||= g.events.includes('shock'); g.events.length = 0; if (shocked || (h.state === 'ground' && t > rel + 0.05)) break; }
+        const next = posts[i];
+        if (!shocked && (next ? h.x >= next.x && h.x <= next.x + next.w && Math.abs(h.y + 22 - next.top) < 3 : h.x > W.x1)) good++;
+      }
+      row.push(good); if (good >= 3) okTouches++;
     }
-    assert.ok(good >= 4, `hop ${i + 1}: only ${good} release times work`);
+    assert.ok(okTouches >= 6, `hop ${i + 1}: only ${okTouches} of 9 touches on the tree work (release windows ${row.join(' ')})`);
   }
 }
 // On the rope she never ends up inside the lawn.

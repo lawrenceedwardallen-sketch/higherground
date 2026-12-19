@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d99 (2026-12-19)
+## Latest: d100 (2026-12-19)
+
+Campus trees are the kit pictures at their own shape (`tree()` / `treeOver()` in rooms.js); each tree's leaves are a `canopy` block: hooked anywhere on them, passed through, out-of-reach touches clamp to the furthest leaves in reach. The campus gate is a real wall (`wall: true`) that she passes in front of only on the rope (`ropePass`); let go in front of it below its top and she's put on the street side. Wire-course posts are 130 wide. Art still needed (Law to generate): see DECISIONS d100.
+
+### d99
 
 A bot plays Level 4 start to finish before every push (`tests/level4bot.test.mjs`, ~4.5 min, drones off; on failure it names the last route point it reached). The campus entry has its own test (`tests/level4.test.mjs`): every let-go on the forward swing from the bus roof gets in. Ground marked `soft: true` never gives a deadly fall (the wall top and the lawn inside it). If you change Level 4's route or layout, keep `route` in rooms.js passing through each section.
 

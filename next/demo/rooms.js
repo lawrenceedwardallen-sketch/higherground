@@ -45,6 +45,16 @@ function artSteps(list, n, x, w, top, bottom, base = {}, o = {}) {
     list.push(p);
   });
 }
+// A tree (Level 4's campus): the kit picture at its own shape, standing on the grass, its leaves and branches the hook
+// target: touch anywhere on it (nothing to stand on or bump into). n: tree-1..3; x: the trunk; h: its height. The
+// hook box is the picture's leafy part (10-90% across, 5-68% down: down to the side branch). [w, h, trunk across].
+const TREE_PIC = { 'tree-1': [780, 891, 0.418], 'tree-2': [780, 1013, 0.301], 'tree-3': [780, 1016, 0.362] };
+function tree(list, n, x, h, flip = false, base = -90) {
+  const [pw, ph, tf] = TREE_PIC[n], w = (h * pw) / ph, left = x - (flip ? 1 - tf : tf) * w, top = base - h;
+  list.push({ x: Math.round(left + 0.1 * w), y: Math.round(top + 0.05 * h), w: Math.round(0.8 * w), h: Math.round(0.63 * h), kind: 'canopy', canopy: true, tree: { n, x: left, y: top, w, h, flip } });
+}
+// A tree centred over a spot (its leaves around x), for trees that replace an old hook point.
+function treeOver(list, n, cx, h, flip = false) { const [pw, ph, tf] = TREE_PIC[n], w = (h * pw) / ph; tree(list, n, cx + ((flip ? 1 - tf : tf) - 0.5) * w, h, flip); }
 const roof = (x, w, top, kind = 'brick') => ({ x, w, top, kind });
 const post = (x, top, w = 14) => ({ x: x - w / 2, y: top, w, h: deep - top, post: true, kind: 'pole' });
 const base = (extra) => ({
@@ -256,8 +266,9 @@ function level4() {
   // a running jump from the bus can't reach it: the swing is the way). Down into the water: no way under. Swinging, she passes
   // in front of it like any building. Tuned by simulation (tests/level4.test.mjs): from the bus roof, hook the branch, hold
   // toward the wall, let go: in about 3 of 4 times across every start and hold time.
-  P_.push({ x: 27060, w: 100, top: -160, bottom: 40, kind: 'campuswall', surf: 'nohook', soft: true });   // (soft: a let-go at the top of the swing rises ~480 px and can drift back onto it)
-  B.push({ x: 26970, y: -470, w: 60, h: 10, kind: 'branch' });   // the branch over the wall (hookable, quiet)
+  // A real wall: walking, jumping or swimming she can't pass it (no way under to the campus); only swinging she passes in front.
+  P_.push({ x: 27060, w: 100, top: -160, bottom: 40, kind: 'campuswall', surf: 'nohook', soft: true, wall: true, ropePass: true });   // (soft: a let-go at the top of the swing rises ~480 px and can drift back onto it)
+  tree(B, 'tree-2', 27220, 600, true);   // the big tree just inside the wall, leaning out over it: hook its leaves from the bus
   // L (27100): the campus. The lawn over the culvert (its underside at the water), the pool, the quad.
   P_.push({ x: 27160, w: 840, top: -90, bottom: 40, kind: 'lawn', soft: true });   // the lawn inside the wall, soft: a swing over the wall comes down here from up to ~550 px (tested), and the best launches mustn't kill her (no drain under it any more: over the wall is the way in)
   // The campus walk is long and quiet: dry at last, the camera closes in on her (the opposite of the street's opening wide look).
@@ -266,19 +277,19 @@ function level4() {
   P_.push({ x: 28000, w: 8040, top: -90, kind: 'lawn' });                         // the quad (on under the lab hall's arch)
   zones.push({ x0: 27780, x1: 29850, y0: -2000, y1: 400, zoom: 1.45 });          // close in: the walk
   P_.push({ x: 28240, w: 70, top: -150, bottom: -90, kind: 'plinth' });           // a statue on a plinth
-  [27900, 28420, 28800, 29250, 29650].forEach((x) => B.push({ x: x - 40, y: -330, w: 80, h: 10, kind: 'branch' }));   // trees (the walk)
+  [27900, 28420, 28800, 29250, 29650].forEach((x, i) => treeOver(B, `tree-${(i % 3) + 1}`, x, 480, i % 2 === 1));   // trees (the walk)
   // Five sprinklers, running most of the time (70/30), staggered: the dry moments and the covered walkway are the way through.
   const SPR = [30100, 30620, 31140, 31660, 32180];
   const sprinklers = SPR.map((x, i) => ({ x, y: -90, r: 120, h: 150, on: 2.94, off: 1.26, phase: i * 1.7 }));
   [30360, 30880, 31400, 31920].forEach((x) => awning(x - 75, 150, -90));          // the covered walkway: dry, and out of the light
-  SPR.forEach((x) => B.push({ x: x - 40, y: -360, w: 80, h: 10, kind: 'branch' }));   // trees over the sprinklers
+  SPR.forEach((x, i) => treeOver(B, `tree-${((i + 1) % 3) + 1}`, x, 520, i % 2 === 0));   // trees over the sprinklers
   drones.push({ x0: 30000, x1: 32300, y: -400, ...med });
   drones.push({ x0: 30620, x1: 30621, y: -400, asleep: true }, { x0: 31660, x1: 31661, y: -400, asleep: true });   // two asleep in the trees: the sprinklers' hiss covers her, until they pause
   // The downed line: the grass is wet and live a long way. Across it: swing from a tree, land on a post, hook the next tree.
   const WX0 = 32800, WX1 = WIRE_END;
   const wires = [{ x0: WX0, x1: WX1, y: -90, back: { x: WX0 - 90, y: -112 } }];
-  WIRE_BRANCHES.forEach(([x, y]) => B.push({ x: x - 40, y, w: 80, h: 10, kind: 'branch' }));
-  WIRE_POSTS.forEach(([x, top]) => P_.push({ x: x - 45, w: 90, top, bottom: -90, kind: 'post' }));
+  WIRE_BRANCHES.forEach(([x], i) => treeOver(B, `tree-${(i % 3) + 1}`, x, 560, i === 1));   // (their leaves cover where the old branches were)
+  WIRE_POSTS.forEach(([x, top]) => P_.push({ x: x - 65, w: 130, top, bottom: -90, kind: 'post' }));   // (130 wide: the trees are hooked anywhere now, so where she comes down varies more)
   // A broken wall of rubble before the lab: short jumps catch each edge and she pulls herself up; over the top and down.
   [[34600, 130, -190, 'rubble-3'], [34730, 120, -290, 'rubble-4'], [34850, 150, -390, 'rubble-5'], [35000, 110, -260, 'rubble-2'], [35110, 100, -170, 'rubble-1']].forEach(([x, w, top, n]) => artSteps(P_, n, x - 8, w + 16, top, -90, { kind: 'rubble' }, { tol: 6, ext: -90 }));
   P_.push({ x: 35500, w: 420, top: -420, bottom: -150, kind: 'hall' });           // the lab hall, raised over an archway
@@ -321,7 +332,7 @@ function level4() {
     backdrop: { src: '../art/level4/street-petrol.jpg', par: 0.06, until: 27100, fade: 1400, fog: 'rgb(24,60,66)' },   // Law's petrol painting: the city behind the street (gone by the campus wall)
     backdrop2: { src: '../art/level4/campus-backdrop.jpg', par: 0.05, from: 25900, fade: 1300, fog: 'rgb(43,103,113)' },   // Law's campus painting, from the campus wall on
     length: LEN, start: { x: 140, y: -40 }, platforms: P_, blocks: B, cover, drones, backs, zones, route, scenes, sections, collectibles, levers, items, glass,
-    trees: [{ x: 27200, top: -560, limb: [26960, -465] }, { x: 27900, top: -420 }, { x: 28420, top: -420 }, { x: 28800, top: -420 }, { x: 29250, top: -430 }, { x: 29650, top: -410 }, ...SPR.map((x) => ({ x, top: -450 })), ...WIRE_BRANCHES.map(([x, y]) => ({ x: x + 40, top: y - 80 }))],
+    trees: B.filter((b) => b.tree).map((b) => ({ x: b.tree.x + b.tree.w * (b.tree.flip ? 1 - TREE_PIC[b.tree.n][2] : TREE_PIC[b.tree.n][2]), top: b.tree.y + b.tree.h * 0.3 })),   // (for the plain drawing, without the kit)
     sprinklers, wires,
     // Spoken lines, projected onto the walls behind them (Law writes every line: these are empty slots for his words).
     //   meet: when she finds him; the camera closes right in and she can't move until the last line.
