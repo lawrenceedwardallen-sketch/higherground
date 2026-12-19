@@ -29,12 +29,13 @@ console.log('hero3d ok');
     if (t === 'VP8 ') return (b.readUInt16LE(26) & 0x3fff) * (b.readUInt16LE(28) & 0x3fff);
     const v = b.readUInt32LE(21); return ((v & 0x3fff) + 1) * (((v >> 14) & 0x3fff) + 1);
   };
-  let px = 0;
+  let px = 0, hd = 0;   // (hd: the close-up sheets, loaded only during a conversation, then let go)
   for (const d of ['hero3d', 'scientist', 'drone3d', 'level4/kit']) {
     const dir = new URL(`../next/art/${d}/`, import.meta.url);
-    for (const f of fs.readdirSync(dir)) if (f.endsWith('.webp')) px += webpPx(new URL(f, dir));
+    for (const f of fs.readdirSync(dir)) if (f.endsWith('.webp')) { if (f.includes('@hd')) hd += webpPx(new URL(f, dir)); else px += webpPx(new URL(f, dir)); }
   }
-  const mb = (px * 4) / 1e6;
+  const mb = (px * 4) / 1e6, talkMb = ((px + hd) * 4) / 1e6;
   assert.ok(mb < 260, `Level 4's pictures unpacked: ${mb.toFixed(0)} MB (keep under 260)`);
-  console.log(`level 4 pictures unpacked: ${mb.toFixed(0)} MB`);
+  assert.ok(talkMb < 340, `during a conversation (with the close-up sheets): ${talkMb.toFixed(0)} MB (keep under 340)`);
+  console.log(`level 4 pictures unpacked: ${mb.toFixed(0)} MB (${talkMb.toFixed(0)} MB during a conversation)`);
 }

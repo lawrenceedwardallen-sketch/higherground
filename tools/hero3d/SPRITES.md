@@ -30,3 +30,11 @@ Library animations worth having next: UAL2 `ClimbUp_1m_RM` (pull-up),
 `NinjaJump_*`, `Slide_*`, `Walk_Carry_Loop`; UAL1 `Swim_*`, `Crouch_*`,
 `Roll`. Rope swing, ladder and boost poses aren't in either library: they
 need key poses set in the script.
+
+
+Close-up sheets (d101): the clips seen in conversation close-ups, at twice the pixels and half the frames:
+
+    SCALE=2 RATE=24 HERO_GLB=/path/rigged.glb python3 -I tools/hero3d/build_meshy.py /tmp/hd anim Idle_Loop Idle_Talking_Loop
+    python3 -I tools/hero3d/pack_close.py /tmp/hd next/art/hero3d
+
+`pack_close.py` finds where the packed cell sits in the render cell by matching frame 0, writes `<clip>@hd.webp` and adds `anims[clip].hd` to hero3d.json. The game loads them only while a talk is on.

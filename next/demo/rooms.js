@@ -21,7 +21,10 @@ function artSteps(list, n, x, w, top, bottom, base = {}, o = {}) {
   const sh = SHAPES[n];
   if (!sh) { list.push({ x, w, top, bottom, ...base }); return; }
   const tops = o.flip ? [...sh.top].reverse() : sh.top;
-  const h = w * sh.aspect, real = tops.filter((t) => t < 1.5);
+  let real = tops.filter((t) => t < 1.5);
+  // fit: sized (about its centre) so the picture itself reaches the ground (sunk a few px): nothing stretched to reach it.
+  if (o.fit) { const w2 = (bottom + 6 - top) / (1 - Math.min(...real)) / sh.aspect; x += (w - w2) / 2; w = w2; }
+  const h = w * sh.aspect;
   const ay = top - (o.deck ? sh.deck : Math.min(...real)) * h, cw = w / tops.length, tol = o.tol ?? 4;
   let groups = [], cur = null;
   tops.forEach((t, i) => {
@@ -38,7 +41,9 @@ function artSteps(list, n, x, w, top, bottom, base = {}, o = {}) {
     if (into === a && a.x1 >= q.x0 - 0.5) a.x1 = q.x1; else if (into === b && b.x0 <= q.x1 + 0.5) b.x0 = q.x0; else continue;
     groups.splice(k, 1); k -= 1;
   }
-  const first = { sprite: { n, x, y: ay, w, h, ext: o.ext, flip: !!o.flip } };
+  // (cut: where the picture stretches down to its base, if it has to: below its lowest step, so the whole body
+  // stretches a little rather than its last row stretching into streaks)
+  const first = { sprite: { n, x, y: ay, w, h, ext: o.ext, flip: !!o.flip, cut: Math.min(0.9, Math.max(0.3, Math.max(...real) + 0.03)) } };
   groups.forEach((q, i) => {
     const p = { x: Math.round(q.x0), w: Math.max(4, Math.round(q.x1) - Math.round(q.x0)), top: q.top, bottom, ...base };
     if (i === 0) Object.assign(p, first); else { p.spritePart = true; if (base.alarm) p.alarmOf = list[list.length - i]; }
@@ -258,10 +263,9 @@ function level4() {
   // The second (for the collectors): at the end of the long swim under the square's rooftops.
   collectibles.push({ x: 22280, y: -20 - 22, id: 'l4-swim' });
   // K (26180): the campus wall. Brick, an iron fence on top, a locked gate: the city ends here.
-  // The way in: a shuttle bus crashed against the wall, nose up; pull up onto it, hook the tree
-  // branch over the wall and swing across (wood: no clank), onto the wall top and down inside.
+  // The way in: a box truck parked by the gate; up onto its roof, hook the big tree inside the wall and swing across.
   road(26180, 27080);
-  for (let i = 0; i < 10; i += 1) P_.push({ x: 26600 + i * 30, w: 30, top: Math.round(-100 - i * 11.5), bottom: ROAD, kind: 'shuttle', ...(i ? { spritePart: true } : { shuttle: true }) });   // the shuttle, nose up: its roof a slope of small steps (the picture tilted along it)
+  artSteps(P_, 'boxtruck', 26760, 260, ROAD - 94, ROAD, { kind: 'truck' }, { flip: true, tol: 5 });   // a box truck parked by the gate, cab to the wall: climb onto its roof, hook the big tree
   // The wall by the gate: a brick gatehouse 100 wide, its roof the top of the wall (a let-go that drifts back still lands on it;
   // a running jump from the bus can't reach it: the swing is the way). Down into the water: no way under. Swinging, she passes
   // in front of it like any building. Tuned by simulation (tests/level4.test.mjs): from the bus roof, hook the branch, hold
@@ -291,7 +295,7 @@ function level4() {
   WIRE_BRANCHES.forEach(([x], i) => treeOver(B, `tree-${(i % 3) + 1}`, x, 560, i === 1));   // (their leaves cover where the old branches were)
   WIRE_POSTS.forEach(([x, top]) => P_.push({ x: x - 65, w: 130, top, bottom: -90, kind: 'post' }));   // (130 wide: the trees are hooked anywhere now, so where she comes down varies more)
   // A broken wall of rubble before the lab: short jumps catch each edge and she pulls herself up; over the top and down.
-  [[34600, 130, -190, 'rubble-3'], [34730, 120, -290, 'rubble-4'], [34850, 150, -390, 'rubble-5'], [35000, 110, -260, 'rubble-2'], [35110, 100, -170, 'rubble-1']].forEach(([x, w, top, n]) => artSteps(P_, n, x - 8, w + 16, top, -90, { kind: 'rubble' }, { tol: 6, ext: -90 }));
+  [[34600, 130, -190, 'rubble-3'], [34730, 120, -290, 'rubble-4'], [34850, 150, -390, 'rubble-5'], [35000, 110, -260, 'rubble-2'], [35110, 100, -170, 'rubble-1']].forEach(([x, w, top, n]) => artSteps(P_, n, x - 8, w + 16, top, -90, { kind: 'rubble' }, { fit: true, tol: 6, ext: -90 }));
   P_.push({ x: 35500, w: 420, top: -420, bottom: -150, kind: 'hall' });           // the lab hall, raised over an archway
   cover.push({ x: 35500, y: -420, w: 420, h: 270, shade: true });                 // under the arch the drones can't see or shoot her
   // The lab's doors, at the back of the arch: chained shut. ▲ at them: locked. (Somewhere to come back to.)
@@ -319,7 +323,7 @@ function level4() {
     [10880, 'D the drone', 10985, -95, 'Drone'], [11450, 'E sneak', 11520, ROAD], [14650, 'E2 bus', 14600, ROAD], [16150, 'F truck', 16100, ROAD],
     [16900, 'H blocked street', 16675, -40], [18450, 'I search', 18520, ROAD], [20000, 'I2 open ground', 19960, ROAD], [21550, 'Q cold square', 21475, -40, 'Cold square'],
     [23280, 'J intersection', 23180, -40], [26180, 'K campus wall', 26300, ROAD, 'Campus'], [27100, 'L campus', 27680, -30], [29900, 'L2 the grounds', 29850, -90], [32550, 'L3 the live wire', 32680, -90], [34300, 'L4 the broken wall', 34400, -90], [35920, 'M the rescue', 35640, -90, 'Rescue']];
-  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26830, -222], [27665, -52], [28300, -112], [29850, -112], [33280, -112], [36240, -542], [36670, -42]].forEach((r) => route.push(r));
+  [[60, -62], [2000, -46], [4110, -40], [5270, -40], [6430, -40], [9800, -342], [10985, -117], [16675, -62], [17250, -382], [17850, -322], [21760, -262], [22400, -272], [23200, -62], [24200, -52], [26100, -52], [26880, -95], [27665, -52], [28300, -112], [29850, -112], [33280, -112], [36240, -542], [36670, -42]].forEach((r) => route.push(r));
   return base({ name: 'Level 4', hint: 'Level 4 blockout. The readout shows the section and the time.', endText: 'Home by boat. Level 4 done. How long did it take, and what dragged?',
     hookFrom: 3850,   // nothing before the first lamp can be hooked (aim at it from anywhere)
     // Control hints, projected onto the background like the talk lines; gone once the move's been done.

@@ -11,7 +11,7 @@ const run = (g, sec) => { for (let i = 0; i < Math.round(sec / DT); i += 1) S.st
 const tree = lv.blocks.find((b) => b.canopy && b.x < 27100);
 assert.ok(tree, 'a tree over the campus wall');
 let all = 0, allN = 0, mid = 0, midN = 0, inside = 0;
-for (const fy of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const sx of [26740, 26800, 26860]) for (let k = 6; k <= 18; k += 2) {
+for (const fy of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const sx of [26780, 26860, 26940]) for (let k = 6; k <= 18; k += 2) {
   const g = S.createGame(lv); g.drones = [];
   const st = g.boxes.filter((b) => b.plat && b.y0 < 0 && sx >= b.x0 && sx < b.x1 && b.x0 > 26500 && b.x0 < 26950).sort((a, b) => a.y0 - b.y0)[0];
   Object.assign(g.hero, { x: sx, y: st.y0 - S.P.halfH, state: 'ground', vx: 0, vy: 0 }); run(g, 0.15);
@@ -26,14 +26,17 @@ assert.equal(inside, 0, 'she ended up inside the gate');
 assert.ok(all / allN >= 0.65, `only ${all}/${allN} swings over the campus wall get in`);
 assert.ok(mid / midN >= 0.85, `only ${mid}/${midN} swings from the tree's middle get in`);
 
-// A running jump from the bus roof doesn't reach the wall top: the swing is the way.
-for (const sx of [26600, 26700, 26800]) {
+// A running jump from the truck (off its roof or its cab) doesn't reach the wall top: the swing is the way.
+for (const sx of [26780, 26860]) {
   const g = S.createGame(lv); g.drones = [];
   const st = g.boxes.filter((b) => b.plat && b.y0 < 0 && sx >= b.x0 && sx < b.x1 && b.x0 > 26500 && b.x0 < 26950).sort((a, b) => a.y0 - b.y0)[0];
   Object.assign(g.hero, { x: sx, y: st.y0 - S.P.halfH, state: 'ground', vx: 0, vy: 0 });
-  S.setPad(g, 1, 0); for (let i = 0; i < 600 && g.hero.x < 26885; i += 1) S.step(g, DT);   // run to the roof's edge
-  assert.ok(g.hero.x >= 26885 && g.hero.state === 'ground', `ran to the bus roof's edge from ${sx}`);
-  S.jump(g); run(g, 0.4); S.jumpUp(g); run(g, 2);
-  assert.ok(!(g.hero.x > 27060 && g.hero.y < -60 && g.hero.state === 'ground'), `a plain jump from ${sx} lands inside the campus`);
+  for (const edge of [26945, 27010]) {   // off the end of the box, and off the cab
+    const t = structuredClone(g);
+    S.setPad(t, 1, 0); for (let i = 0; i < 600 && t.hero.x < edge; i += 1) S.step(t, DT);
+    assert.ok(t.hero.x >= edge, `ran to ${edge} from ${sx}`);
+    S.jump(t); run(t, 0.4); S.jumpUp(t); run(t, 2);
+    assert.ok(!(t.hero.x > 27060 && t.hero.y < -60 && t.hero.state === 'ground'), `a plain jump from ${edge} lands inside the campus`);
+  }
 }
 console.log('level 4 campus entry ok');

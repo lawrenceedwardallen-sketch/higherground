@@ -12,6 +12,10 @@ os.makedirs(OUT, exist_ok=True)
 PX_PER_M = 84.7          # 1.77 m tall -> ~150 px
 CELL_W, CELL_H = 200, 260  # room for arms overhead and hanging legs; packing crops to what's used
 GROUND_PX = 40           # feet this far above the cell bottom
+# SCALE=2: the same framing at twice the pixels (the close-up sheets: pack_close.py); the cell coordinates in
+# meta.json are then twice the normal ones.
+SCALE = float(os.environ.get('SCALE', '1'))
+PX_PER_M *= SCALE; CELL_W, CELL_H, GROUND_PX = round(CELL_W * SCALE), round(CELL_H * SCALE), round(GROUND_PX * SCALE)
 LIGHT = Vector((-0.55, -0.45, 0.70)).normalized()   # toward camera (-X), her front (-Y), up
 def srgb(h):
     h = h.lstrip('#'); c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
@@ -235,6 +239,8 @@ else:
     # Frames per 24 of the library's frames: the runs are sampled at 48 (60 a
     # second played back) so they don't judder on a 60 Hz screen.
     RATE = {}   # every clip at 48 per 24 of the library's: 60 frames a second (Law: everything 60 fps)
+    ALL = os.environ.get('RATE')   # RATE=24: every clip at half that (the close-up sheets: the idle clips at 30 a second)
+    if ALL: RATE = {nm: float(ALL) for nm in ANIMS}
     for nm in ANIMS:
         a = NATIVE[nm] if nm in NATIVE else find_action(nm)[0]; f0, f1 = a.frame_range
         fps = RATE.get(nm, 48); CUR[0] = view(VIEW.get(nm, 'side')); n = max(1, round((f1 - f0) / 24 * fps)); loop = nm.endswith('Loop')

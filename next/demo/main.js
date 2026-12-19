@@ -43,7 +43,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd100';
+const BUILD = 'd101';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
@@ -331,9 +331,25 @@ function drawSpriteRect(q) {
   const im = KIT.img(q.n); if (!im) return false;
   ctx.save();
   if (q.flip) { ctx.translate(sx(q.x) + q.w * s, 0); ctx.scale(-1, 1); ctx.translate(-sx(q.x), 0); }
-  if (q.ext != null && q.y + q.h < q.ext) drawTall(q.n, q.x, q.y, q.x + q.w, q.ext, 0.9);
+  if (q.ext != null && q.y + q.h < q.ext) drawTall(q.n, q.x, q.y, q.x + q.w, q.ext, q.cut ?? 0.9);
   else ctx.drawImage(im, sx(q.x), sy(q.y), q.w * s, q.h * s);
   ctx.restore();
+  return true;
+}
+// The clock tower's flagpole: dark iron, tapering, two collars, a brass ball on top. Drawn, not a picture: it's thin
+// enough that a painting would blur.
+function drawFlagpole(b) {
+  const cx = (b.x0 + b.x1) / 2, top = b.y0, bot = b.y1;
+  const X = sx(cx), Y0 = sy(top + 6), Y1 = sy(bot), w0 = Math.max(1.2, 2.2 * s), w1 = Math.max(2, 4 * s);
+  const gr = ctx.createLinearGradient(X - w1, 0, X + w1, 0);
+  gr.addColorStop(0, '#1c2126'); gr.addColorStop(0.45, '#56606a'); gr.addColorStop(1, '#14181c');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(X - w0, Y0); ctx.lineTo(X + w0, Y0); ctx.lineTo(X + w1, Y1); ctx.lineTo(X - w1, Y1); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a3036';
+  for (const f of [0.35, 0.7]) { const y = Y0 + (Y1 - Y0) * f, ww = w0 + (w1 - w0) * f + 1.2 * s; ctx.fillRect(X - ww, y, ww * 2, Math.max(1.5, 2.5 * s)); }
+  const r = Math.max(2, 4 * s), bg = ctx.createRadialGradient(X - r * 0.4, sy(top + 4) - r * 0.4, 0, X, sy(top + 4), r);
+  bg.addColorStop(0, '#d8b86a'); bg.addColorStop(1, '#6e5424');
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(X, sy(top + 4), r, 0, Math.PI * 2); ctx.fill();
   return true;
 }
 function drawArt(b) {
@@ -381,7 +397,14 @@ function drawArt(b) {
     return fitSprite(n, b.x0 - 6, b.y0 - 4, b.x1 + 6, b.y1 + 4, { stretch: true });
   }
   if (k === 'hall') return drawDeck('lab-hall', b.x0, b.y0, b.x1, -90);
-  if (k === 'clocktower') return drawDeck('clock-tower', b.x0, b.y0, b.x1, b.y1);
+  if (k === 'clocktower') {   // at its own shape (squeezed into its box it looked squashed), rising out of the hall's roof: cut off there
+    const im = KIT.img('clock-tower'), sh = SHAPES['clock-tower']; if (!im) return false;
+    const w = b.x1 - b.x0, h = (w * im.height) / im.width, d = sh ? sh.deck : 0;
+    ctx.save(); ctx.beginPath(); ctx.rect(sx(b.x0 - 20), 0, (w + 40) * s, sy(b.y1) + 1); ctx.clip();
+    ctx.drawImage(im, sx(b.x0), sy(b.y0 - d * h), w * s, h * s); ctx.restore();
+    return true;
+  }
+  if (k === 'flagpole') return drawFlagpole(b);
   if (k === 'boathouse') return fitSprite('boathouse', b.x0, b.y0, b.x1, g.waterY + 20, { stretch: true });
   if (k === 'shed') return drawTall(b.x0 < 36500 ? 'shed-2' : 'shed-1', b.x0 - 4, b.y0 - 4, b.x1 + 4, b.y1, 0.85);
   if (k === 'dock') { const m = KIT.info('dock'); if (!m) return false; const hh = (300 * m.h) / m.w; return fillTile('dock', b.x0, b.y0 - 4, b.x1 - b.x0, hh, 300, b.x0, b.y0 - 4, 'repeat-x'); }
@@ -415,11 +438,10 @@ function drawDeck(n, x0, y0, x1, y1) {
   ctx.drawImage(im, sx(x0), sy(y0 - d * hs), (x1 - x0) * s, hs * s);
   return true;
 }
-// Lawn: the grass edge along the top, earth below.
+// Lawn: the grass edge along the top (its earth, down to the bottom of the screen, is drawn after the water: drawDryGround).
 function drawLawn(b) {
   const m = KIT.info('lawn'); if (!m || !KIT.img('lawn')) return false;
-  const hh = (400 * m.h) / m.w, y1 = Math.min(b.y1, g.waterY + 60);
-  ctx.fillStyle = '#2f2c24'; ctx.fillRect(sx(b.x0), sy(b.y0 + hh * 0.5), (b.x1 - b.x0) * s, (y1 - b.y0 - hh * 0.5) * s);
+  const hh = (400 * m.h) / m.w;
   return fillTile('lawn', b.x0, b.y0 - hh * 0.32, b.x1 - b.x0, hh, 400, b.x0, b.y0 - hh * 0.32, 'repeat-x');
 }
 // The campus trees: each kit picture at its own shape, standing on the grass (rooms.js tree(): its leaves are the hook box).
@@ -519,6 +541,42 @@ function drawWater(now) {
     ctx.fillRect(0, top - 2, W, 5 * s + 2);
   }
 }
+// The campus is dry ground: under each lawn, earth (the lawn picture's own soil, stacked deeper and darker) down past
+// the bottom of the screen, over the water (which stays on the street side and at the dock). It starts just under the
+// grass's soil, where the picture's kerb was: she stands on the grass, so the earth is never in front of her.
+let earthPat = null;
+function earthPattern() {
+  if (earthPat) return earthPat;
+  const im = KIT.img('lawn'); if (!im) return null;
+  const k = im.height / 130, y0 = Math.round(84 * k), bh = Math.round(22 * k), cv = document.createElement('canvas');
+  cv.width = im.width; cv.height = bh * 4; const c = cv.getContext('2d');
+  for (let i = 0; i < 4; i += 1) {   // four bands, alternately flipped and shifted, so the stack shows no seam
+    const sh = (i * 347 * k) % im.width;
+    c.save(); c.translate(0, i * bh + (i % 2 ? bh : 0)); if (i % 2) c.scale(1, -1);
+    c.drawImage(im, 0, y0, im.width, bh, -sh, 0, im.width, bh); c.drawImage(im, 0, y0, im.width, bh, im.width - sh, 0, im.width, bh);
+    c.restore();
+  }
+  earthPat = { cv, pat: ctx.createPattern(cv, 'repeat') };
+  return earthPat;
+}
+function drawDryGround() {
+  if (!g.c.kit) return;
+  const m = KIT.info('lawn'), ep = m && earthPattern(); if (!ep) return;
+  const hh = (400 * m.h) / m.w, k = 400 / m.w;   // world px per picture px (the lawn tile is 400 wide)
+  for (const b of g.boxes) {
+    if (b.kind !== 'lawn' || b.broken) continue;
+    const X0 = Math.max(sx(b.x0), 0), X1 = Math.min(sx(b.x1), W); if (X1 <= X0) continue;
+    const top = b.y0 - hh * 0.32 + hh * (106 / 130), Y0 = sy(top); if (Y0 >= H) continue;
+    ctx.save();
+    ep.pat.setTransform(new DOMMatrix([k * s, 0, 0, k * s, sx(b.x0), Y0]));
+    ctx.fillStyle = ep.pat; ctx.fillRect(X0, Y0, X1 - X0, H - Y0);
+    const gr = ctx.createLinearGradient(0, Y0, 0, Y0 + 220 * s);   // deeper: darker
+    gr.addColorStop(0, 'rgba(18,14,10,0)'); gr.addColorStop(1, 'rgba(18,14,10,.88)');
+    ctx.fillStyle = gr; ctx.fillRect(X0, Y0, X1 - X0, H - Y0);
+    ctx.restore();
+  }
+}
+let hdSeen = 0;
 let hbuf = null, hctx = null, HB = 0;
 function heroBuf() {
   const want = Math.ceil(160 * Math.max(1, s));
@@ -535,6 +593,9 @@ function drawHero(dt) {
   if (hero3dOn()) {
     if (!h3loading) { h3loading = true; H3.hero.load(BUILD); H3.scientist.load(BUILD); }
     g.talking = !!talk;
+    // A conversation is a close-up: the sharp sheets while it's on (and a few seconds after, in case another follows).
+    if (talk) { hdSeen = performance.now(); if (!H3.hero.hdOn) { H3.hero.loadHD(BUILD); H3.scientist.loadHD(BUILD); } }
+    else if (H3.hero.hdOn && performance.now() - hdSeen > 4000) { H3.hero.dropHD(); H3.scientist.dropHD(); }
     fr = H3.pick(h3, h, g, Math.min(dt, 0.05), R.RIG_H, S.P);
     if (fr && !H3.hero.loadedImg(fr.name)) fr = null;   // that clip's art still on its way
   }
@@ -1061,6 +1122,7 @@ function draw(now, dt) {
   drawParasol(dt);
   for (const b of g.boxes) if (b.plat && b.plat.float) drawBox(b);
   drawWater(now);
+  drawDryGround();
   drawLabels();
   drawDrones(now);
   drawShots();

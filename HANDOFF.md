@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d100 (2026-12-19)
+## Latest: d101 (2026-12-19)
+
+Campus ground is dry earth to the bottom of the screen (`drawDryGround`, after the water). Close-ups use sharp sheets: `SCALE=2 RATE=24 HERO_GLB=... python3 -I tools/hero3d/build_meshy.py OUT anim Idle_Loop Idle_Talking_Loop`, then `python3 -I tools/hero3d/pack_close.py OUT next/art/<hero3d|scientist>` (adds `anims[clip].hd`; loaded only during a talk). Scientist GLB: /tmp/sci/dl/sci_rigged.glb (re-download from Meshy if gone). The van is a box truck (`artSteps 'boxtruck'`); rubble uses `fit` (sized to reach the ground). Clock tower drawn at true shape, cut at the hall roof; flagpole drawn.
+
+### d100
 
 Campus trees are the kit pictures at their own shape (`tree()` / `treeOver()` in rooms.js); each tree's leaves are a `canopy` block: hooked anywhere on them, passed through, out-of-reach touches clamp to the furthest leaves in reach. The campus gate is a real wall (`wall: true`) that she passes in front of only on the rope (`ropePass`); let go in front of it below its top and she's put on the street side. Wire-course posts are 130 wide. Art still needed (Law to generate): see DECISIONS d100.
 

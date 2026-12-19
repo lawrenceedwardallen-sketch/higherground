@@ -16,6 +16,14 @@ export function spriteSet(name, M_PER_STAND = 1.90) {
       }
     });
   };
+  // Close-ups (a conversation): the idle clips at twice the pixels (pack_close.py), loaded only while one's on, then let go.
+  set.hd = {}; set.hdOn = false;
+  set.loadHD = (v) => {
+    set.hdOn = true;
+    if (!set.meta || Object.keys(set.hd).length) return;
+    for (const [n, a] of Object.entries(set.meta.anims)) if (a.hd) { const i = new Image(); i.src = `${dir}${n}@hd.webp?v=${v}`; set.hd[n] = i; }
+  };
+  set.dropHD = () => { set.hdOn = false; for (const i of Object.values(set.hd)) i.src = ''; set.hd = {}; };
   set.ready = () => !!set.meta && ['Idle_Loop', 'Walk_Loop'].every((n) => set.loadedImg(n));   // the rest fill in as they arrive (the old drawing covers them till then)
   // Draw at the current transform: origin at the feet, facing right, `height` world units tall.
   // fr.ax/fr.anchorY: the sprite pixel that goes on the origin (default: her centre line, at her feet).
@@ -25,6 +33,12 @@ export function spriteSet(name, M_PER_STAND = 1.90) {
     if (m.perClip) {
       // Each clip has its own frame box (bx, by in the cell's px; bw x bh in the sheet, scaled by sc):
       // a phone keeps every sheet unpacked on its graphics chip, so no empty margins (repack_sprites.py).
+      const hi = set.hdOn && a.hd && set.hd[fr.name];
+      if (hi && hi.complete && hi.naturalWidth) {   // the close-up sheet: the same box, twice the pixels, half the frames
+        const q = a.hd, f = Math.min(q.n - 1, Math.floor((fr.f * q.n) / a.n));
+        ctx.drawImage(hi, (f % q.cols) * q.bw, Math.floor(f / q.cols) * q.bh, q.bw, q.bh, (a.bx - ax) * k, (a.by - fr.anchorY) * k, (q.bw / q.sc) * k, (q.bh / q.sc) * k);
+        return;
+      }
       const c = a.cols, sc = m.sc;
       ctx.drawImage(set.img[fr.name], (fr.f % c) * a.bw, Math.floor(fr.f / c) * a.bh, a.bw, a.bh, (a.bx - ax) * k, (a.by - fr.anchorY) * k, (a.bw / sc) * k, (a.bh / sc) * k);
       return;
