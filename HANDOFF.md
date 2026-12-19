@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d97 (2026-12-19)
+## Latest: d98 (2026-12-19)
+
+Surfaces follow the art: `tools/art/shapes.py next/art/level4/kit next/demo/kitshape.js` after any kit change, then pieces placed with `artSteps` in rooms.js. Check with `?boxes&debug`. Waiting on Law: flat-roof boathouse, overpass that fills its block.
+
+### d97
 
 Level 4 has both of Law's kits (street; square/campus/lab/boathouse) and both backdrops. Kit pieces: `tools/art/pack_kit.py <concept dir> next/art/level4/kit` (adds to kit.json; PPW 2.6 to stay in the 260 MB budget). Angry drones wake sleepers (d96). Open: overpass redo from Law.
 

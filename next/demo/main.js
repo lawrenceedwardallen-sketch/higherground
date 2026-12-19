@@ -10,6 +10,7 @@ import * as H3 from './hero3d.js';
 import * as DR from './drone.js';
 import * as D3 from './drone3d.js';
 import * as KIT from './kit.js';
+import { SHAPES } from './kitshape.js';
 import * as S from '../swing/swing.js';
 import * as R from '../swing/rigmotion.js';
 import * as Snd from '../swing/sound.js';
@@ -42,7 +43,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd97';
+const BUILD = 'd98';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
@@ -325,10 +326,23 @@ function drawLadderArt(b) {
   }
   return fillTile('ladder', x0, y0, x1 - x0, y1 - y0, x1 - x0, x0, y0, 'repeat-y');
 }
+// A piece placed by the level from its art (rooms.js artSteps): the picture at its rect; its other steps draw nothing.
+function drawSpriteRect(q) {
+  const im = KIT.img(q.n); if (!im) return false;
+  ctx.save();
+  if (q.flip) { ctx.translate(sx(q.x) + q.w * s, 0); ctx.scale(-1, 1); ctx.translate(-sx(q.x), 0); }
+  if (q.ext != null && q.y + q.h < q.ext) drawTall(q.n, q.x, q.y, q.x + q.w, q.ext, 0.9);
+  else ctx.drawImage(im, sx(q.x), sy(q.y), q.w * s, q.h * s);
+  ctx.restore();
+  return true;
+}
 function drawArt(b) {
   const k = b.kind, p = b.plat, bl = b.block;
+  if (p && p.spritePart) return !!KIT.img('car-1');
+  if (p && p.shuttle) return drawShuttle(b);
+  if (p && p.sprite) return (sx(p.sprite.x + p.sprite.w) < -40 || sx(p.sprite.x) > W + 40) ? true : drawSpriteRect(p.sprite);
   if (sx(b.x1) < -40 || sx(b.x0) > W + 40) return false;
-  if (p && p.art) return fitSprite(p.art, b.x0, b.y0, b.x1, STREET_Y, { stretch: true });
+  if (p && p.art) return drawDeck(p.art, b.x0, b.y0, b.x1, STREET_Y);
   if (MATERIALS.has(k)) return drawBuilding(b, k);
   if (k === 'car') {
     const w = b.x1 - b.x0;
@@ -346,12 +360,10 @@ function drawArt(b) {
   if (k === 'ladder') return drawLadderArt(b);
   if (k === 'pole' && b.x1 - b.x0 <= 12) { const c = (b.x0 + b.x1) / 2; return fitSprite('lamp', c - 16, b.y0 - 6, c + 16, STREET_Y, { stretch: true }); }
   // ---- the cold square, the campus, the lab, the boathouse (batch 2) ----
-  if (k === 'bench') return fitSprite('bench', b.x0, b.y0 - 6, b.x1, b.y1);
-  if (k === 'bus' && b.x1 - b.x0 < 300) return drawShuttle(b);
-  if (k === 'campuswall') {   // the locked gate, its top where she walks
+  if (k === 'campuswall') {   // the wall's brick pillar (from the gate picture), its cap where she walks
     const im = KIT.img('campus-gate'); if (!im) return false;
-    const hh = 172, ww = (hh * im.width) / im.height, cx = (b.x0 + b.x1) / 2;
-    ctx.drawImage(im, sx(cx - ww / 2), sy(b.y0 - 6), ww * s, hh * s);
+    const pw = im.width * 0.2, y1 = Math.min(b.y1, g.waterY + 30);
+    ctx.drawImage(im, 0, 0, pw, im.height, sx(b.x0 - 4), sy(b.y0 - 8), (b.x1 - b.x0 + 8) * s, (y1 - b.y0 + 8) * s);
     return true;
   }
   if (k === 'branch') return !!KIT.img('tree-1');   // (the trees' own branches show it: drawn with the trees)
@@ -367,8 +379,8 @@ function drawArt(b) {
     const n = { 34600: 'rubble-3', 34730: 'rubble-4', 34850: 'rubble-5', 35000: 'rubble-2', 35110: 'rubble-1' }[Math.round(b.x0)] || 'rubble-2';
     return fitSprite(n, b.x0 - 6, b.y0 - 4, b.x1 + 6, b.y1 + 4, { stretch: true });
   }
-  if (k === 'hall') return fitSprite('lab-hall', b.x0, b.y0, b.x1, -90, { stretch: true });
-  if (k === 'clocktower') return fitSprite('clock-tower', b.x0, b.y0, b.x1, b.y1, { stretch: true });
+  if (k === 'hall') return drawDeck('lab-hall', b.x0, b.y0, b.x1, -90);
+  if (k === 'clocktower') return drawDeck('clock-tower', b.x0, b.y0, b.x1, b.y1);
   if (k === 'boathouse') return fitSprite('boathouse', b.x0, b.y0, b.x1, g.waterY + 20, { stretch: true });
   if (k === 'shed') return drawTall(b.x0 < 36500 ? 'shed-2' : 'shed-1', b.x0 - 4, b.y0 - 4, b.x1 + 4, b.y1, 0.85);
   if (k === 'dock') { const m = KIT.info('dock'); if (!m) return false; const hh = (300 * m.h) / m.w; return fillTile('dock', b.x0, b.y0 - 4, b.x1 - b.x0, hh, 300, b.x0, b.y0 - 4, 'repeat-x'); }
@@ -388,11 +400,18 @@ function drawTall(n, x0, y0, x1, y1, cut) {
 }
 // The campus shuttle, crashed nose-up against the wall: one picture over its two boxes, tilted.
 function drawShuttle(b) {
-  if (b.x0 > 26700) return !!KIT.img('shuttle');   // (drawn once, with the first box)
   const im = KIT.img('shuttle'); if (!im) return false;
   const ww = 320, hh = (ww * im.height) / im.width;
-  ctx.save(); ctx.translate(sx(26760), sy(-90)); ctx.rotate(-0.45); ctx.scale(-1, 1);   // nose up to the right; its roof on the two boxes she stands on
+  ctx.save(); ctx.translate(sx(26782), sy(-114)); ctx.rotate(-0.366); ctx.scale(-1, 1);   // nose up to the right; its roof on the two boxes she stands on
   ctx.drawImage(im, (-ww / 2) * s, (-hh / 2) * s, ww * s, hh * s); ctx.restore();
+  return true;
+}
+// A building-like piece whose main roof line (under its rooftop clutter: kitshape.js deck) sits on the box's
+// top, stretched to the box's width and down to y1.
+function drawDeck(n, x0, y0, x1, y1) {
+  const im = KIT.img(n), sh = SHAPES[n]; if (!im) return false;
+  const d = sh ? sh.deck : 0, hs = (y1 - y0) / (1 - d);
+  ctx.drawImage(im, sx(x0), sy(y0 - d * hs), (x1 - x0) * s, hs * s);
   return true;
 }
 // Lawn: the grass edge along the top, earth below.
@@ -907,7 +926,7 @@ function drawItems(now) {
 function drawStreet(now) {
   for (const b of g.boxes) {
     const p = b.plat;
-    if (!p || !p.alarm) continue;
+    if (!p || !p.alarm || p.alarmOf) continue;
     const on = p.alarmT > 0, blink = on ? Math.sin(now * 14) > 0 : Math.sin(now * 3) > 0.85;
     if (p.alarmT === -1) continue;   // dead
     ctx.fillStyle = blink ? (on ? '#ff5a3c' : '#ff7a5c') : 'rgba(120,40,30,.6)';
@@ -1008,6 +1027,19 @@ function drawHeat(now) {
   ctx.fillText((h.state === 'swim' ? 'heat · cold water' : h.soaked ? 'heat · soaked' : 'heat') + (h.freezing ? ' · freezing' : h.healing ? ' · health mending' : ''), x, hy + hph + 12);
   if ((g.finds || []).length) { ctx.fillStyle = 'rgba(255,236,190,.95)'; ctx.fillText(`found ${g.finds.filter((q) => q.got).length}/${g.finds.length}`, x + w + 10, y + hh - 1); }
 }
+// ?boxes: what she actually stands on, climbs and hooks, outlined over the art. Red: a platform (its top
+// edge bright: where she stands); cyan: a block; yellow: something hookable; green: a ladder.
+function drawBoxOutlines() {
+  ctx.save(); ctx.lineWidth = 1.5;
+  for (const b of g.boxes) {
+    if (b.broken || sx(b.x1) < 0 || sx(b.x0) > W) continue;
+    const y1 = Math.min(b.y1, g.waterY + 40);
+    ctx.strokeStyle = b.kind === 'ladder' ? '#3f6' : b.kind === 'branch' || b.kind === 'pole' || b.kind === 'flagpole' ? '#ff0' : b.plat ? 'rgba(255,70,70,.9)' : 'rgba(80,220,255,.9)';
+    ctx.strokeRect(sx(b.x0), sy(b.y0), (b.x1 - b.x0) * s, (y1 - b.y0) * s);
+    if (b.plat) { ctx.strokeStyle = '#ff3'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx(b.x0), sy(b.y0)); ctx.lineTo(sx(b.x1), sy(b.y0)); ctx.stroke(); ctx.lineWidth = 1.5; }
+  }
+  ctx.restore();
+}
 function draw(now, dt) {
   if (g.c.kit) KIT.load(g.c.kit, BUILD);   // the level's painted pieces (each box keeps its blockout look until its piece arrives)
   frameNo += 1;
@@ -1038,6 +1070,7 @@ function draw(now, dt) {
   drawNoises();
   drawMarks(now);
   drawAhead(now);
+  if (params.has('boxes')) drawBoxOutlines();   // ?boxes: every surface's real outline over the art (for checking the art against it)
   // HUD
   drawHeat(now);
   $('surge').classList.toggle('on', !!g.surge.active);

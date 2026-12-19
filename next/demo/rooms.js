@@ -6,8 +6,45 @@
 //
 // Coordinates as in level.js: x right, y DOWN, water at y = 0, she's about
 // 60 tall, the hook reaches 420.
+import { SHAPES } from './kitshape.js';
+
 const H = 22;
 const deep = 600;
+// A painted piece whose surfaces follow its art (Law: the art and the surfaces have to match).
+// Drawn w wide at x, its highest solid point at `top` (o.deck: its main roof line instead), and the
+// level gets one platform per step of the art's top edge (kitshape.js, measured from the picture),
+// each down to `bottom`. The first carries the drawing (sprite); the rest are parts of it.
+// Steps within o.tol px are one surface; slivers under 10 px join a neighbour. She steps up 14 px
+// without jumping (swing.js), so a car's hood to its roof is a step, not a wall.
+// o.ext: the picture's bottom slice is stretched down to this y (a tall shed); o.flip: mirrored.
+function artSteps(list, n, x, w, top, bottom, base = {}, o = {}) {
+  const sh = SHAPES[n];
+  if (!sh) { list.push({ x, w, top, bottom, ...base }); return; }
+  const tops = o.flip ? [...sh.top].reverse() : sh.top;
+  const h = w * sh.aspect, real = tops.filter((t) => t < 1.5);
+  const ay = top - (o.deck ? sh.deck : Math.min(...real)) * h, cw = w / tops.length, tol = o.tol ?? 4;
+  let groups = [], cur = null;
+  tops.forEach((t, i) => {
+    const y = Math.round(ay + t * h);
+    if (t > 1.5 || y > bottom - 4) { cur = null; return; }
+    if (cur && Math.abs(y - cur.ref) <= tol) { cur.x1 = x + (i + 1) * cw; cur.top = Math.min(cur.top, y); }
+    else { cur = { x0: x + i * cw, x1: x + (i + 1) * cw, top: y, ref: y }; groups.push(cur); }
+  });
+  // Slivers join the neighbour nearest in height.
+  for (let k = 0; k < groups.length; k += 1) {
+    const q = groups[k]; if (q.x1 - q.x0 >= 10 || groups.length < 2) continue;
+    const a = groups[k - 1], b = groups[k + 1];
+    const into = !a ? b : !b ? a : Math.abs(a.top - q.top) <= Math.abs(b.top - q.top) ? a : b;
+    if (into === a && a.x1 >= q.x0 - 0.5) a.x1 = q.x1; else if (into === b && b.x0 <= q.x1 + 0.5) b.x0 = q.x0; else continue;
+    groups.splice(k, 1); k -= 1;
+  }
+  const first = { sprite: { n, x, y: ay, w, h, ext: o.ext, flip: !!o.flip } };
+  groups.forEach((q, i) => {
+    const p = { x: Math.round(q.x0), w: Math.max(4, Math.round(q.x1) - Math.round(q.x0)), top: q.top, bottom, ...base };
+    if (i === 0) Object.assign(p, first); else { p.spritePart = true; if (base.alarm) p.alarmOf = list[list.length - i]; }
+    list.push(p);
+  });
+}
 const roof = (x, w, top, kind = 'brick') => ({ x, w, top, kind });
 const post = (x, top, w = 14) => ({ x: x - w / 2, y: top, w, h: deep - top, post: true, kind: 'pole' });
 const base = (extra) => ({
@@ -121,14 +158,14 @@ function level4() {
   const P_ = [], B = [], cover = [], drones = [], backs = [], zones = [], route = [];
   const ROAD = 14;   // the road, just under the surface: she wades
   const road = (x0, x1) => P_.push({ x: x0, w: x1 - x0, top: ROAD, bottom: 40, kind: 'road' });
-  const car = (x, van, alarm) => P_.push({ x, w: van ? 150 : 120, top: van ? -36 : -24, bottom: ROAD, kind: 'car', ...(alarm ? { alarm: true } : {}) });   // alarm: blinks; stand on it and it wails
+  const car = (x, van, alarm) => artSteps(P_, van ? 'van-1' : ['car-1', 'car-2', 'car-3'][Math.floor(x / 10) % 3], x, van ? 150 : 120, van ? -36 : -24, ROAD, { kind: 'car', ...(alarm ? { alarm: true } : {}) });   // alarm: blinks; stand on it and it wails
   const lamp = (x, top = -280) => B.push(post(x, top, 10));
   const ladder = (x, top) => B.push({ ...post(x, top, 12), kind: 'ladder', noHook: true });   // climbed (▲), never hooked
   const glass = [];   // broken glass on the road: walking crunches, crawling is quiet
   const awning = (x, w = 160, base = ROAD) => { const a = { x, y: base - 26 - 44, w, h: 44 }; B.push({ ...a, kind: 'awning' }); cover.push(a); };
   const bld = (x, w, top, kind = 'brick', bottom) => P_.push({ x, w, top, kind, ...(bottom !== undefined ? { bottom } : {}) });
   // Swing, land, swing: a landing spot 120–360 past each lamp (where the soft swing comes down); lamps 220 past each spot.
-  const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); P_.push({ x: x + 120, w: 240, top: [-18, -30, -40][i % 3], bottom: 60, kind: 'car' }); });
+  const hop = (lampXs) => lampXs.forEach((x, i) => { lamp(x); artSteps(P_, 'landing-busroof', x + 120, 240, [-18, -30, -40][i % 3], 60, { kind: 'car' }, { ext: 60 }); });
   const med = { damage: 0.34, every: 0.65, aim2: 0.4, spread: 0.03, spot: 0.9, cone: 380, width: 0.36, hear: 1.25, searchTime: 5.5, sweepRate: 1.15, speed: 75 };
   const LEN = 37900;
   // Street buildings behind (not solid): the street's walls, for scale.
@@ -153,17 +190,17 @@ function level4() {
   // across the roof, down the steps on the far side.
   bld(9180, 1300, -320, 'brick', -70); Object.assign(P_[P_.length - 1], { wall: true, art: 'garage-building' }); cover.push({ x: 9180, y: -320, w: 1300, h: 250, shade: true });   // over a parking garage: the road runs into it (the drones can't see in); a real wall, no jumping in front of it
   B.push({ x: 10400, y: -70, w: 80, h: 200, kind: 'rubble', surf: 'nohook', opaque: true });   // the dead end
-  P_.push({ x: 8920, w: 245, top: -60, bottom: ROAD, kind: 'firetruck' });   // parked nose-in to the building
+  artSteps(P_, 'firetruck', 8920, 245, -60, ROAD, { kind: 'firetruck' });   // parked nose-in to the building
   B.push({ ...post(9174, -110, 12), kind: 'ladder', noHook: true, hideIf: 'firetruck' });       // the ladder lying down on the truck
   B.push({ ...post(9174, -320, 12), kind: 'ladder', noHook: true, showIf: 'firetruck', raiseFrom: -110, raiseTime: 2.4 });   // raised (slowly): up to the roof, and back down it with ▼
   const levers = [{ x: 8945, y: -60 - 22, id: 'firetruck', requires: 'truckkey', lockedText: 'needs the key' }];   // the ladder control, at the back of the truck
   const items = [{ x: 10350, y: -24 - 22, id: 'truckkey' }];                       // the truck's key, in the last car at the rubble
-  car(9700); P_.push({ x: 10260, w: 120, top: -24, bottom: ROAD, kind: 'car' });   // dry spots under there: the dead end costs heat, it doesn't kill
+  car(9700); car(10260);   // dry spots under there: the dead end costs heat, it doesn't kill
   const collectibles = [{ x: 10290, y: -24 - 22, id: 'l4-deadend' }];   // the first: at the dead end, on the last car before the rubble (teaches the idea)
   bld(10480, 160, -200, 'concrete'); bld(10640, 160, -80, 'concrete');           // steps down the far side
   // D (10900): a bus shelter to stop on; from it she sees the drone kill someone in the street.
   road(10500, 16900);
-  P_.push({ x: 10900, w: 170, top: -95, bottom: ROAD, kind: 'shelter' });
+  artSteps(P_, 'shelter', 10900, 170, -95, ROAD, { kind: 'shelter' }, { ext: ROAD });
   zones.push({ x0: 10880, x1: 11550, y0: -900, y1: 200 });   // watching from the shelter: framed on the street ahead
   const scenes = [{ at: 10950, drone: 0, npc: { x: 11530, y: ROAD } }];
   drones.push({ x0: 11850, x1: 13050, y: -330, startX: 11470 });   // already hovering over the person when she arrives
@@ -175,7 +212,7 @@ function level4() {
   // Over the bus in the dark (time the sweep), or swing over it from the lamp.
   awning(14800); lamp(14840, -300); lamp(14950, -330); glass.push({ x0: 14650, x1: 14790 });   // (14840: swing over the glass, far enough from the sleeper that the clank doesn't carry)
   drones.push({ x0: 14520, x1: 14521, y: -200, asleep: true });   // parked before the glass, light off: crunch the glass and it wakes; swing over it from the lamp and it sleeps on
-  P_.push({ x: 15150, w: 380, top: -70, bottom: ROAD, kind: 'bus' });
+  artSteps(P_, 'bus', 15150, 380, -70, ROAD, { kind: 'bus' });
   awning(15700); car(15900, false, true);
   drones.push({ x0: 14750, x1: 16050, y: -340, width: 0.4, sweepRate: 0.7, speed: 45 });
   // F (16150): the truck under a collapsed overpass: crawl under through the cold water. The only way.
@@ -193,7 +230,7 @@ function level4() {
   drones.push({ x0: 20050, x1: 21250, y: -300, ...med }, { x0: 20700, x1: 21450, y: -290, ...med });
   // The end of the street: a wreck across it with its alarm armed. No way round it and no way over it quietly:
   // it goes off, and every drone for a long way comes. Run for the square and lose them under its arcades.
-  P_.push({ x: 21180, w: 210, top: -40, bottom: ROAD, kind: 'car', alarm: 'any', alarmR: 1700, alarmFor: 9 });
+  artSteps(P_, 'van-1', 21180, 210, -40, ROAD, { kind: 'car', alarm: 'any', alarmR: 1700, alarmFor: 9 });
   // Q (21550): a cold square, two ways across. Above, a safe route over the rooftops (climb the first
   // building's front; the middle ones are glass: no climbing). Below, one long swim (just enough heat)
   // to the second collectible on a safe spot, then climb the brick building behind it back up.
@@ -204,8 +241,8 @@ function level4() {
   bld(22230, 330, -250, 'brick');
   P_.push({ x: 22560, w: 200, top: -250, kind: 'glass', surf: 'nohook' });
   bld(22800, 280, -130, 'concrete'); bld(23080, 200, -40, 'concrete');       // steps down to the intersection
-  P_.push({ x: 22620, w: 110, top: -40, bottom: 40, kind: 'car' });         // a sunken car: from the safe spot, swim on, climb onto it, jump to the steps
-  P_.push({ x: 22230, w: 100, top: -20, bottom: 40, kind: 'bench' });       // the safe spot at the end of the swim
+  artSteps(P_, 'car-2', 22620, 110, -40, 40, { kind: 'car' }, { ext: 40 });         // a sunken car: from the safe spot, swim on, climb onto it, jump to the steps
+  artSteps(P_, 'bench', 22230, 100, -20, 40, { kind: 'bench' });       // the safe spot at the end of the swim
   // J (23280): a wide flooded intersection: lamp, landing spot, lamp.
   hop([23500, 24080, 24660, 25240, 25820]);
   // The second (for the collectors): at the end of the long swim under the square's rooftops.
@@ -214,7 +251,7 @@ function level4() {
   // The way in: a shuttle bus crashed against the wall, nose up; pull up onto it, hook the tree
   // branch over the wall and swing across (wood: no clank), onto the wall top and down inside.
   road(26180, 27080);
-  P_.push({ x: 26600, w: 160, top: -100, bottom: ROAD, kind: 'bus' }); P_.push({ x: 26760, w: 140, top: -200, bottom: ROAD, kind: 'bus' });   // the shuttle, nose up
+  for (let i = 0; i < 10; i += 1) P_.push({ x: 26600 + i * 30, w: 30, top: Math.round(-100 - i * 11.5), bottom: ROAD, kind: 'shuttle', ...(i ? { spritePart: true } : { shuttle: true }) });   // the shuttle, nose up: its roof a slope of small steps (the picture tilted along it)
   B.push({ x: 27100, y: -160, w: 60, h: 200, kind: 'campuswall', surf: 'nohook', opaque: true });   // down into the water: no way under
   B.push({ x: 26930, y: -470, w: 60, h: 10, kind: 'branch' });   // the branch over the wall (hookable, quiet): from anywhere on the bus roof, tested
   // L (27100): the campus. The lawn over the culvert (its underside at the water), the pool, the quad.
@@ -239,7 +276,7 @@ function level4() {
   WIRE_BRANCHES.forEach(([x, y]) => B.push({ x: x - 40, y, w: 80, h: 10, kind: 'branch' }));
   WIRE_POSTS.forEach(([x, top]) => P_.push({ x: x - 45, w: 90, top, bottom: -90, kind: 'post' }));
   // A broken wall of rubble before the lab: short jumps catch each edge and she pulls herself up; over the top and down.
-  [[34600, 130, -190], [34730, 120, -290], [34850, 150, -390], [35000, 110, -260], [35110, 100, -170]].forEach(([x, w, top]) => P_.push({ x, w, top, bottom: -90, kind: 'rubble' }));
+  [[34600, 130, -190, 'rubble-3'], [34730, 120, -290, 'rubble-4'], [34850, 150, -390, 'rubble-5'], [35000, 110, -260, 'rubble-2'], [35110, 100, -170, 'rubble-1']].forEach(([x, w, top, n]) => artSteps(P_, n, x - 8, w + 16, top, -90, { kind: 'rubble' }, { tol: 6, ext: -90 }));
   P_.push({ x: 35500, w: 420, top: -420, bottom: -150, kind: 'hall' });           // the lab hall, raised over an archway
   cover.push({ x: 35500, y: -420, w: 420, h: 270, shade: true });                 // under the arch the drones can't see or shoot her
   // The lab's doors, at the back of the arch: chained shut. ▲ at them: locked. (Somewhere to come back to.)
@@ -254,8 +291,8 @@ function level4() {
   // Down the sheds on the far side to the dock and the boat: get the engine going (wipe the plug, prime the bulb, pull the cord).
   P_.push({ x: 36040, w: 400, top: -520, kind: 'boathouse', wall: true });   // a real wall: no jumping in front of it (boost up)
   B.push({ x: 36026, y: -530, w: 12, h: 330, post: true, kind: 'ladder', noHook: true, id: 'bhladder' });   // hangs out of reach until lowered
-  P_.push({ x: 36440, w: 90, top: -340, bottom: -20, kind: 'shed' });           // down the far side: sheds, a step at a time
-  P_.push({ x: 36530, w: 90, top: -170, bottom: -20, kind: 'shed' });
+  artSteps(P_, 'shed-2', 36440, 90, -340, -20, { kind: 'shed' }, { ext: -20, tol: 6 });           // down the far side: sheds, a step at a time
+  artSteps(P_, 'shed-1', 36530, 90, -170, -20, { kind: 'shed' }, { ext: -20, tol: 6 });
   P_.push({ x: 36620, w: 300, top: -20, bottom: 40, kind: 'dock' });
   P_.push({ x: 36940, w: 170, top: -8, bottom: 40, kind: 'boat' });
   // The last find: out past the boat in the open water, seen only while swimming. There and back takes nearly all her heat.

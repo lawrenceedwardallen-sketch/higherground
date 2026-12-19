@@ -74,6 +74,7 @@ export const P = {
   downTapGap: 0.3,     // seconds between two ▼ taps that count as a double tap (climb down)
   climbSpeed: 55,      // up a wall or pole, holding toward it
   mantleTime: 0.7,     // the pull-up over a roof edge
+  stepUp: 14,          // a ledge this low she walks up (no jump): steps built from the art
   wallJumpX: 360, wallJumpY: 480,  // jump off a wall
   perchLeapX: 330, perchLeapY: 560,   // leaping off the top of a pole
   swimTime: 10,         // seconds in the water before she's pulled back to the checkpoint
@@ -1475,6 +1476,8 @@ export function collide(g, ox, oy, nx, ny) {
     // punished by the building behind.
     if (g.c.water && b.plat && airborne && !wall) continue;   // (wall: a real wall she can't pass in front of, like the boathouse)
     const overlapY = out.y + P.halfH > t + 2 && out.y - P.halfH + (g.hero.crouch ? P.crouchDrop : 0) < bt - 2;
+    // A small step (a car's hood to its roof, a kerb): on her feet she steps up it, no jump.
+    if (overlapY && b.plat && g.hero.state === 'ground' && out.y + P.halfH - t <= P.stepUp && out.y + P.halfH - t > 0 && out.x + P.halfW > l && out.x - P.halfW < r) { out.y = t - P.halfH; out.landed = true; out.box = b; out.platform = b.plat; continue; }
     if (overlapY && out.x + P.halfW > l && out.x - P.halfW < r) {
       if (ox + P.halfW <= l + 1) { out.x = l - P.halfW; out.hitX = true; }
       else if (ox - P.halfW >= r - 1) { out.x = r + P.halfW; out.hitX = true; }
@@ -1568,8 +1571,10 @@ function stepSounds(g, dt) {
     else if (wading(g) && Math.abs(h.vx) > 70) { noise(g, 150); h.noiseT = 0.8; }   // (wading at a walk is quiet)
   }
   for (const b of g.boxes) {
-    const p = b.plat;
-    if (!p || !p.alarm) continue;
+    const q = b.plat;
+    if (!q || !q.alarm) continue;
+    const p = q.alarmOf || q;   // (a car built in several steps is one car: one alarm)
+    if (p !== q) { if (h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x > b.x0 - P.halfW && h.x < b.x1 + P.halfW && !p.alarmT && (p.alarm === 'any' || (h.landT > 0.15 && (h.impact || 0) > 300) || (!h.crouch && Math.abs(h.vx) > P.walk * P.walkSlow + 10))) { p.alarmT = p.alarmFor || 6; p.pulse = 0; g.events.push('alarm'); } continue; }
     const onIt = h.state === 'ground' && Math.abs(h.y + P.halfH - b.y0) < 2 && h.x > b.x0 - P.halfW && h.x < b.x1 + P.halfW;
     const rough = p.alarm === 'any' || (h.landT > 0.15 && (h.impact || 0) > 300) || (!h.crouch && Math.abs(h.vx) > P.walk * P.walkSlow + 10);   // a thump or running feet; walking or crawling across is gentle enough
     if (!p.alarmT && onIt && rough) { p.alarmT = p.alarmFor || 6; p.pulse = 0; g.events.push('alarm'); }
