@@ -925,7 +925,8 @@ function step2(g, dt, onRope, dir) {
         h.vx = dir * Math.max(Math.abs(h.vx), P.walk); h.face = dir;
         g.events.push('roll');
       } else { g.events.push('land'); if (h.impact > P.loudLand) noise(g, 340); }
-      if (g.c.water && h.y - (h.peakY ?? h.y) > P.deadlyFall) { g.events.push('fall'); respawn(g); return; }
+      // (soft ground, like the lawn inside the campus wall where a swing over it comes down, never kills)
+      if (g.c.water && !res.box?.plat?.soft && h.y - (h.peakY ?? h.y) > P.deadlyFall) { g.events.push('fall'); respawn(g); return; }
     }
     h.state = 'ground';
     if (h.rope && h.held) { /* stays hooked while reeling on the roof */ } else if (h.rope) h.rope = null;
@@ -947,7 +948,7 @@ function step2(g, dt, onRope, dir) {
   if (g.c.water && P.ledgeCatch && h.state === 'air' && !h.rope && !h.zip && !h.parasol && Math.abs(h.vx) < 450) {
     const dir = Math.sign(h.vx) || h.face || 1;
     for (const b of g.boxes) {
-      if (!b.plat || b.plat.float || b.broken || b.surf === 'nohook' || b.x1 - b.x0 < 40) continue;
+      if (!b.plat || b.plat.float || b.broken || b.surf === 'nohook' || (b.x1 - b.x0 < 40 && !b.plat.sprite && !b.plat.spritePart && !b.plat.shuttle)) continue;   // (narrow: a pole, unless it's a step of a piece built from its art)
       const edge = dir > 0 ? b.x0 : b.x1;
       const into = (h.x - edge) * dir;
       if (into < -P.halfW - 6 || into > 24) continue;                       // at the near edge, moving in

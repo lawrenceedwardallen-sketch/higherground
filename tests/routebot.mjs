@@ -138,7 +138,9 @@ export function solveRoute(level, opts = {}) {
         settle(t, g.hero.x); keep(t);
       }
     }
-    const done = next.find((t) => t.rescued);
+    // Done: the survivor's rescued, or (a level that ends somewhere else, like
+    // Level 4 at the boat: opts.toEnd) she has reached the route's last point.
+    const done = next.find((t) => t.rescued || (opts.toEnd && (t.botK || 0) >= route.length - 1));
     if (done) return { rescued: true, t: done.t, plan: done.log, game: done, rounds: r + 1 };
     if (!next.length) break;
     // Best progress first; keep them spread out so the beam doesn't collapse.

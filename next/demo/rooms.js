@@ -252,14 +252,18 @@ function level4() {
   // branch over the wall and swing across (wood: no clank), onto the wall top and down inside.
   road(26180, 27080);
   for (let i = 0; i < 10; i += 1) P_.push({ x: 26600 + i * 30, w: 30, top: Math.round(-100 - i * 11.5), bottom: ROAD, kind: 'shuttle', ...(i ? { spritePart: true } : { shuttle: true }) });   // the shuttle, nose up: its roof a slope of small steps (the picture tilted along it)
-  B.push({ x: 27100, y: -160, w: 60, h: 200, kind: 'campuswall', surf: 'nohook', opaque: true });   // down into the water: no way under
-  B.push({ x: 26930, y: -470, w: 60, h: 10, kind: 'branch' });   // the branch over the wall (hookable, quiet): from anywhere on the bus roof, tested
+  // The wall by the gate: a brick gatehouse 100 wide, its roof the top of the wall (a let-go that drifts back still lands on it;
+  // a running jump from the bus can't reach it: the swing is the way). Down into the water: no way under. Swinging, she passes
+  // in front of it like any building. Tuned by simulation (tests/level4.test.mjs): from the bus roof, hook the branch, hold
+  // toward the wall, let go: in about 3 of 4 times across every start and hold time.
+  P_.push({ x: 27060, w: 100, top: -160, bottom: 40, kind: 'campuswall', surf: 'nohook', soft: true });   // (soft: a let-go at the top of the swing rises ~480 px and can drift back onto it)
+  B.push({ x: 26970, y: -470, w: 60, h: 10, kind: 'branch' });   // the branch over the wall (hookable, quiet)
   // L (27100): the campus. The lawn over the culvert (its underside at the water), the pool, the quad.
-  P_.push({ x: 27160, w: 600, top: -90, bottom: 40, kind: 'lawn' });            // the lawn inside the wall (no drain under it any more: over the wall is the way in)
+  P_.push({ x: 27160, w: 840, top: -90, bottom: 40, kind: 'lawn', soft: true });   // the lawn inside the wall, soft: a swing over the wall comes down here from up to ~550 px (tested), and the best launches mustn't kill her (no drain under it any more: over the wall is the way in)
   // The campus walk is long and quiet: dry at last, the camera closes in on her (the opposite of the street's opening wide look).
   // Then the grounds still running on their own: sprinklers on timers (cold spray drains heat; their hiss covers noise; dry
   // under the covered walkway), one drone, and a power line down across the wet grass, live: swing over it from the tree.
-  P_.push({ x: 27760, w: 8280, top: -90, kind: 'lawn' });                         // the quad (on under the lab hall's arch)
+  P_.push({ x: 28000, w: 8040, top: -90, kind: 'lawn' });                         // the quad (on under the lab hall's arch)
   zones.push({ x0: 27780, x1: 29850, y0: -2000, y1: 400, zoom: 1.45 });          // close in: the walk
   P_.push({ x: 28240, w: 70, top: -150, bottom: -90, kind: 'plinth' });           // a statue on a plinth
   [27900, 28420, 28800, 29250, 29650].forEach((x) => B.push({ x: x - 40, y: -330, w: 80, h: 10, kind: 'branch' }));   // trees (the walk)

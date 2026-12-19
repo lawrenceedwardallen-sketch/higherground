@@ -1,6 +1,10 @@
 # Handoff
 
-## Latest: d98 (2026-12-19)
+## Latest: d99 (2026-12-19)
+
+A bot plays Level 4 start to finish before every push (`tests/level4bot.test.mjs`, ~4.5 min, drones off; on failure it names the last route point it reached). The campus entry has its own test (`tests/level4.test.mjs`): every let-go on the forward swing from the bus roof gets in. Ground marked `soft: true` never gives a deadly fall (the wall top and the lawn inside it). If you change Level 4's route or layout, keep `route` in rooms.js passing through each section.
+
+### d98
 
 Surfaces follow the art: `tools/art/shapes.py next/art/level4/kit next/demo/kitshape.js` after any kit change, then pieces placed with `artSteps` in rooms.js. Check with `?boxes&debug`. Waiting on Law: flat-roof boathouse, overpass that fills its block.
 

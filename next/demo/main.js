@@ -43,7 +43,7 @@ for (const n of R.PIECES) {
 const rigReady = () => rigLoaded === R.PIECES.length;
 let anim = R.createAnimator();
 // The 3D-rendered hero (test): ?hero=3d anywhere, or a room that asks for it.
-const BUILD = 'd98';
+const BUILD = 'd99';
 DR.load(`../art/drone/drone.webp?v=${BUILD}`);   // (the flat drone: drawn until the 3D one's frames arrive)
 D3.load('../art/drone3d', BUILD);
 let h3 = H3.createState(), h3loading = false;
@@ -360,11 +360,12 @@ function drawArt(b) {
   if (k === 'ladder') return drawLadderArt(b);
   if (k === 'pole' && b.x1 - b.x0 <= 12) { const c = (b.x0 + b.x1) / 2; return fitSprite('lamp', c - 16, b.y0 - 6, c + 16, STREET_Y, { stretch: true }); }
   // ---- the cold square, the campus, the lab, the boathouse (batch 2) ----
-  if (k === 'campuswall') {   // the wall's brick pillar (from the gate picture), its cap where she walks
+  if (k === 'campuswall') {   // the gatehouse: the locked gate between its brick pillars, the pillars' caps where she walks
+    // At its own shape (not squashed): the pillar caps (7% down the picture) on the wall's top line, the
+    // iron arch between them where she walks over the gate; its base stretched down into the water.
     const im = KIT.img('campus-gate'); if (!im) return false;
-    const pw = im.width * 0.2, y1 = Math.min(b.y1, g.waterY + 30);
-    ctx.drawImage(im, 0, 0, pw, im.height, sx(b.x0 - 4), sy(b.y0 - 8), (b.x1 - b.x0 + 8) * s, (y1 - b.y0 + 8) * s);
-    return true;
+    const w = b.x1 - b.x0 + 8, h = (w * im.height) / im.width;
+    return drawTall('campus-gate', b.x0 - 4, b.y0 - 0.072 * h + 2, b.x1 + 4, Math.min(b.y1, g.waterY + 30), 0.8);
   }
   if (k === 'branch') return !!KIT.img('tree-1');   // (the trees' own branches show it: drawn with the trees)
   if (k === 'lawn') return drawLawn(b);
